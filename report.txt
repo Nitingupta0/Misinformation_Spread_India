@@ -1,0 +1,746 @@
+Contents
+1. Product Perspective 2
+1.1 Product Look and Feel . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 2
+1.2 Risk Thresholds and Decision Logic . . . . . . . . . . . . . . . . . . . . . . 3
+2. Block Diagram 4
+2.1 Component Catalogue . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+3. Use Case Diagram 6
+3.1 Actor Catalogue . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+3.2 Use Case Templates . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+4. Tasks and Subtasks 11
+4.1 Logical Data Model . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+5. Activity Diagram (Swimlane) 13
+5.1 Decision Logic . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+5.2 Concurrency . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+6. Work Breakdown Structure 15
+6.1 WBS Dictionary (Excerpt) . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+7. Project Schedule  Gantt Chart 17
+7.1 Critical Path . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+7.2 Milestones . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 18
+7.3 Task Dependencies . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 18
+8. Requirements 19
+8.1 Functional Requirements . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+8.2 Non-Functional Requirements . . . . . . . . . . . . . . . . . . . . . . . . . 20
+8.3 Performance Requirements . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+8.4 External Interface Requirements . . . . . . . . . . . . . . . . . . . . . . . . 21
+8.5 Requirements Traceability Matrix . . . . . . . . . . . . . . . . . . . . . . . 21
+9. Components to Be Procured 22
+10. Technology Stack 23
+10.1 Stack Reconciliation Note . . . . . . . . . . . . . . . . . . . . . . . . . . . 23
+Appendix A. Deployment Diagram 24
+Appendix B. Glossary 25
+1
+1. Product Perspective
+1.1 Product Look and Feel
+NetSentry is a web-based misinformation early-warning system presented as a monitoring
+dashboard backed by an asynchronous machine-learning inference service. The end user 
+an analyst, fact-checker, or trust-and-safety ocer  interacts with a single-pane-of-glass
+interface comprising the following panels:
+ Story Feed: A ranked list of trending stories ordered by current virality risk score,
+colour-coded LOW / MEDIUM / HIGH.
+ Cascade-Graph Visualiser: An interactive, force-directed graph (D3.js) that shows
+how a selected story propagates through the social network in real time.
+ Coordination-Cluster Panel: Surfaces suspicious user groups agged by the Louvain community-detection pipeline, with per-cluster suspicion metrics (size, average
+similarity, event breadth).
+ Early-Window Slider: Allows analysts to replay a cascade at t = 30 min, t = 1 hr,
+etc. and observe how the predicted risk score would have appeared at that point.
+ Model Evaluation Tab: Displays confusion matrices, Macro-F1 trends, and ablation
+results.
+The current shipped prototype runs on Streamlit (dashboard.py). The production
+target is React + D3.js + FastAPI + WebSockets, backed by Neo4j for graph
+traversal and Redis for inference caching.
+User Personas
+Persona Goal Primary Use Case
+Newsroom
+fact-checker
+Decide which trending
+story to debunk rst
+UC1, UC3
+Platform T&S
+ocer
+Spot bot-driven
+amplication before it
+breaks trending
+UC4, UC8
+Misinformation
+researcher
+Replay past cascades and
+study coordination patterns
+UC6, UC11
+2
+1.2 Risk Thresholds and Decision Logic
+Risk Level Dashboard Behaviour
+≥ 0.7 (HIGH) Red banner; coordination panel auto-expands; analyst
+encouraged to ag/escalate.
+0.4 ≤ r < 0.7
+(MEDIUM)
+Amber banner; analyst reviews but no auto-escalation.
+< 0.4 (LOW) Green badge; story remains in feed but is not
+foregrounded.
+Sparse (n < 5
+edges)
+Condence band shown; HIGH classication withheld
+to avoid false positives.
+3
+2. Block Diagram
+The block diagram below illustrates the end-to-end data and inference ow for NetSentry,
+from raw social-media datasets through the ML pipeline to the monitoring dashboard.
+Figure 1: NetSentry System Block Diagram.
+4
+2.1 Component Catalogue
+# Component Responsibility Source File
+A Data Loader Parse PHEME/GossipCop into
+structured event logs.
+data_pipeline/
+data_loader.py
+B Early-Window
+Truncator
+Limit cascades to rst X min or K
+posts.
+data_pipeline/
+truncate.py (planned)
+C Graph Builder Convert each thread to a directed
+temporal graph.
+graph_builder/
+graph_builder.py
+D Trace Extractor Build per-user TF-IDF traces (URLs,
+hashtags, hours).
+coordination/
+coordinator.py
+E Temporal GNN GraphSAGE+MLP+GRU now;
+TGN/TGAT planned.
+models/tgnn.py
+F Coordination
+Engine
+Cosine similarity → Louvain →
+suspicion scoring.
+coordination/
+coordinator.py
+G Inference API FastAPI service streaming predictions
+over WebSockets.
+backend/ (planned)
+H Frontend React + D3 (planned) / Streamlit
+(current).
+dashboard.py /
+frontend/
+I Storage Neo4j (graphs), Redis (cache),
+pickle/.pt artefacts.
+data/
+5
+3. Use Case Diagram
+Figure 2: NetSentry Use Case Diagram. Solid lines = associations; dashed lines = include relationships.
+3.1 Actor Catalogue
+Actor Description Primary Goals
+Analyst /
+Fact-checker
+Primary end user
+(journalist, T&S ocer).
+Triage stories by risk;
+investigate clusters; replay
+cascades.
+ML Engineer Trains and retrains models. Run training jobs, ablations,
+monitor model drift.
+Admin System administrator. Manage users, datasets,
+infrastructure; trigger
+pipelines.
+Data Source PHEME/GossipCop
+archives or X API
+(planned).
+Provide raw social-media
+interactions.
+6
+3.2 Use Case Templates
+UC1  Monitor Story Feed
+Field Description
+Actor Analyst
+Pre-conditions User is authenticated; cached PyG dataset is loaded.
+Post-conditions Story list is rendered, sorted by virality risk; user can
+click any story.
+Normal Flow (1) User opens dashboard. (2) Backend fetches scores
+from cache. (3) UI renders ranked feed. (4) User
+selects a story.
+Alternate Flow If cache is empty → trigger run_inference() on
+demand and show progress bar.
+Extension Points include UC3 View Virality Risk Score for each row.
+UC2  Inspect Story Details
+Field Description
+Actor Analyst
+Pre-conditions A story is selected from the feed.
+Post-conditions Cascade graph, source tweet, and predictions are
+visible.
+Normal Flow (1) UI calls GET /story/:id. (2) Backend returns
+graph + features. (3) Frontend renders cascade in D3.
+(4) Risk + cluster panels populate.
+Alternate Flow If story has < 5 reactions, show sparse cascade
+warning.
+Extension Points include UC4, UC11.
+7
+UC3  View Virality Risk Score
+Field Description
+Actor Analyst
+Pre-conditions A story is loaded.
+Post-conditions Risk score (0100%), condence band, and
+time-to-peak estimate displayed.
+Normal Flow (1) Backend returns logits + softmax. (2) UI maps
+probability to risk badge (LOW/MEDIUM/HIGH). (3)
+Time-to-peak shown as a band, e.g. peak in 2 ± 0.5 h.
+Alternate Flow If model has not been trained yet, show neutral state
+with placeholder text.
+Extension Points extend UC5 to recompute under new threshold.
+UC4  Inspect Coordination Cluster
+Field Description
+Actor Analyst
+Pre-conditions Story has at least one agged cluster.
+Post-conditions Cluster details panel shows size, suspicion score, top
+hashtags/URLs, peak hour, members.
+Normal Flow (1) UI calls GET /cluster/:id. (2) Backend returns
+persisted cluster object. (3) Members rendered as
+sortable table; suspicion drivers highlighted.
+Alternate Flow If > 200 members, paginate and show top-50 by
+activity.
+Extension Points Provides Mark as benign / Escalate actions.
+UC5  Congure Early-Window Threshold
+Field Description
+Actor Analyst
+Pre-conditions A story is loaded; threshold control is visible.
+Post-conditions Predictions are recomputed on edges within the new
+window.
+Normal Flow (1) User drags slider to, e.g., 30 min. (2) Backend
+re-truncates cascade. (3) Model re-runs inference on
+truncated graph. (4) UI updates score in < 1 s.
+Alternate Flow If truncated graph has 0 edges, show Below minimum
+cascade size.
+Extension Points Logs threshold changes for audit replay.
+8
+UC6  Export Evaluation Report
+Field Description
+Actor Analyst / ML Engineer
+Pre-conditions Inference has been run on a held-out split.
+Post-conditions CSV/JSON le downloaded with metrics and per-story
+predictions.
+Normal Flow (1) User clicks Export. (2) Backend serialises metrics
++ predictions. (3) Browser downloads le.
+Alternate Flow If serialisation fails, show error and oer
+email-on-completion.
+Extension Points Format selectable: CSV, JSON, Markdown.
+UC7  Train / Retrain TGN Model
+Field Description
+Actor ML Engineer
+Pre-conditions Updated PyG cache exists; GPU/CPU resources
+available.
+Post-conditions Best-checkpoint model saved to disk; metrics logged.
+Normal Flow (1) Engineer runs python -m
+ml_engine.models.tgnn. (2) Stratied or LOEO split
+is built. (3) Training loop runs N epochs. (4) Best
+macro-F1 checkpoint is saved.
+Alternate Flow If training diverges, reduce LR and restart from last
+checkpoint.
+Extension Points extend UC6 Export Evaluation Report.
+UC8  Run Coordination Pipeline
+Field Description
+Actor ML Engineer / Admin
+Pre-conditions Threads cache exists.
+Post-conditions clusters.pkl is written; dashboard reects new
+clusters on reload.
+Normal Flow (1) Build user traces. (2) Compute pairwise similarity
+above threshold. (3) Run Louvain. (4) Score and
+persist clusters.
+Alternate Flow If > 5 000 users, keep top-N by activity to bound
+O(n
+2
+).
+Extension Points Output feeds UC4.
+9
+UC9  Ingest Dataset
+Field Description
+Actor Admin / Data Source
+Pre-conditions Raw archive available on disk or via download.
+Post-conditions pheme_cache.pkl (or equivalent) produced.
+Normal Flow (1) Admin runs python build_cache.py. (2) Loader
+walks directory tree. (3) Threads serialised to pickle.
+Alternate Flow If a thread fails parsing, log and continue.
+Extension Points Triggers UC7 retraining on completion (manual gate).
+UC10  Manage User Roles
+Field Description
+Actor Admin
+Pre-conditions Authentication backend is congured.
+Post-conditions User permissions updated.
+Normal Flow (1) Admin selects user. (2) Picks role
+(analyst/engineer/admin). (3) Backend persists ACL
+change.
+Alternate Flow If auth backend is unreachable, queue change and retry.
+Extension Points Audit log entry written.
+UC11  Replay Cascade Timeline
+Field Description
+Actor Analyst
+Pre-conditions A story with timestamped edges is selected.
+Post-conditions Cascade growth visualised step-by-step from t = 0
+onward.
+Normal Flow (1) UI requests sorted edge list. (2) Player animates
+node-by-node growth. (3) Risk recomputed per frame
+and overlaid.
+Alternate Flow If any edge has invalid timestamp, skip it with a
+warning.
+Extension Points Pause / step / change-speed / scrub controls.
+10
+4. Tasks and Subtasks
+The table below provides a at decomposition of every task that must be completed
+before submission. The same items appear hierarchically in the WBS (Section 5) and are
+time-phased in the Gantt chart (Section 6).
+ID Task Owner Status
+T1.1 Parse PHEME directory tree
+→ Thread objects
+Ansh DONE
+T1.2 Cache parsed threads as pickle Ansh DONE
+T1.3 Implement early-window
+truncator
+Ansh PLANNED
+T1.4 Add GossipCop loader Harsimar PLANNED
+T1.5 Hindi/Hinglish dataset
+(best-eort)
+Harsimar STRETCH
+T2.1 Star-graph builder (current) Ansh DONE
+T2.2 Use structure.json reply
+tree
+Ansh PLANNED
+T2.3 Compute node features
+(followers, ratios)
+Ansh DONE
+T2.4 Compute edge features
+(time-delta, is_early)
+Ansh DONE
+T2.5 Structural-entropy denoiser Nitin PLANNED
+T3.1 GraphSAGE + MLP + GRU
+baseline
+Nitin DONE
+T3.2 Replace GraphSAGE branch
+with TGN/TGAT
+Nitin PLANNED
+T3.3 Add time-to-peak regression
+head
+Nitin PLANNED
+T3.4 LOEO evaluation harness Nitin PLANNED
+T3.5 Ablation studies
+(temporal/cascade/coord)
+Nitin PLANNED
+T4.1 Build user traces
+(URLs/hashtags/hours)
+Nitin DONE
+T4.2 Pairwise similarity +
+threshold graph
+Nitin DONE
+T4.3 Louvain community detection Nitin DONE
+T4.4 Per-cluster metrics (lag,
+depth, contribution)
+Nitin PLANNED
+11
+ID Task Owner Status
+T5.1 Streamlit prototype
+dashboard
+Arpan DONE
+T5.2 FastAPI backend +
+WebSockets
+Arpan PLANNED
+T5.3 React + D3 frontend Arpan PLANNED
+T5.4 Cascade replay player Arpan PLANNED
+T5.5 Neo4j integration Arpan PLANNED
+T6.1 Proposal report (v4) Harsimar DONE
+T6.2 Mid-review presentation Harsimar PLANNED
+T6.3 Final report + ablation tables Harsimar PLANNED
+T6.4 Final viva preparation All PLANNED
+4.1 Logical Data Model
+Entity Key Fields Source Used By
+Tweet tweet_id, text, user_id, created_at,
+followers, friends, veried
+PHEME
+JSON
+Graph
+builder,
+traces
+Thread thread_id, event, label, source_tweet,
+reactions[], structure
+Aggregated
+tweets
+Graph
+builder,
+coordinator
+TemporalEdge src_user, dst_user, timestamp, edge_type Built from
+reactions
+GNN model,
+replay
+TemporalGraph thread_id, label, edges, nodes, cascade_size,
+depth, span
+Per-thread GNN,
+dashboard
+UserTrace user_id, hashtags, urls, active_hours, events,
+counts
+Cross-thread Coordination
+engine
+CoordinatedCluster cluster_id, members, size, avg_similarity,
+suspicion_score, hours
+Louvain
+output
+Dashboard
+PyG Data object x, edge_index, edge_attr, edge_time,
+y_veracity, y_virality, graph_features
+Feature
+extractor
+Training,
+inference
+Model checkpoint state_dict, optim, epoch, best_macro_f1 Training
+loop
+Inference,
+dashboard
+12
+5. Activity Diagram (Swimlane)
+The swimlane diagram below traces the ow from the moment an analyst opens the
+dashboard to the point a story is agged or dismissed. Lanes represent responsibility
+boundaries; arrows crossing lane boundaries make control hand-os explicit.
+The Data Flow Diagrams (DFD Level 0 and Level 1) below complement the swimlane
+by depicting the system as a black box and then decomposing it into ve internal processes.
+Figure 3: DFD Level 0 (Context Diagram) and DFD Level 1 (Rened). Open rectangles
+denote data stores; closed boxes denote processes.
+13
+5.1 Decision Logic
+Risk Level System Action
+≥ 0.7 (HIGH) Red banner; coordination cluster panel auto-expands;
+analyst encouraged to ag/escalate.
+0.4 ≤ r < 0.7
+(MEDIUM)
+Amber banner; analyst reviews but no auto-escalation.
+< 0.4 (LOW) Green badge; story remains in feed but is not
+foregrounded.
+Sparse (n < 5
+edges)
+Condence band shown; HIGH classication withheld to
+avoid false positives.
+5.2 Concurrency
+The steps TGN inference (ML Engine lane) and Cluster lookup (Coordination Engine
+lane) execute in parallel; the backend joins their futures before responding to the frontend.
+This design keeps end-to-end latency below the 1-second budget dened in performance
+requirement PR2.
+14
+6. Work Breakdown Structure
+Figure 4: Hierarchical WBS rooted at NetSentry. Six work packages, each with four subdeliverables.
+15
+6.1 WBS Dictionary (Excerpt)
+WBS
+Code
+Element Deliverable / Acceptance Criterion
+1.1.1 PHEME parser data_loader.py; pheme_cache.pkl
+contains 6 425 threads.
+1.1.3 Early-window
+truncator
+Function returning subgraph at t ≤ X min
+with unit tests.
+1.2.1 Reply-tree builder Edges built from structure.json; depth
+> 1 for ≥ 80% of threads.
+1.2.4 Entropy denoiser Reduces edges by ≥ 30% while preserving
+cascade-size signal.
+1.3.1 TGN/SAGE
+backbone
+NetSentryModel in tgnn.py.
+1.3.4 Train / Eval
+harness
+LOEO loop reproducible from a single CLI
+command.
+1.4.4 Louvain clustering coordinator.py; persisted clusters.pkl
+with suspicion scores.
+1.5.1 FastAPI service WebSocket-enabled inference API with
+OpenAPI spec at /docs.
+1.5.2 React dashboard Vite + Tailwind + shadcn UI shell
+deployable to any static host.
+1.6.4 Final report PDF + presentation deck with ablation
+results.
+16
+7. Project Schedule  Gantt Chart
+Figure 5: Gantt chart (February  December 2026). Phases 16 with sub-tasks and nal
+submission marker.
+7.1 Critical Path
+The critical path is:
+T1 → T2 → T3 → T7 → T9 → T10
+(Data → Graph → Model → Integration → Report → Submission). Slippage on any of
+these tasks directly delays nal submission. Coordination (T4) and frontend (T6) can
+each absorb up to 3 weeks of slack.
+17
+7.2 Milestones
+Milestone Date Exit Criterion
+M1  Data ready End Mar 2026 PHEME cache + LOEO splits
+validated.
+M2  Baseline model End Jun 2026 GraphSAGE+MLP+GRU
+macro-F1 ≥ 0.6.
+M3  Coordination
+v1
+End Jul 2026 clusters.pkl with top-5 suspicion
+clusters.
+M4  Dashboard
+MVP
+End Aug 2026 Story feed + cluster panel
+functional.
+M5  TGN upgrade End Sep 2026 TGN/TGAT branch beats baseline
+by ≥ 3% macro-F1.
+M6  Final
+benchmark
+End Oct 2026 All ablations + LOEO numbers
+locked.
+M7  Submission Dec 2026 Final report + viva.
+7.3 Task Dependencies
+Predecessor Successor Type Lag
+T1.1 T1.2 Finish-to-Start 0
+T1.2 T2.1 Finish-to-Start 0
+T2.x T3.1 Finish-to-Start 0
+T2.x T4.x Finish-to-Start 0
+T3.x T5.2 Start-to-Start +2 wk
+T5.2 T5.3 Start-to-Start +1 wk
+T3.5 T6.3 Finish-to-Start 0
+T6.3 T6.4 Finish-to-Start 0
+18
+8. Requirements
+Every requirement has a unique ID, priority (M = Must, S = Should, C = Could), and
+traceability to use cases and tests.
+8.1 Functional Requirements
+ID Requirement Pri UC
+FR1 Parse PHEME and GossipCop into temporal
+event logs.
+M UC9
+FR2 Build a directed temporal graph per story. M UC2, UC11
+FR3 Truncate cascades to a congurable early
+window.
+M UC5
+FR4 Predict virality category for any story graph. M UC3
+FR5 Predict time-to-peak (regression). S UC3
+FR6 Build behavioural traces per user. M UC8
+FR7 Detect coordination clusters via Louvain. M UC4, UC8
+FR8 Expose risk scores and cluster info via UI. M UC1, UC4
+FR9 Allow users to replay cascade growth over
+time.
+S UC11
+FR10 Persist trained model checkpoints. M UC7
+FR11 Export evaluation reports as CSV/JSON. S UC6
+FR12 Support multilingual input via
+MuRIL/IndicBERT.
+C UC9
+FR13 Mark cluster as benign / escalate from UI. S UC4
+FR14 Authenticate users and enforce role-based
+access.
+S UC10
+19
+8.2 Non-Functional Requirements
+ID Category Requirement
+NFR1 Usability Dashboard usable by a non-technical analyst
+within 10 min onboarding.
+NFR2 Reliability Cached predictions must remain consistent across
+page reloads.
+NFR3 Maintainability Each pipeline phase must run independently from
+cached artefacts.
+NFR4 Portability Codebase must run on Windows + Linux +
+Colab without code changes.
+NFR5 Reproducibility Random seeds, splits, and model versions logged
+with every run.
+NFR6 Interpretability Every agged cluster exposes ≥ 3 explainability
+signals (lag, depth, similarity).
+NFR7 Security No PII beyond what PHEME publishes;
+passwords hashed with bcrypt.
+NFR8 Auditability All threshold changes shall be logged with
+timestamp and user.
+NFR9 Accessibility Dashboard meets WCAG 2.1 AA contrast
+minimums.
+8.3 Performance Requirements
+ID Requirement Target
+PR1 Story feed load < 2 s for 6 425
+stories.
+PR2 Single-story inference latency (CPU) < 250 ms.
+PR3 Coordination pipeline (5 000 users) < 5 min on one
+CPU.
+PR4 Training run (40 epochs, full PHEME) < 60 min on Colab
+T4 GPU.
+PR5 Memory footprint (inference) < 2 GB RAM.
+PR6 Concurrent dashboard users ≥ 5 simultaneous
+sessions.
+PR7 Cascade replay frame rate ≥ 24 fps for
+cascades up to 200
+nodes.
+20
+8.4 External Interface Requirements
+ID Interface Specication
+EI1 PHEME dataset Local lesystem; expects PHEME_veracity
+directory tree.
+EI2 GossipCop dataset FakeNewsNet release; JSON les of news +
+tweets.
+EI3 Inference HTTP
+API
+REST + WebSocket; POST /predict, WS
+/stream.
+EI4 Frontend ↔
+Backend
+JSON over HTTPS; OpenAPI schema served at
+/docs.
+EI5
+Neo4j driver Bolt protocol on localhost:7687 (planned).
+EI6 MuRIL/IndicBERT HuggingFace pipeline (CPU/GPU).
+EI7 X (Twitter) API v2 Read endpoints; OUT OF SCOPE for capstone.
+8.5 Requirements Traceability Matrix
+UC FRs Covered Performance Test Type
+UC1 FR8 PR1, PR6 Streamlit smoke test on
+cached PyG
+UC2 FR2, FR8 PR2 Unit test on graph fetch
++ render
+UC3 FR4, FR5 PR2 Inference pytest on small
+batch
+UC4 FR7, FR8,
+FR13
+PR1 End-to-end with
+Streamlit
+UC5 FR3, FR4 PR2 Slider event →
+re-inference test
+UC6 FR11  Export script
+CSV/JSON checksum
+UC7 FR10 PR4 Training smoke run (5
+epochs)
+UC8 FR6, FR7 PR3 Coordinator pytest with
+synthetic users
+UC9 FR1, FR12  Loader unit tests
+UC10 FR14  ACL test
+UC11 FR9 PR7 Replay frame-rate
+benchmark
+21
+9. Components to Be Procured
+NetSentry is engineered to run on existing institute infrastructure plus free-tier cloud
+accounts. All Required-tier items are free or already available; the project incurs zero
+monetary cost beyond student time.
+# Component Need Source / Cost Status
+1 Python 3.11 + venv Required Open-source, free Installed
+2 PyTorch + PyG
+(Temporal)
+Required Open-source, free Installed
+3 Streamlit (current
+dashboard)
+Required Open-source, free Installed
+4 React + Vite + D3.js
++ shadcn/ui
+Planned Open-source, free To install
+5 FastAPI + Uvicorn +
+WebSockets
+Planned Open-source, free To install
+6 Neo4j Community
+Edition
+Planned Free (community tier) To install
+7 Redis (inference
+cache)
+Planned Open-source, free To install
+8 Google Colab (T4
+GPU, free tier)
+Required Free with rate limits Available
+9 GitHub repository
+(private)
+Required Free for students Available
+10 HuggingFace Hub
+(MuRIL/IndicBERT)
+Planned Free download To download
+11 PHEME dataset Required Public download
+(Figshare)
+Acquired
+12 GossipCop dataset Planned Public via
+FakeNewsNet
+To acquire
+13 Hindi/Hinglish corpus Stretch Manual / partner
+collection
+TBD
+14 Neo4j Aura Free tier
+(cloud)
+Optional Free with limits Optional
+15 Vercel / Render
+deployment
+Optional Free tier sucient Optional
+22
+10. Technology Stack
+Layer Technology Rationale
+Language Python 3.11 Mature ML & graph
+ecosystem.
+ML Core PyTorch 2.x + PyTorch
+Geometric (Temporal)
+Native TGN/TGAT
+support; CUDA-friendly.
+Models GraphSAGE + Cascade-MLP
++ GRU (current);
+TGN/TGAT (planned)
+Dual-branch fusion
+validated empirically.
+NLP HuggingFace Transformers 
+BERT (English),
+MuRIL/IndicBERT (Hindi)
+Multilingual coverage.
+Graph utils NetworkX, python-louvain Community detection +
+sanity tooling.
+Backend FastAPI + Uvicorn +
+WebSockets (planned)
+Async, OpenAPI-rst, easy
+to deploy.
+Frontend Streamlit (current); React +
+Vite + D3.js + shadcn
+(planned)
+Streamlit for prototype;
+React for production.
+Visualisation Plotly + D3.js force-directed
+graphs
+Interactive cascade
+exploration.
+Storage Pickle/.pt (current); Neo4j +
+Redis (planned)
+Graphs in Neo4j; hot cache
+in Redis.
+Compute Local CPU + Google Colab
+T4 (free tier)
+No paid hardware needed.
+Code & Collab GitHub (private), VS Code,
+Jupyter
+Standard student
+toolchain.
+Documentation ReportLab (PDF gen), LATEX
+/ Word (nal report)
+This document compiled
+with LATEX.
+10.1 Stack Reconciliation Note
+The original proposal listed React + D3 + FastAPI + Neo4j as the dashboard stack. The
+current shipped prototype uses Streamlit (dashboard.py) for rapid iteration on the ML
+side. The React-based stack will be introduced after the model and coordination engine
+stabilise (August  September 2026 per the Gantt chart in Section 7). Both pathways
+share the same FastAPI inference endpoint  the Streamlit app will be replaced by a
+static React build pointing at the same API.
+23
+Appendix A. Deployment Diagram
+The deployment diagram shows three logical nodes (client browser, application server,
+and data layer) communicating over HTTP/WebSocket and Neo4j Bolt. A fourth source
+node represents the public datasets ingested during data preparation.
+Figure 6: Deployment view. Streamlit and React clients coexist behind the same FastAPI
+app server.
+24
+Appendix B. Glossary
+Term Meaning
+Cascade The temporal tree/graph of a story's reshares and
+replies.
+TGN / TGAT Temporal Graph Network / Temporal Graph Attention
+Network  continuous-time GNN architectures for
+evolving graphs.
+GraphSAGE Inductive GNN that samples and aggregates neighbour
+features (current backbone).
+Macro-F1 Mean of per-class F1; treats all classes equally
+regardless of frequency.
+LOEO Leave-One-Event-Out cross-validation: train on N − 1
+events, test on the held-out event.
+CIB Coordinated Inauthentic Behaviour  synchronised
+activity by groups of accounts that may not be bots.
+Louvain Greedy modularity-maximisation algorithm for
+community detection.
+Suspicion score Composite score
+0.4 × size + 0.4 × avg_sim + 0.2 × event_breadth used
+to rank clusters.
+Early-window First X minutes (or rst K posts) of a cascade used as
+the model's only input.
+MuRIL /
+IndicBERT
+Multilingual BERT models specialised for Indian
+languages.
+WCAG 2.1 AA Accessibility standard governing contrast and keyboard
+navigation.
+25
