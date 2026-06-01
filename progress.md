@@ -60,3 +60,4 @@ Build NetSentry as an early-warning misinformation system that combines early vi
 | 2026-06-01 | Audited MCP server config and ran best-effort connectivity checks; several endpoints require auth. | 100% |
 | 2026-06-01 | Added baseline feature extraction, time-to-peak targets, dataset builder, LOEO runner, and tests; metrics now log to data/processed/baseline_metrics.json. | 40% |
 | 2026-06-01 | Audited folder hygiene, expanded standard .gitignore, and confirmed Git remote origin/main connection. | 40% |
+| 2026-06-01 | Updated README with project overview, setup, data/cache commands, test commands, evaluation protocol, and agent workflow. Full test suite is blocked by missing torch-geometric; non-GNN subset passed 13 tests. | 40% |
