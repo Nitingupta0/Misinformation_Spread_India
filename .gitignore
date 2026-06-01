@@ -1,0 +1,60 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.hypothesis/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Build and packaging artifacts
+build/
+dist/
+*.egg-info/
+pip-wheel-metadata/
+
+# Test and coverage outputs
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.tox/
+.nox/
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Project data, generated outputs, and archives
+data/
+*.tar
+*.tar.gz
+*.tar.bz2
+*.zip
+*.pkl
+*.pickle
+
+# Logs and temporary files
+*.log
+*.tmp
+tmp/
+temp/
+
+# IDE/editor local settings
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini

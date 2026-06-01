@@ -1,6 +1,10 @@
 """Run coordination detection pipeline."""
 from __future__ import annotations
 
+from _bootstrap import bootstrap_src
+
+bootstrap_src()
+
 from netsentry.coordination.cluster import detect_coordination
 
 
