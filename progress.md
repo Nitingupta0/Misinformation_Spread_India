@@ -1,8 +1,8 @@
 # Progress
 
-- Last updated: 2026-06-01
-- Current phase: Phase 1 baseline kickoff
-- Progress bar (Phase 1): [####------] 40%
+- Last updated: 2026-06-06
+- Current phase: Phase 1A baseline metrics and calibration
+- Progress bar (Phase 1): [####------] 45%
 
 ## Project Goal
 Build NetSentry as an early-warning misinformation system that combines early virality forecasting from temporal diffusion graphs with coordinated amplification detection from user-behavior similarity graphs. The workflow should support consistent early-window evaluation, leave-one-event-out validation on PHEME, and later dashboard replay plus multilingual extension.
@@ -20,13 +20,20 @@ Build NetSentry as an early-warning misinformation system that combines early vi
 
 ## Next Iteration Plan
 - Run the baseline LOEO training loop to produce metrics artifacts for each early window.
-- Summarize baseline results, limitations, and the upgrade path to TGN/TGAT.
-- Decide if any baseline feature tweaks are needed before moving to the GNN backbone.
+- Summarize baseline results, limitations, calibration gaps, and the upgrade path to TGN/TGAT.
+- Decide if any baseline feature tweaks are needed before moving from Phase 1A to the GNN backbone in Phase 1B.
 
 ## Next Iteration Todo
 - [ ] Run `scripts/train_baseline.py` on the cached dataset to produce metrics artifacts.
+- [ ] Confirm `data/processed/baseline_metrics.json` is produced and contains every configured LOEO early-window result.
 - [ ] Summarize baseline results and known gaps once the runner produces outputs.
 - [ ] Capture any feature schema tweaks before moving to the temporal GNN.
+- [ ] Install or verify `torch-geometric` before relying on the full GNN-related test suite.
+
+## Current Verification
+- 2026-06-06: `python -m unittest discover -s tests` ran 17 tests; 15 passed, 1 skipped, and 1 errored because `torch_geometric` is not installed.
+- 2026-06-06: `python -m unittest tests.test_project_docs` passed 2 tests.
+- 2026-06-06: Non-GNN subset plus docs tests passed 15 tests.
 
 ## Iteration Log
 | Date | Summary | Progress |
@@ -61,3 +68,5 @@ Build NetSentry as an early-warning misinformation system that combines early vi
 | 2026-06-01 | Added baseline feature extraction, time-to-peak targets, dataset builder, LOEO runner, and tests; metrics now log to data/processed/baseline_metrics.json. | 40% |
 | 2026-06-01 | Audited folder hygiene, expanded standard .gitignore, and confirmed Git remote origin/main connection. | 40% |
 | 2026-06-01 | Updated README with project overview, setup, data/cache commands, test commands, evaluation protocol, and agent workflow. Full test suite is blocked by missing torch-geometric; non-GNN subset passed 13 tests. | 40% |
+| 2026-06-06 | Added docs-status unittest and refreshed `approach.md` plus `progress.md` around Phase 1A baseline metrics scope; no baseline metrics artifact is present yet. | 45% |
+| 2026-06-06 | Verification: full unittest discovery is still blocked by missing `torch_geometric`; docs-only tests passed 2 tests and the non-GNN/docs subset passed 15 tests. | 45% |

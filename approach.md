@@ -8,10 +8,11 @@
 5. Produce a phased build plan with milestones, risks, and open questions.
 
 ## Todo
-- Align the dataset split and early-window settings for both model heads.
-- Implement temporal graph construction and baseline GNN with multi-head outputs.
-- Integrate coordination detection pipeline and produce cluster scoring.
-- Build the dashboard view and early-window replay controls.
+- Run and summarize the Phase 1A LOEO baseline across the matched early-window settings.
+- Inspect `data/processed/baseline_metrics.json` once produced and decide whether feature schema tweaks are needed.
+- Keep the temporal graph and coordination outputs aligned to the same truncated snapshot.
+- Move to the temporal GNN only after the baseline metrics and calibration gaps are clear.
+- Build the dashboard view and early-window replay controls after model outputs are stable.
 - Validate on PHEME and optionally extend with FakeNewsNet and Hindi/Hinglish.
 
 ## Decisions (Phase 0 defaults)
@@ -19,6 +20,9 @@
 - Dataset: start with the PHEME 5-event figshare release; add the 9-event veracity set after the pipeline is stable.
 - Early-window defaults: time windows = 30 min, 1 hr, 2 hr; count windows = K=10, 25, 50 interactions.
 - Virality bins: per-event tertiles (33/33/34) for balanced classes.
+
+## Current iteration scope
+Phase 1A is the active scope: run the implemented baseline LOEO training path, produce `data/processed/baseline_metrics.json`, and use those metrics to decide whether the current feature schema is sufficient before upgrading the encoder. The temporal GNN work remains Phase 1B so the project has a clean baseline comparison point.
 
 ## Problem framing
 NetSentry is an early-warning system for misinformation cascades that unifies two signals in one workflow: (a) early virality forecasting from a temporal diffusion graph, and (b) coordinated amplification detection from user-behavior similarity graphs. This is aligned with the identified gaps in the literature that treat these tasks separately, use mismatched evaluation protocols, and largely ignore multilingual or Indian social media contexts.
@@ -81,9 +85,16 @@ Phase 0: Data preparation and baselines
 - Build PHEME loader, early-window truncator, and graph builder.
 - Reproduce TTT-style LOEO evaluation on the PHEME 5-event release as a baseline [2, 7].
 
-Phase 1: Temporal GNN upgrade
-- Replace baseline encoder with TGN/TGAT and add multi-head outputs.
-- Validate early-window performance and calibrate thresholds.
+Phase 1A: Baseline metrics and calibration
+- Run `scripts/train_baseline.py` against the cached PHEME data.
+- Write and inspect `data/processed/baseline_metrics.json` for every LOEO fold and early-window setting.
+- Summarize Macro-F1, accuracy, calibration error, and time-to-peak MAE before changing the encoder.
+- Decide whether the baseline feature schema needs any targeted changes.
+
+Phase 1B: Temporal GNN upgrade
+- Replace the baseline encoder with TGN/TGAT after the baseline metrics are recorded.
+- Add multi-head outputs for virality class and time-to-peak.
+- Validate early-window performance and calibrate thresholds against the Phase 1A baseline.
 
 Phase 2: Coordination detection
 - Implement trace extraction, similarity graph, and Louvain clustering [4].

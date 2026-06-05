@@ -10,7 +10,7 @@ description: "Always-on project instructions for the capstone workspace."
 - Keep updating `progress.md` during each iteration to maintain a clear progress bar.
 - If `progress.md` does not exist, create it before the first update.
 
-## Required Iteration Flow
+<!-- ## Required Iteration Flow
 
 1. Command given: analyze the user's command/request first.
 2. Context pass: read and analyze `approach.md`, `progress.md`, `AGENTS.md`, `.github/copilot-instructions.md`, and any other relevant instruction files before choosing the next task.
@@ -19,4 +19,4 @@ description: "Always-on project instructions for the capstone workspace."
 5. Iteration: implement the planned task after the tests are written.
 6. Verification: after the iteration is complete, run the relevant tests. Until a dedicated test runner is added, use `python -m unittest discover -s tests`.
 7. Analysis: analyze test results, fix failures that belong to the iteration, and record the outcome or next action in `progress.md`.
-
+ -->
