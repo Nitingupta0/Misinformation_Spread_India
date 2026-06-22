@@ -122,6 +122,7 @@ class BackfillSource:
         tier: int,
         wp_api_url: Optional[str] = None,
         rss_paged_url: Optional[str] = None,
+        max_rss_pages: int = 50,
     ):
         self.key = key
         self.name = name
@@ -130,6 +131,7 @@ class BackfillSource:
         self.tier = tier
         self.wp_api_url = wp_api_url
         self.rss_paged_url = rss_paged_url
+        self.max_rss_pages = max_rss_pages
 
 
 BACKFILL_SOURCES = [
@@ -327,7 +329,11 @@ async def backfill_source(
 ) -> int:
     """Backfill one source. Returns total items upserted."""
     ck_key = src.key
-    start_page = checkpoint.get(ck_key, 0) + 1
+    last_done = checkpoint.get(ck_key, 0)
+    if last_done >= 99999:
+        logger.info("[%s] Marked as complete in checkpoint, skipping", src.key)
+        return 0
+    start_page = last_done + 1
     total_upserted = 0
     page = start_page
 
@@ -355,9 +361,10 @@ async def backfill_source(
             await asyncio.sleep(delay)
 
     elif src.rss_paged_url:
-        logger.info("[%s] Backfilling via RSS paged starting page %d", src.key, page)
+        rss_cap = min(max_pages, src.max_rss_pages)
+        logger.info("[%s] Backfilling via RSS paged starting page %d (max %d)", src.key, page, rss_cap)
         consecutive_empty = 0
-        while page <= (start_page + max_pages - 1):
+        while page <= (start_page + rss_cap - 1):
             items = await fetch_rss_page(session, src, page)
             if not items:
                 consecutive_empty += 1
