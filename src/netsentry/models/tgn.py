@@ -135,7 +135,7 @@ def train_tgn(
     lr: float = 1e-3,
     reg_weight: float = 0.1,
     device: str = "cpu",
-+) -> dict:
+) -> dict:
     """Train the TGN encoder and write LOEO metrics."""
     torch, nn = _require_torch()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(message)s")
