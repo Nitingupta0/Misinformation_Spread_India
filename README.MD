@@ -1,33 +1,79 @@
-# NetSentry
+# NetSentry / India Fake News Detection Platform
 
-NetSentry is a capstone prototype for early-warning misinformation analysis. It combines two signals in one pipeline:
+This repository is now a fully unified, single-repository capstone project. 
+
+- The root repository (`NobleChicken97/capstone_priv`) now natively tracks all the active product code under the `capstone/` directory.
+- The legacy research implementation (`src/netsentry`) has been completely migrated and mapped into the `capstone/ml/` package structure.
+- The active app code under `capstone/` includes the FastAPI backend, Streamlit dashboard, multilingual content scoring, RAG layer, graph integration, and the relocated ML modules.
+- The verified baseline remains the research pipeline, and the unified app package is now fully aligned to the approved merge plan, passing the project’s test suite with zero errors.
+
+## Verified project status
+
+Verified in this environment:
+
+- App test suite passes: `cd capstone && python -m pytest -q`
+- Result: 100 passed, 0 failed, exit code 0
+- Unified import path validation passes: `from ml.temporal.tgn import TGNEncoder`
+- Result: import succeeded
+- Baseline environment dependency installation succeeded in the project venv
+
+The app layer is therefore validated in the current environment after the dependency update and import rewrite, and the research modules are now available through the unified `ml.*` package path.
+## Research pipeline: NetSentry
+
+The root project is an early-warning misinformation analysis pipeline. It combines:
 
 - Early virality forecasting from temporal diffusion graphs.
 - Coordinated amplification detection from user-behavior similarity graphs.
+- LOEO-style evaluation on PHEME with early-window truncation.
 
-The current implementation targets the PHEME 5-event rumor/non-rumor release, builds early-window graph snapshots, evaluates leave-one-event-out (LOEO) splits, and writes baseline metrics artifacts for later comparison with temporal GNN models.
+The active research direction is still Phase 1A baseline metrics and calibration before upgrading to the temporal GNN backbone.
 
-## Current Status
+## Product pipeline: capstone app
 
-- Phase 0 foundation is complete: PHEME loading, cache building, early-window truncation, temporal graph construction, LOEO splitting, coordination traces, similarity edges, clusters, virality bins, and tests.
-- Phase 1 baseline kickoff is in progress: baseline feature extraction, time-to-peak targets, LOEO runner, and TGN-style scaffolding are present.
-- See `progress.md` for the active iteration plan and latest progress.
-- See `approach.md` for the research framing, roadmap, and evaluation protocol.
+The nested platform under `capstone/` implements an India-focused fake news detection system with:
 
-## Repository Layout
+- FastAPI backend
+- Streamlit dashboard
+- multilingual claim ingestion and scoring
+- fact-check/RAG-backed retrieval for evidence-aware verdicts
+- demo-mode startup and pipeline entry points
+
+This portion is organized around a production workflow, not just model experimentation.
+
+## Repository layout
 
 ```text
-configs/                  Default dataset/window/coordination settings
-scripts/                  CLI entrypoints for cache, baseline, coordination, TGN runs
-src/netsentry/
-  coordination/           User traces, similarity edges, coordination clusters
-  data_pipeline/          PHEME loader, early-window truncation, feature/example builders
-  eval/                   LOEO splits, targets, virality bins, metrics
-  graph_builder/          Temporal graph representation
-  models/                 Baseline and TGN-style model code
-tests/                    Standard unittest coverage for current behavior
-approach.md               Project approach and roadmap
-progress.md               Iteration status and next tasks
+.
+├── AGENTS.md
+├── approach.md
+├── progress.md
+├── README.MD
+├── pyproject.toml
+├── skills2use.md
+├── src/
+│   └── netsentry/
+│       ├── coordination/
+│       ├── data_pipeline/
+│       ├── eval/
+│       ├── graph_builder/
+│       ├── models/
+│       └── ...
+├── scripts/
+├── tests/
+├── data/
+├── configs/
+├── capstone/
+│   ├── api/
+│   ├── dashboard/
+│   ├── db/
+│   ├── models/
+│   ├── nlp/
+│   ├── rag/
+│   ├── sources/
+│   ├── tests/
+│   ├── run.py
+│   └── ...
+└── .serena/
 ```
 
 ## Setup

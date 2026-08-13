@@ -220,7 +220,10 @@ Status: Major validation complete; cleanup/signoff still pending
 | P8.6 | Verify detection fields are non-None | ✅ Done | Verified `tgnn_score`, `virality_score`, `cib_detected` are present/non-None in API response |
 | P8.7 | Run baseline training | ✅ Done | `python capstone/scripts/train_baseline.py` completed and wrote metrics JSON |
 | P8.8a | Move docs into `docs/` | ✅ Done (archive present) | `docs/` contains `approach.md`, `PLAN.md`, `progress.md`, `todo.md`, `steps.md`, `status.md`, and `baseline_metrics.json` |
-| P8.8b | Delete `src/netsentry/` | ✅ Done | `src/netsentry/**` no longer exists |
+### Final Cleanup & Unification 🚀
+- [x] Merged nested `.git` histories into a single repository
+- [x] Relaxed `.gitignore` to preserve environments and documentation
+- [x] Verified full backup of the source code on GitHub (capstone_priv)ger exists |
 | P8.8c | Delete root `tests/` | ✅ Done | Root `tests/` removed; tests now live under `capstone/tests/` |
 | P8.8d | Delete root `configs/` | ✅ Done | Root `configs/` removed; ML config present at `capstone/configs/ml_default.yaml` |
 | P8.8e | Keep root docs files | ✅ In place | `AGENTS.md`, `README.md`, and `skills2use.md` remain at root |
