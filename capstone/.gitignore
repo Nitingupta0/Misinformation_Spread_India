@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Environment
+*.session
+data/telegram.session
+
+# Data (too large for git)
+qdrant_data/
+data/graph_edges_buffer.jsonl
+data/backfill_checkpoint.json
+data/datasets/
+models/trained/
+
+# Logs
+logs/*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Pytest
+.pytest_cache/
+
+# Claude
+.claude/
