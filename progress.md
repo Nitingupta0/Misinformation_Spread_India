@@ -224,10 +224,10 @@ Status: Major validation complete; cleanup/signoff still pending
 | P8.8c | Delete root `tests/` | ✅ Done | Root `tests/` removed; tests now live under `capstone/tests/` |
 | P8.8d | Delete root `configs/` | ✅ Done | Root `configs/` removed; ML config present at `capstone/configs/ml_default.yaml` |
 | P8.8e | Keep root docs files | ✅ In place | `AGENTS.md`, `README.md`, and `skills2use.md` remain at root |
-| P8.9 | Update documentation | ⚠️ Partially in progress | Root and docs trackers are being synced with latest verification evidence |
-| P8.10 | Final git commit and tag `post-merge` | ☐ Not done |
+| P8.9 | Update documentation | ✅ Done | `progress.md`, `docs/progress.md`, `docs/status.md`, `docs/steps.md`, and `docs/todo.md` synchronized to verified evidence |
+| P8.10 | Final git commit and tag `post-merge` | ⚠️ Partially complete | Scoped commits created (`2449cb6` outer repo, `fc00316` nested repo); final tagging still pending approval |
 
-Conclusion: core runtime, payload integrity, full test validation, baseline training, and archive cleanup are proven; remaining work is documentation finalization and final git signoff.
+Conclusion: core runtime, payload integrity, full test validation, baseline training, archive cleanup, and documentation closure are proven; remaining work is final git signoff/tag decision.
 
 ---
 
@@ -260,17 +260,14 @@ These are likely correct, but they are not the same as a formal Phase-by-Phase s
 
 ### 4.3 Still left / not yet final
 
-- Formal completion of P0, P1, P2, P3, P4, P5, P6 tasks
-- Final cleanup and archive actions in Phase 8.8a–8.8d
 - Final git commit and `post-merge` tag
-- Documentation refresh and final plan closure
+- Tagging scope decision across outer and nested repos
 
 ### 4.4 Blocking vs non-blocking
 
 Blocking items:
 
-- Final end-to-end validation of all plan tasks in [PLAN.md](PLAN.md)
-- Phase 8 cleanup and archival actions
+- Final git signoff/tagging decision
 
 Non-blocking items:
 
@@ -295,17 +292,13 @@ The correct recovery action is exactly what this file does: reconstruct the prog
 
 The next work should follow the plan in a disciplined order, not by adding speculative fixes.
 
-### Priority 1 — Close post-validation plan tasks
+### Priority 1 — Close signoff tasks
 
-1. Execute Phase 8.8a–8.8e cleanup steps in sequence
-   - Archive docs into `docs/`
-   - Remove obsolete root directories only after confirming no import dependencies remain
-
-2. Complete documentation closure for P8.9
-   - Ensure `PLAN.md`, `progress.md`, and related docs reflect final state after cleanup
-
-3. Finalize signoff for P8.10
+1. Finalize signoff for P8.10
    - Create final commit and `post-merge` tag after all cleanup checks pass
+
+2. Apply approved tagging scope
+   - Outer repo only, or both outer and nested repos
 
 ### Priority 2 — Finalize the formal plan sign-off
 
