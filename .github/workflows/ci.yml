@@ -17,14 +17,14 @@ jobs:
       with:
         enable-cache: true
         
-    - name: Set up Python
-      run: uv python install 3.11
+    - name: Set up Virtual Environment
+      run: uv venv --python 3.11
       
     - name: Install dependencies
-      run: uv pip install -r requirements.txt --system
+      run: uv pip install -r requirements.txt
       
     - name: Run Smoke Tests (Fail Fast)
-      run: python -m pytest tests/smoke/
+      run: uv run python -m pytest tests/smoke/
       
     - name: Run Extensive Test Suite
-      run: python -m pytest --cov=. --cov-report=xml tests/
+      run: uv run python -m pytest --cov=. --cov-report=xml tests/
