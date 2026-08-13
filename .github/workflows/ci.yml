@@ -24,7 +24,7 @@ jobs:
       run: uv pip install -r requirements.txt
       
     - name: Run Smoke Tests (Fail Fast)
-      run: uv run python -m pytest tests/smoke/
+      run: .venv/bin/python -m pytest tests/smoke/
       
     - name: Run Extensive Test Suite
-      run: uv run python -m pytest --cov=. --cov-report=xml tests/
+      run: .venv/bin/python -m pytest --cov=. --cov-report=xml tests/
