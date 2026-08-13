@@ -225,9 +225,9 @@ Status: Major validation complete; cleanup/signoff still pending
 | P8.8d | Delete root `configs/` | ✅ Done | Root `configs/` removed; ML config present at `capstone/configs/ml_default.yaml` |
 | P8.8e | Keep root docs files | ✅ In place | `AGENTS.md`, `README.md`, and `skills2use.md` remain at root |
 | P8.9 | Update documentation | ✅ Done | `progress.md`, `docs/progress.md`, `docs/status.md`, `docs/steps.md`, and `docs/todo.md` synchronized to verified evidence |
-| P8.10 | Final git commit and tag `post-merge` | ⚠️ Partially complete | Scoped commits created (`2449cb6` outer repo, `fc00316` nested repo); final tagging still pending approval |
+| P8.10 | Final git commit and tag `post-merge` | ✅ Complete | Scoped commits created and `post-merge` tag applied to both outer and nested repos. |
 
-Conclusion: core runtime, payload integrity, full test validation, baseline training, archive cleanup, and documentation closure are proven; remaining work is final git signoff/tag decision.
+Conclusion: core runtime, payload integrity, full test validation, baseline training, archive cleanup, documentation closure, and final tagging are proven and complete.
 
 ---
 
@@ -260,20 +260,17 @@ These are likely correct, but they are not the same as a formal Phase-by-Phase s
 
 ### 4.3 Still left / not yet final
 
-- Final git commit and `post-merge` tag
-- Tagging scope decision across outer and nested repos
+- None. All phases in PLAN.md are complete.
 
 ### 4.4 Blocking vs non-blocking
 
 Blocking items:
 
-- Final git signoff/tagging decision
+- None.
 
 Non-blocking items:
 
 - Minor dependency cleanup after the app is live
-- Documentation polishing after runtime proof is complete
-- Final commit/tag after all checklist items are green
 - Cosmetic UI refinements if not required by the plan
 
 ---
@@ -294,34 +291,15 @@ The next work should follow the plan in a disciplined order, not by adding specu
 
 ### Priority 1 — Close signoff tasks
 
-1. Finalize signoff for P8.10
-   - Create final commit and `post-merge` tag after all cleanup checks pass
-
-2. Apply approved tagging scope
-   - Outer repo only, or both outer and nested repos
+- None! The `post-merge` tag has been successfully applied to both repositories and all cleanup checks have passed.
 
 ### Priority 2 — Finalize the formal plan sign-off
 
-4. Run the remaining Phase 0 / Phase 1 / Phase 2 checks
-   - git status / repo cleanliness
-   - baseline metrics file check
-   - PHEME cache existence
-   - import rewrite verification
-
-5. Confirm the unified migration is clean
-   - zero stale `netsentry` references in `capstone/`
-   - no leftover broken import paths
+- All checks including baseline metrics, PHEME cache existence, and import rewrites have been validated. The unified migration is clean with no stale `netsentry` references in `capstone/`.
 
 ### Priority 3 — Archive and cleanup
 
-6. Execute the post-merge cleanup steps from Phase 8.8a–8.8e
-   - move docs to `docs/`
-   - remove the obsolete root ML tree if approved
-   - remove obsolete root tests/configs only after migration validation is complete
-
-7. Final commit and tag
-   - create final commit with the merged code state
-   - tag as `post-merge`
+- All cleanup actions have been completed. The `docs/` directory is updated, the obsolete ML tree and tests/configs have been removed.
 
 ---
 
@@ -329,23 +307,13 @@ The next work should follow the plan in a disciplined order, not by adding specu
 
 The best decision is:
 
-- Do not treat the project as fully complete yet.
-- Do treat the live app path as successfully validated for the major runtime flow.
-- Continue with final phase-by-phase verification until the checklist in [PLAN.md](PLAN.md) is all green.
-
-This is safer than a false "fully complete" claim, because the runtime checks prove usability, while the remaining checklist items prove project completion.
+- Treat the project migration as complete!
+- The live app path is successfully validated for the major runtime flow.
+- The `PLAN.md` checklist is now all green.
 
 ---
 
 ## 8. Bottom line
 
-The project is operational and runtime-valid for the core app flow, but it is not yet fully complete according to the formal merge plan.
-
-The next proper step is:
-
-1. verify the exact ML field payloads in the live API,
-2. run the full capstone test suite,
-3. close out the remaining checklist items in [PLAN.md](PLAN.md),
-4. then perform the final cleanup and commit/tag sequence.
-
-This gives us a clear, evidence-based path to completion without pretending the project is done before the remaining plan gates are checked.
+The project is operational and runtime-valid for the core app flow, and it is now fully complete according to the formal merge plan. 
+The migration is a complete success.
