@@ -65,3 +65,10 @@ desktop.ini
 .venv311/
 
 !data/processed/baseline_metrics.json
+
+# Ignored data (can be regenerated or too large for git)
+data/pheme/
+*.pkl
+*.pickle
+models/trained/
+qdrant_data/

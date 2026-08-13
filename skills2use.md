@@ -49,6 +49,17 @@ Skills are located in customization roots as `skills/<skill_name>/SKILL.md`. To 
 | **Don't Use** | For code generation or backend work |
 | **Project Relevance** | LOW-MEDIUM — Useful for dashboard design inspiration |
 
+### 4. Serena MCP (Code Intelligence and Refactoring)
+
+| Field | Value |
+|-------|-------|
+| **Type** | MCP Server (lazy-loaded) |
+| **Location** | MCP server `serena` |
+| **Tools** | `get_symbols_overview`, `find_symbol`, `rename_symbol`, `replace_in_files`, `replace_symbol_body`, `onboarding`, etc. |
+| **Use When** | You need to precisely search for, read, or edit code symbols (classes, functions) across the codebase, or need project-specific persistent memories. |
+| **Don't Use** | For small edits in single files where `replace_file_content` is simpler, or for searching plain text outside code symbols. |
+| **Project Relevance** | HIGH — Essential for navigating and refactoring the codebase efficiently. |
+
 ---
 
 ## Science Skills (Bioinformatics — NOT Relevant)
@@ -129,6 +140,7 @@ Need to plan/track work?           -> GSD skills (gsd-plan-phase, gsd-progress, 
 Building dashboard UI?             -> design-taste-frontend, impeccable, ui-ux-pro-max
 Need research papers?              -> literature-search-arxiv
 Need UI inspiration?               -> Refero MCP, StitchMCP
+Need to read/edit code symbols?    -> Serena MCP
 Need to debug systematically?      -> gsd-debug
 Need to resume after long break?   -> gsd-resume-work
 Protein/gene/drug related?         -> SKIP (science skills not relevant)

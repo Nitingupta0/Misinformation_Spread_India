@@ -1,1 +1,0 @@
-"""Temporal graph construction."""
