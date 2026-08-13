@@ -34,7 +34,10 @@ coverage.xml
 !.env.example
 
 # Project data, generated outputs, and archives
-data/
+data/*
+!data/processed/
+data/processed/*
+!data/processed/baseline_metrics.json
 *.tar
 *.tar.gz
 *.tar.bz2
@@ -58,3 +61,7 @@ temp/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+.venv311/
+
+!data/processed/baseline_metrics.json
