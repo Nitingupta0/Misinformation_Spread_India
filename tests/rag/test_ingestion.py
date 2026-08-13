@@ -1,7 +1,9 @@
 import pytest
 from unittest.mock import patch, MagicMock
 
+# pyrefly: ignore [missing-import]
 from rag.backfill import verdict_from_wp_categories
+# pyrefly: ignore [missing-import]
 from rag.ingester import ensure_collection, upsert_items, FactCheckItem
 
 def test_verdict_from_wp_categories():
