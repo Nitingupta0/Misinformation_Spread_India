@@ -48,6 +48,10 @@ class PublicVerdict:
     sources: list[dict]
     checked_at: str
     api_version: str = API_VERSION
+    tgnn_score: Optional[float] = None
+    virality_score: Optional[float] = None
+    cib_detected: bool = False
+    actor_cluster_id: Optional[str] = None
     score_breakdown: Optional[dict] = None
 
 
@@ -94,6 +98,10 @@ def to_public(result: DetectionResult, language: str = "en", debug: bool = False
         explanation=explanation,
         sources=sources,
         checked_at=result.scored_at.isoformat(),
+        tgnn_score=round(result.tgnn_score, 3) if result.tgnn_score is not None else None,
+        virality_score=round(result.virality_score, 3) if result.virality_score is not None else None,
+        cib_detected=result.cib_detected,
+        actor_cluster_id=result.actor_cluster_id,
         score_breakdown=score_breakdown,
     )
 

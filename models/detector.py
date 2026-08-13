@@ -150,11 +150,32 @@ class TemporalScorer:
     Phase 1 heuristic: burst ratio from spread_count and spread_timestamps.
     """
 
-    async def score(self, cluster: StoryCluster) -> float:
-        """Returns temporal_score in [0, 1]."""
+    def __init__(self) -> None:
+        self._inference = None
+
+    def _get_inference(self):
+        if self._inference is None:
+            try:
+                from ml.temporal.inference import TemporalInference
+                self._inference = TemporalInference()
+            except Exception as exc:
+                logger.warning("TemporalInference unavailable (%s); using heuristic temporal scorer", exc)
+                self._inference = False
+        return self._inference or None
+
+    async def score_with_signals(self, cluster: StoryCluster) -> tuple[float, Optional[float], Optional[float]]:
+        """Returns (temporal_score, tgnn_score, virality_score)."""
+        inference = self._get_inference()
+        if inference is not None:
+            try:
+                signals = await inference.score_cluster(cluster)
+                return signals.temporal_score, signals.tgnn_score, signals.virality_score
+            except Exception as exc:
+                logger.warning("TemporalInference failed (%s); using heuristic temporal scorer", exc)
+
         total_spread = sum(it.spread_count for it in cluster.items)
         if total_spread == 0:
-            return 0.0
+            return 0.0, None, None
 
         # Collect all spread timestamps across the cluster
         all_ts: list[datetime] = []
@@ -163,16 +184,23 @@ class TemporalScorer:
 
         if len(all_ts) < 2:
             # Spread count with no timestamps → mild signal
-            return min(total_spread / 1000, 0.5)
+            score = min(total_spread / 1000, 0.5)
+            return score, None, None
 
         all_ts_sorted = sorted(all_ts)
         window_seconds = (all_ts_sorted[-1] - all_ts_sorted[0]).total_seconds()
         if window_seconds <= 0:
-            return 0.5
+            return 0.5, None, None
 
         # Shares per hour; normalise to [0,1]: >500/h ≈ viral
         spread_rate = total_spread / (window_seconds / 3600)
-        return min(spread_rate / 500, 1.0)
+        score = min(spread_rate / 500, 1.0)
+        return score, None, None
+
+    async def score(self, cluster: StoryCluster) -> float:
+        """Backward-compatible temporal score API."""
+        score, _, _ = await self.score_with_signals(cluster)
+        return score
 
 
 class SourceScorer:
@@ -297,10 +325,12 @@ class FakeNewsDetector:
             content_score, rag_verdict, rag_confidence = 0.0, None, None
 
         try:
-            temporal_score = await self._temporal.score(cluster)
+            temporal_score, tgnn_score, virality_score = await self._temporal.score_with_signals(cluster)
         except Exception as exc:
             logger.warning("TemporalScorer failed (%s); using 0.0", exc)
             temporal_score = 0.0
+            tgnn_score = None
+            virality_score = None
 
         try:
             source_score, breakdown = self._source.score(cluster)
@@ -416,12 +446,27 @@ class FakeNewsDetector:
             fact_checker_verdict=fact_checker_verdict,
             rag_verdict=rag_verdict,
             rag_confidence=rag_confidence,
+            tgnn_score=tgnn_score,
+            virality_score=virality_score,
             debug_explanation=debug_explanation,
             topic_tags=topic_tags,
         )
 
         # --- Source gate (must run after label is set) ---
         result = apply_source_gate(result, items)
+
+        # --- Coordination signals (best-effort, never fail detection) ---
+        try:
+            from actors.detector import detect_actors
+
+            clusters = await detect_actors(items)
+            if clusters:
+                top_cluster = clusters[0]
+                result.cib_detected = True
+                result.actor_cluster_id = str(top_cluster.get("cluster_id"))
+                result.explanation += " Coordinated amplification signals were detected for this story."
+        except Exception as exc:
+            logger.warning("Coordination detection failed (%s); continuing without CIB signal", exc)
 
         logger.debug(
             "Cluster %s → label=%s score=%.3f confidence=%.3f coverage=%s",
