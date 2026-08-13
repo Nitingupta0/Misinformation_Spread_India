@@ -223,7 +223,8 @@ Status: Major validation complete; cleanup/signoff still pending
 ### Final Cleanup & Unification 🚀
 - [x] Merged nested `.git` histories into a single repository
 - [x] Relaxed `.gitignore` to preserve environments and documentation
-- [x] Verified full backup of the source code on GitHub (capstone_priv)ger exists |
+- [x] Verified full backup of the source code on GitHub (capstone_priv)
+| P8.8b | Delete `src/netsentry/` | ✅ Done | `src/netsentry/**` no longer exists |
 | P8.8c | Delete root `tests/` | ✅ Done | Root `tests/` removed; tests now live under `capstone/tests/` |
 | P8.8d | Delete root `configs/` | ✅ Done | Root `configs/` removed; ML config present at `capstone/configs/ml_default.yaml` |
 | P8.8e | Keep root docs files | ✅ In place | `AGENTS.md`, `README.md`, and `skills2use.md` remain at root |
