@@ -70,3 +70,4 @@ Build NetSentry as an early-warning misinformation system that combines early vi
 | 2026-06-01 | Updated README with project overview, setup, data/cache commands, test commands, evaluation protocol, and agent workflow. Full test suite is blocked by missing torch-geometric; non-GNN subset passed 13 tests. | 40% |
 | 2026-06-06 | Added docs-status unittest and refreshed `approach.md` plus `progress.md` around Phase 1A baseline metrics scope; no baseline metrics artifact is present yet. | 45% |
 | 2026-06-06 | Verification: full unittest discovery is still blocked by missing `torch_geometric`; docs-only tests passed 2 tests and the non-GNN/docs subset passed 15 tests. | 45% |
+| 2026-08-13 | Deep analysis of both project versions (root + capstone/). Root: 17 tests (15 pass, 2 skip). Teammate capstone/: 71 tests (all pass). Created skills2use.md and comparative analysis. Recommendation: merge both — use teammate's platform base + root's ML pipeline. | 45% |
