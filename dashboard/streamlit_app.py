@@ -227,7 +227,7 @@ with tab_checker:
 
                 virality_label, virality_color = virality_badge(v.get("virality_score"))
                 sig1, sig2, sig3 = st.columns(3)
-                sig1.metric("TGNN Score", f"{(v.get('tgnn_score') or 0.0):.2f}")
+                sig1.metric("Temporal Risk", f"{(v.get('tgnn_score') or 0.0):.2f}")
                 sig2.metric("Virality", virality_label)
                 sig3.metric("Coordination", "Detected" if v.get("cib_detected") else "None")
                 sig2.markdown(
@@ -343,7 +343,7 @@ with tab_stories:
 
                 virality_label, virality_color = virality_badge(story.get("virality_score"))
                 vc1, vc2, vc3 = st.columns(3)
-                vc1.metric("TGNN", f"{(story.get('tgnn_score') or 0.0):.2f}")
+                vc1.metric("Temporal Risk", f"{(story.get('tgnn_score') or 0.0):.2f}")
                 vc2.metric("Virality", virality_label)
                 vc3.metric("CIB", "Detected" if story.get("cib_detected") else "None")
                 vc2.markdown(

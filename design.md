@@ -200,7 +200,7 @@ Technical/debug view. Same design language as the public site but denser and mor
 - **Form:** "Claim text" textarea (height ~100px) with placeholder examples (free laptops / EVM hack Hindi / 5G microchip). Submit button "Verify Claim" (primary). Language hint select ("Auto" + 9).
 - **Result (after submit):** verdict banner (FAKE → red error block "🔴 FAKE", REAL → green success "🟢 REAL", UNVERIFIED → amber warning "🟡 UNVERIFIED"), headline bold, explanation, optional coverage warning (info, 🌐), "Sources: **Name** (T0) · …" line, caption "Language: {lang} · Checked: {timestamp}".
 - **Signal metrics row (3 columns):**
-  - "TGNN Score" — `tgnn_score` to 2 decimals (0.00–1.00)
+  - "Temporal Risk" — `tgnn_score` to 2 decimals (0.00–1.00) — labelled "Temporal Risk", never "TGNN Score" (B-1b honesty contract)
   - "Virality" — badge High/Medium/Low (red/amber/green)
   - "Coordination" — "Detected" / "None"
 - If `cib_detected`: warning "CIB Detected: coordinated amplification signals found." + expander "Actor Cluster Details" showing "Cluster ID: {actor_cluster_id}".
@@ -215,7 +215,7 @@ Technical/debug view. Same design language as the public site but denser and mor
 - **Story list:** each story container shows:
   - Row: 🔴 FAKE / 🟢 REAL / 🟡 UNVERIFIED badge · Confidence metric · Language caption · timestamp caption.
   - Headline (bold, truncate ~200 chars), explanation caption.
-  - Signal metrics row (TGNN / Virality / CIB) as in Tab 1.
+  - Signal metrics row (Temporal Risk / Virality / CIB) as in Tab 1.
   - Optional CIB warning + cluster expander, coverage warning.
   - Source chips row: `Name` T{tier} separated by " · ".
   - Evaluator mode: "Score Breakdown" expander (Final/Content/Temporal/Source/Cross-src + debug code).

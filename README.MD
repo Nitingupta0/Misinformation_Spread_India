@@ -181,7 +181,7 @@ python scripts\train_tgn.py
 
 Documented design decisions and current gaps (full analysis in `report_deepseek.md`):
 
-- **Live temporal scores are heuristic** — the `tgnn_score`/`virality_score` fields come from deterministic graph features (`ml/temporal/inference.py`), not the trained TGN. The research TGN/baseline training paths exist but are not wired into live scoring.
+- **Live temporal scores are heuristic** — the `tgnn_score`/`virality_score` fields come from deterministic graph features (`ml/temporal/inference.py`), not the trained TGN. The research TGN/baseline training paths exist but are not wired into live scoring. The dashboard therefore labels this signal "Temporal Risk" (B-1b honesty decision) rather than "TGNN Score".
 - **No trained content classifier yet** — `ContentScorer` falls back to a caps/exclamation heuristic when RAG has no signal.
 - **RAG verdicts** are extracted with keyword heuristics at ingest time; a more accurate extractor is a planned improvement.
 - **Data-source blind spots** — WhatsApp has no public API, Twitter/X API is paid, and Telegram is blocked in India (monitors are built but not live).

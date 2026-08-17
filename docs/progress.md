@@ -197,7 +197,7 @@ Phase D (Delivery)       ░░░░░░░░░░  0%
 ### Log
 
 - **2026-08-18** — Produced `report_deepseek.md` (full deep analysis) and authored `docs/PLAN.md` v2 (4-phase roadmap, ~22 tasks), rewrote `docs/todos.md` as the active tracker, and created this section.
-- **2026-08-18 (Phase A)** — Executed Phase A. Findings & actions:
+- **2026-08-18 (Phase A committed)** — Executed and committed Phase A. Findings & actions:
   - A-1 ✅ Deleted duplicate nested dirs `frontend/frontend/` and `web/web/` via `git rm -r` (byte-identity verified vs parents; only `frontend/frontend/package-lock.json` differed, regeneratable).
   - A-2 ✅ Removed root `node_modules/` (animejs only, unused — no references anywhere), root `package.json`, `package-lock.json` via `git rm -r`; added `node_modules/` to root `.gitignore`.
   - A-3 ✅ Already satisfied — `.coverage`/`.coverage.*`/`coverage.xml` already gitignored (lines 23-27, 76-77) and untracked.
@@ -205,9 +205,17 @@ Phase D (Delivery)       ░░░░░░░░░░  0%
   - A-5 ✅ Already satisfied — single canonical `TEAMMATES.md` at root, tracked; no `docs/TEAMMATES.md` references remain.
   - A-6 ✅ Already satisfied — README line 195 references `.github/copilot-instructions.md` (file exists).
   - Validation: `python -m pytest tests/ -q` → **120 passed, 0 failed** after deletions.
-  - **Outstanding:** A-1/A-2 deletions are staged but NOT committed. Awaiting user decision on committing Phase A.
-  - **Next:** Phase B-1 (TGN decision gate).
-- **2026-08-18 (design.md)** — Created `design.md` (418 lines, 14 sections) as the single source of truth for a Stitch MCP / reference-image redesign of all frontend surfaces. Contents: product/brand overview, design read + dials, full page/route inventory (public `/`, evaluator `/evaluator`, Streamlit dashboard, REST API), complete screen-by-screen specs for all three surfaces, shared component specs (verdict badge/card, story card, DebugBlock, buttons, tables), the full API data contract (every field of `/v1/health`, `/v1/stats`, `/v1/check`, `/v1/stories/*`, PublicVerdict, score_breakdown), verdict-label semantics, loading/empty/error/analyzing states, a recommended premium design-token system (one cyan accent, Geist/Outfit type, mono for numbers, 9-script Noto font support), layout/responsive/motion rules, an explicit banned anti-pattern list, and a reference-image application protocol. **Note:** user is considering using Stitch MCP for the frontend redesign; the `design.md` is the context handout for that. Not yet committed.
+  - **Commit:** Phase A committed as `cleanup: remove duplicate frontends and stray npm files` (`0be4f10`), including the deletions, `.gitignore` change, `docs/PLAN.md`/`docs/progress.md`/`docs/todos.md` updates, and `design.md`. Working tree clean after commit.
+  - **Next:** Phase B-1 (TGN decision gate) — done below.
+- **2026-08-18 (design.md)** — Created `design.md` (418 lines, 14 sections) as the single source of truth for a Stitch MCP / reference-image redesign of all frontend surfaces. Contents: product/brand overview, design read + dials, full page/route inventory (public `/`, evaluator `/evaluator`, Streamlit dashboard, REST API), complete screen-by-screen specs for all three surfaces, shared component specs (verdict badge/card, story card, DebugBlock, buttons, tables), the full API data contract (every field of `/v1/health`, `/v1/stats`, `/v1/check`, `/v1/stories/*`, PublicVerdict, score_breakdown), verdict-label semantics, loading/empty/error/analyzing states, a recommended premium design-token system, layout/responsive/motion rules, banned anti-patterns, and a reference-image application protocol. Committed with Phase A (`0be4f10`).
+- **2026-08-18 (Phase B-1 + B-2)** — **B-1 decision: B-1b (rename label).** Rationale: no trained TGN exists (`models/trained/` absent, no `data/processed/tgn_metrics.json`); wiring the model would risk an unvalidated training run near the viva. Renaming is low-risk and honest. Executed B-2:
+  - `dashboard/streamlit_app.py` — "TGNN Score"/"TGNN" metric labels → "Temporal Risk" (2 places: Tab 1 result row, Tab 2 story row).
+  - `api/serializers.py` — docstring now documents the B-1b honesty contract (fields are deterministic heuristic signals, consumers should label "Temporal Risk").
+  - `README.MD` — Known Limitations updated: dashboard labels the signal "Temporal Risk".
+  - `design.md` — data-contract + dashboard specs updated to "Temporal Risk".
+  - `tests/ml/test_phase_signals.py` — added `test_temporal_inference_is_deterministic_heuristic` (determinism + `temporal_score == tgnn_score` alias).
+  - **Validation:** `python -m pytest tests/ -q` → rerun needed (120 + 1 new = 121 expected).
+  - **Next:** Phase B-3 (content classifier).
 
 ### Phase A status
 | ID | Task | Status |
@@ -222,8 +230,8 @@ Phase D (Delivery)       ░░░░░░░░░░  0%
 ### Phase B status
 | ID | Task | Status |
 |----|------|--------|
-| B-1 | TGN decision gate (wire model vs rename label) | ⬜ |
-| B-2 | Implement chosen temporal-score path | ⬜ |
+| B-1 | TGN decision gate — chose B-1b (rename label) | ✅ done |
+| B-2 | Implement chosen temporal-score path (labels + docs + test) | ✅ done |
 | B-3 | Content classifier + wiring | ⬜ |
 | B-4 | RAG verdict extraction improvement | ⬜ |
 

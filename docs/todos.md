@@ -10,7 +10,7 @@
 
 ## Currently working on
 
-- [ ] Phase B-1: TGN decision gate (wire trained model vs rename label)
+- [ ] Phase B-3: Build content classifier (dataset collection + model path)
 
 ---
 
@@ -22,15 +22,16 @@
 - [x] A-4: Merge change-set — already committed (git log: `merge done`, CI fixes, `arpan` branch). No action needed
 - [x] A-5: Reconcile `TEAMMATES.md` — single canonical copy at root, tracked, no `docs/TEAMMATES.md` refs. Done
 - [x] A-6: README references `.github/copilot-instructions.md` (line 195). Done
+- [x] A-COMMIT: **Committed 2026-08-18** as `cleanup: remove duplicate frontends and stray npm files` (`0be4f10`) — includes deletions, `.gitignore`, PLAN/progress/todos updates, and `design.md`
 
-**Exit check:** `git status` — deletions staged, 3 doc mods + .gitignore mod pending commit · `pytest -q` → 120 pass · progress.md updated
+**Exit check:** `git status` — clean after commit · `pytest -q` → 120 pass · progress.md updated
 
 ---
 
 ## Phase B — Honesty & Accuracy (decision gate B-1 first)
 
-- [ ] B-1: Decide TGN fate — (a) wire trained model OR (b) rename "TGNN Score" → "Temporal Risk". Record decision + reasoning in progress.md
-- [ ] B-2: Implement chosen temporal-score path + fallback tests
+- [x] B-1: Decide TGN fate — **chose B-1b (rename label)** on 2026-08-18 (no trained TGN exists; rename is low-risk and honest). Reasoning recorded in progress.md
+- [x] B-2: Implement chosen temporal-score path — renamed "TGNN Score"/"TGNN" → "Temporal Risk" in `dashboard/streamlit_app.py`; serializer docstring + README + design.md updated; test added (`test_temporal_inference_is_deterministic_heuristic`)
 - [ ] B-3: Build content classifier (`models/train_classifier.py` → `models/trained/content_classifier.joblib`) + wire into `ContentScorer` with fallback
 - [ ] B-4: Improve RAG verdict extraction (rules + optional Groq) + tests
 
