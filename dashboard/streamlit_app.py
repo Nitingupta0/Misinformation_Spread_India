@@ -102,6 +102,16 @@ def make_donut(fake, unverified, real):
     return fig
 
 
+def virality_badge(value):
+    if value is None:
+        return "Unknown", "#6B7280"
+    if value >= 0.67:
+        return "High", "#DC2626"
+    if value >= 0.34:
+        return "Medium", "#D97706"
+    return "Low", "#059669"
+
+
 # ===========================================================================
 # PAGE
 # ===========================================================================
@@ -215,6 +225,20 @@ with tab_checker:
                     st.markdown(f"Sources: {src_text}")
                 st.caption(f"Language: {lang_name} · Checked: {v.get('checked_at', '')[:19]}")
 
+                virality_label, virality_color = virality_badge(v.get("virality_score"))
+                sig1, sig2, sig3 = st.columns(3)
+                sig1.metric("TGNN Score", f"{(v.get('tgnn_score') or 0.0):.2f}")
+                sig2.metric("Virality", virality_label)
+                sig3.metric("Coordination", "Detected" if v.get("cib_detected") else "None")
+                sig2.markdown(
+                    f"<span style='color:{virality_color};font-weight:600'>Virality class: {virality_label}</span>",
+                    unsafe_allow_html=True,
+                )
+                if v.get("cib_detected"):
+                    st.warning("CIB Detected: coordinated amplification signals found.", icon="🧭")
+                    with st.expander("Actor Cluster Details"):
+                        st.write(f"Cluster ID: {v.get('actor_cluster_id') or 'N/A'}")
+
             with r2:
                 st.plotly_chart(make_gauge(v["confidence"], label),
                                 use_container_width=True, key="cg")
@@ -316,6 +340,20 @@ with tab_stories:
                 # Content
                 st.markdown(f"**{story['headline'][:200]}**")
                 st.caption(story["explanation"])
+
+                virality_label, virality_color = virality_badge(story.get("virality_score"))
+                vc1, vc2, vc3 = st.columns(3)
+                vc1.metric("TGNN", f"{(story.get('tgnn_score') or 0.0):.2f}")
+                vc2.metric("Virality", virality_label)
+                vc3.metric("CIB", "Detected" if story.get("cib_detected") else "None")
+                vc2.markdown(
+                    f"<span style='color:{virality_color};font-weight:600'>Virality class: {virality_label}</span>",
+                    unsafe_allow_html=True,
+                )
+                if story.get("cib_detected"):
+                    st.warning("CIB Detected for this story.", icon="🧭")
+                    with st.expander("Actor Cluster Details"):
+                        st.write(f"Cluster ID: {story.get('actor_cluster_id') or 'N/A'}")
 
                 if story.get("coverage_warning"):
                     st.warning(story["coverage_warning"], icon="🌐")

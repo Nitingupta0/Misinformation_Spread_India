@@ -9,6 +9,13 @@ feedparser>=6.0
 sentence-transformers>=2.7
 torch>=2.3
 transformers>=4.40
+PyYAML>=6.0
+scikit-learn>=1.4
+networkx>=3.0
+
+# Graph ML / temporal models
+# Keep these aligned with root research tooling used by the unified pipeline.
+torch-geometric>=2.5.0
 
 # Vector DB
 qdrant-client>=1.9
@@ -30,6 +37,7 @@ redis>=5.0
 
 # Dashboard (Phase 4 eval)
 streamlit>=1.35
+plotly>=5.22
 
 # Testing
 pytest>=8.0

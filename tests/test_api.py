@@ -84,9 +84,21 @@ class TestPublicSerializer:
     def test_internal_fields_stripped(self):
         d = to_public_dict(make_result())
         for forbidden in ("content_score", "temporal_score", "source_score",
-                          "cross_source_score", "final_score", "tgnn_score",
-                          "rag_verdict", "actor_cluster_id", "source_breakdown"):
+                          "cross_source_score", "final_score",
+                          "rag_verdict", "source_breakdown"):
             assert forbidden not in d
+
+    def test_temporal_and_coordination_fields_exposed(self):
+        r = make_result()
+        r.tgnn_score = 0.62
+        r.virality_score = 0.71
+        r.cib_detected = True
+        r.actor_cluster_id = "cluster-1"
+        d = to_public_dict(r)
+        assert d["tgnn_score"] == 0.62
+        assert d["virality_score"] == 0.71
+        assert d["cib_detected"] is True
+        assert d["actor_cluster_id"] == "cluster-1"
 
     def test_source_gate_debug_text_stripped(self):
         r = make_result(explanation="Score 0.75. [SOURCE GATE: high-risk topic, no Tier 1 confirmation; FAKE label withheld pending verification.]")

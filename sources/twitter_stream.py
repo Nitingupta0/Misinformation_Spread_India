@@ -341,20 +341,47 @@ class GraphStoreWriter:
 
 
 # ---------------------------------------------------------------------------
-# Live scorer stub (Job A — wired to real detector in Phase 1)
+# Live scorer (Job A — real detector pipeline with fallback)
 # ---------------------------------------------------------------------------
 
-async def score_tweet_stub(tweet: RawTweet) -> Optional[float]:
+def _tweet_to_news_item(tweet: RawTweet) -> "NewsItem":
+    from sources.fetcher import NewsItem
+
+    created = datetime.fromisoformat(tweet.created_at.replace("Z", "+00:00")) if tweet.created_at else datetime.now(timezone.utc)
+    lang = resolve_language(tweet.lang, tweet.text)
+    news_id = tweet_id_to_news_id(tweet.id)
+    return NewsItem(
+        id=news_id,
+        title=tweet.text[:280],
+        content=tweet.text,
+        url=f"https://twitter.com/i/web/status/{tweet.id}",
+        source_key="unverified_twitter",
+        source_name="Twitter/X",
+        source_credibility=0.30,
+        source_tier=3,
+        published_at=created,
+        language=lang,
+        spread_count=tweet.retweet_count + tweet.quote_count + tweet.reply_count,
+    )
+
+
+async def score_tweet_live(tweet: RawTweet) -> Optional[float]:
     """
-    Placeholder scorer used before models/detector.py exists.
-    Phase 1 replaces this with a call to pipeline.process_item().
+    Real tweet scorer using the production pipeline.
     Returns fake_probability in [0, 1] or None if scoring unavailable.
     """
-    # Simple burst heuristic: high retweet velocity relative to follower count
-    if tweet.author_followers == 0:
-        return None
-    virality_ratio = (tweet.retweet_count + tweet.quote_count) / max(tweet.author_followers, 1)
-    return min(virality_ratio * 10, 1.0)   # crude, replaced in Phase 1
+    try:
+        from pipeline import process_item
+
+        item = _tweet_to_news_item(tweet)
+        result = await process_item(item)
+        return result.final_score
+    except Exception as exc:
+        logger.warning("Pipeline scoring unavailable for tweet %s (%s); falling back", tweet.id, exc)
+        if tweet.author_followers == 0:
+            return None
+        virality_ratio = (tweet.retweet_count + tweet.quote_count) / max(tweet.author_followers, 1)
+        return min(virality_ratio * 10, 1.0)
 
 
 # ---------------------------------------------------------------------------
@@ -397,7 +424,7 @@ async def process_tweet(
 
     # Job A: attempt live scoring (graceful skip if scorer unavailable)
     try:
-        score = await score_tweet_stub(tweet)
+        score = await score_tweet_live(tweet)
         if score is not None:
             logger.debug("Tweet %s scored %.3f (lang=%s)", tweet.id, score, lang)
     except Exception as exc:
