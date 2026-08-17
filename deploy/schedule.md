@@ -26,6 +26,7 @@ streamlit run dashboard/streamlit_app.py
 | Dashboard | `streamlit run dashboard/streamlit_app.py` | Streamlit eval UI |
 | Ingester | `python -m rag.ingester` | One-shot fact-checker ingestion |
 | Backfill | `python -m rag.backfill` | Historical fact-checker backfill |
+| General news ingester | `python -m rag.general_ingester` | One-shot Tier 1/1.5/2 mainstream news ingestion |
 | Telegram monitor | `python sources/telegram_monitor.py` | Live Telegram edge recording |
 
 ## Prerequisites
@@ -84,6 +85,26 @@ content onto their main domains instead:
 If a feed silently stops contributing again, check `logs/ingester.log` for
 per-feed HTTP status — a 100% failure rate across many runs usually means the
 URL moved, not a transient outage.
+
+### General News Ingester (active, separate collection)
+Windows scheduled task "FakeNews-GeneralNews" runs every 6h (offset from
+FakeNews-Ingester), polling Tier 1/1.5/2 sources from `config/sources.py`
+(The Hindu, Indian Express, NDTV, PIB Fact Check, Hindustan Times, Times of
+India, India Today, Aaj Tak, Sakshi — 9 of the 17 registered feeds are live
+as of 2026-08-18, the other 8 are dead with no working alternate found; see
+inline notes in `config/sources.py`).
+Manual: `python -m rag.general_ingester`
+
+Writes to a **separate Qdrant collection** (`indian_general_news`), not
+`indian_fakenews_kb`. This is deliberate: `rag/knowledge_base.py`'s search has
+no tier filter and feeds straight into the FAKE/REAL verdict logic in
+`rag/rag_scorer.py` — a mainstream news article has no genuine fact-check
+verdict, so mixing it into the fact-checker collection would corrupt that
+signal (e.g. a real, corroborated headline could get tagged UNVERIFIED at
+high confidence via the band-1 similarity path). Not yet wired into
+`models/detector.py`'s cross_source_score / story-presence signal — that's a
+separate decision against the frozen score formula, deliberately left for
+later.
 
 ### Telegram Monitor (blocked)
 Telegram banned in India as of June 2026. `telegram_monitor.py` ready

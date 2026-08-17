@@ -168,7 +168,7 @@ TIER1_SOURCES: list[SourceConfig] = [
         credibility=0.90,
         tier=1,
         languages=["en"],
-        rss_url="https://www.ptinews.com/feed/",
+        rss_url="https://www.ptinews.com/feed/",  # DEAD (serves HTML SPA shell, no RSS) — checked 2026-08-18, no working alt found
     ),
     SourceConfig(
         key="indian_express",
@@ -192,7 +192,7 @@ TIER1_SOURCES: list[SourceConfig] = [
         credibility=0.80,
         tier=1,
         languages=["en"],
-        rss_url="https://aninews.in/rss/",
+        rss_url="https://aninews.in/rss/",  # DEAD (HTTP 404) — checked 2026-08-18, no working alt found
     ),
 ]
 
@@ -221,30 +221,30 @@ TIER1_5_SOURCES: list[SourceConfig] = [
 
 TIER2_SOURCES: list[SourceConfig] = [
     SourceConfig(key="hindustan_times", name="Hindustan Times", credibility=0.74, tier=2,
-                 languages=["en"], rss_url="https://www.hindustantimes.com/rss/topnews/rssfeed.xml"),
+                 languages=["en"], rss_url="https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml"),  # was /rss/topnews/rssfeed.xml (dead, serves HTML) — fixed 2026-08-18
     SourceConfig(key="times_of_india", name="Times of India", credibility=0.72, tier=2,
                  languages=["en"], rss_url="https://timesofindia.indiatimes.com/rssfeeds/296589292.cms"),
     SourceConfig(key="india_today", name="India Today", credibility=0.70, tier=2,
                  languages=["en", "hi"], rss_url="https://www.indiatoday.in/rss/home"),
     SourceConfig(key="dainik_bhaskar", name="Dainik Bhaskar", credibility=0.65, tier=2,
-                 languages=["hi"], rss_url="https://www.bhaskar.com/rss-feed/1062/"),
+                 languages=["hi"], rss_url="https://www.bhaskar.com/rss-feed/1062/"),  # DEAD (HTTP 500) — checked 2026-08-18, no working alt found
     SourceConfig(key="aaj_tak", name="Aaj Tak", credibility=0.62, tier=2,
                  languages=["hi"], rss_url="https://aajtak.intoday.in/rss/"),
     # Regional sources — weak-coverage languages (story presence + disagreement detection)
     SourceConfig(key="anandabazar", name="Anandabazar Patrika", credibility=0.62, tier=2,
-                 languages=["bn"], rss_url="https://www.anandabazar.com/rss.xml"),
+                 languages=["bn"], rss_url="https://www.anandabazar.com/rss.xml"),  # DEAD (HTTP 403, bot-blocked) — checked 2026-08-18
     SourceConfig(key="thinanthi", name="Thinanthi", credibility=0.60, tier=2,
-                 languages=["ta"], rss_url="https://www.thinanthi.com/rss.xml"),
+                 languages=["ta"], rss_url="https://www.thinanthi.com/rss.xml"),  # DEAD (domain does not resolve) — checked 2026-08-18
     SourceConfig(key="eenadu", name="Eenadu", credibility=0.60, tier=2,
-                 languages=["te"], rss_url="https://www.eenadu.net/rss"),
+                 languages=["te"], rss_url="https://www.eenadu.net/rss"),  # DEAD (serves HTML, no RSS) — checked 2026-08-18, no working alt found
     SourceConfig(key="sakshi", name="Sakshi", credibility=0.60, tier=2,
                  languages=["te"], rss_url="https://www.sakshi.com/rss.xml"),
     SourceConfig(key="loksatta", name="Loksatta", credibility=0.60, tier=2,
-                 languages=["mr"], rss_url="https://www.loksatta.com/rss/latestnews.xml"),
+                 languages=["mr"], rss_url="https://www.loksatta.com/rss/latestnews.xml"),  # DEAD (HTTP 404) — checked 2026-08-18, no working alt found
     SourceConfig(key="divya_bhaskar", name="Divya Bhaskar", credibility=0.60, tier=2,
-                 languages=["gu"], rss_url="https://www.divyabhaskar.co.in/rss/"),
+                 languages=["gu"], rss_url="https://www.divyabhaskar.co.in/rss/"),  # DEAD (serves HTML, no RSS) — checked 2026-08-18, no working alt found
     SourceConfig(key="tribune_india", name="Tribune India", credibility=0.60, tier=2,
-                 languages=["pa", "en"], rss_url="https://www.tribuneindia.com/rss/feed"),
+                 languages=["pa", "en"], rss_url="https://www.tribuneindia.com/rss/feed"),  # DEAD (HTTP 403, bot-blocked) — checked 2026-08-18
 ]
 
 
