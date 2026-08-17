@@ -122,7 +122,7 @@ class BackfillSource:
         tier: int,
         wp_api_url: Optional[str] = None,
         rss_paged_url: Optional[str] = None,
-        max_rss_pages: int = 50,
+        max_rss_pages: int = 2000,
     ):
         self.key = key
         self.name = name
@@ -360,6 +360,7 @@ async def backfill_source(
     start_page = last_done + 1
     total_upserted = 0
     page = start_page
+    seen_ids: set[str] = set()
 
     if src.wp_api_url:
         logger.info("[%s] Backfilling via WP API starting page %d", src.key, page)
@@ -371,6 +372,11 @@ async def backfill_source(
             if total_pages == -1:
                 logger.warning("[%s] Error on page %d, stopping source", src.key, page)
                 break
+            if all(it.id in seen_ids for it in items):
+                logger.info("[%s] Page %d is entirely already-seen items — pagination "
+                            "isn't advancing, stopping", src.key, page)
+                break
+            seen_ids.update(it.id for it in items)
 
             upserted = await upsert_items(qdrant, model, items)
             total_upserted += upserted
@@ -390,16 +396,20 @@ async def backfill_source(
         consecutive_empty = 0
         while page <= (start_page + rss_cap - 1):
             items = await fetch_rss_page(session, src, page)
-            if not items:
+            if not items or all(it.id in seen_ids for it in items):
+                if items:
+                    logger.info("[%s] Page %d is entirely already-seen items — "
+                                "pagination isn't advancing, treating as empty", src.key, page)
                 consecutive_empty += 1
                 if consecutive_empty >= 3:
-                    logger.info("[%s] 3 consecutive empty pages, stopping", src.key)
+                    logger.info("[%s] 3 consecutive empty/stuck pages, stopping", src.key)
                     break
                 page += 1
                 await asyncio.sleep(delay)
                 continue
 
             consecutive_empty = 0
+            seen_ids.update(it.id for it in items)
             upserted = await upsert_items(qdrant, model, items)
             total_upserted += upserted
             checkpoint[ck_key] = page
