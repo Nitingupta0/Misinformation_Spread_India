@@ -75,3 +75,6 @@ qdrant_data/
 
 # Coverage
 coverage.xml
+
+# Node modules (frontend has its own .gitignore)
+node_modules/
