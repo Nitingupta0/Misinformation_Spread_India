@@ -50,8 +50,13 @@ class TestLanguageDetector:
         lang, _ = annotate_language("This is an English news headline")
         assert lang == "en"
 
-    def test_weak_coverage_tamil(self):
+    def test_partial_coverage_tamil(self):
+        # Fact Crescendo covers Tamil → partial, not weak
         _, coverage = annotate_language("இது ஒரு சோதனை")
+        assert coverage == "partial"
+
+    def test_weak_coverage_punjabi(self):
+        _, coverage = annotate_language("ਇਹ ਇੱਕ ਟੈਸਟ ਹੈ")
         assert coverage == "weak"
 
     def test_strong_coverage_hindi(self):
@@ -254,8 +259,8 @@ class TestPipeline:
         assert hindi_item.rag_language_coverage == "strong"
 
     @pytest.mark.asyncio
-    async def test_tamil_item_gets_weak_coverage(self, tamil_item):
-        result = await process_item(tamil_item)
+    async def test_weak_coverage_item_gets_weak_coverage(self, weak_coverage_item):
+        result = await process_item(weak_coverage_item)
         assert result.rag_language_coverage == "weak"
         # Confidence must be penalized
         assert result.confidence <= 0.75 + 1e-9

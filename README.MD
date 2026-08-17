@@ -1,79 +1,82 @@
-# NetSentry / India Fake News Detection Platform
+# NetSentry — India Fake News Detection Platform
 
-This repository is now a fully unified, single-repository capstone project. 
+A unified early-warning system for misinformation cascades, combining temporal graph-based virality forecasting, coordinated amplification detection, and an India-focused production pipeline with multilingual claim scoring, RAG-backed fact-checking, and a Streamlit monitoring dashboard.
 
-- The root repository (`NobleChicken97/capstone_priv`) now natively tracks all the active product code under the `capstone/` directory.
-- The legacy research implementation (`src/netsentry`) has been completely migrated and mapped into the `capstone/ml/` package structure.
-- The active app code under `capstone/` includes the FastAPI backend, Streamlit dashboard, multilingual content scoring, RAG layer, graph integration, and the relocated ML modules.
-- The verified baseline remains the research pipeline, and the unified app package is now fully aligned to the approved merge plan, passing the project’s test suite with zero errors.
+## Project Status
 
-## Verified project status
+The codebase is fully unified. The legacy research pipeline (`src/netsentry`) has been merged into the production platform and deleted. All code now lives in the project root.
 
-Verified in this environment:
+- **Test suite:** 119 passed, 0 failed
+- **Runtime:** API server, dashboard, and ML training entrypoints all validated
+- **API fields:** `tgnn_score`, `virality_score`, `cib_detected` are populated in live responses
 
-- App test suite passes: `cd capstone && python -m pytest -q`
-- Result: 100 passed, 0 failed, exit code 0
-- Unified import path validation passes: `from ml.temporal.tgn import TGNEncoder`
-- Result: import succeeded
-- Baseline environment dependency installation succeeded in the project venv
+## What This System Does
 
-The app layer is therefore validated in the current environment after the dependency update and import rewrite, and the research modules are now available through the unified `ml.*` package path.
-## Research pipeline: NetSentry
+### Research Pipeline
+- Early virality forecasting from temporal diffusion graphs
+- Coordinated amplification detection from user-behavior similarity graphs
+- LOEO-style evaluation on PHEME with early-window truncation
+- Baseline metrics produced; temporal GNN upgrade path defined
 
-The root project is an early-warning misinformation analysis pipeline. It combines:
+### Production Platform
+- FastAPI backend with `/v1/check` (live claim verification) and `/v1/stories/top`
+- Streamlit dashboard with evaluator mode
+- Multilingual claim ingestion and content scoring (English, Hindi, code-mixed)
+- RAG-backed retrieval using 1,600+ fact-check articles from Indian fact-checkers
+- Demo-mode startup for offline evaluation
 
-- Early virality forecasting from temporal diffusion graphs.
-- Coordinated amplification detection from user-behavior similarity graphs.
-- LOEO-style evaluation on PHEME with early-window truncation.
-
-The active research direction is still Phase 1A baseline metrics and calibration before upgrading to the temporal GNN backbone.
-
-## Product pipeline: capstone app
-
-The nested platform under `capstone/` implements an India-focused fake news detection system with:
-
-- FastAPI backend
-- Streamlit dashboard
-- multilingual claim ingestion and scoring
-- fact-check/RAG-backed retrieval for evidence-aware verdicts
-- demo-mode startup and pipeline entry points
-
-This portion is organized around a production workflow, not just model experimentation.
-
-## Repository layout
+## Repository Layout
 
 ```text
 .
-├── AGENTS.md
-├── approach.md
-├── progress.md
-├── README.MD
+├── AGENTS.md              ← agent instructions
+├── README.MD              ← this file
 ├── pyproject.toml
-├── skills2use.md
-├── src/
-│   └── netsentry/
-│       ├── coordination/
-│       ├── data_pipeline/
-│       ├── eval/
-│       ├── graph_builder/
-│       ├── models/
-│       └── ...
-├── scripts/
-├── tests/
-├── data/
-├── configs/
-├── capstone/
-│   ├── api/
-│   ├── dashboard/
-│   ├── db/
-│   ├── models/
-│   ├── nlp/
-│   ├── rag/
-│   ├── sources/
-│   ├── tests/
-│   ├── run.py
-│   └── ...
-└── .serena/
+├── requirements.txt
+├── run.py                 ← main entry point (FastAPI + optional pipeline)
+├── pipeline.py            ← scoring pipeline orchestrator
+├── pytest.ini
+├── .env.example
+│
+├── api/                   ← FastAPI routes, middleware, serializers
+├── actors/                ← coordination detection (clusters, traces)
+├── alerts/                ← alert infrastructure (placeholder)
+├── config/                ← settings (env vars) + ML config (YAML)
+├── core/                  ← deduplication logic
+├── dashboard/             ← Streamlit monitoring UI
+├── db/                    ← Postgres store, Redis cache, migrations
+├── graph/                 ← temporal graph builder + adapters
+├── ml/                    ← ML research code (temporal GNN, baseline, data, eval)
+│   ├── adapters.py
+│   ├── data/              ← PHEME loader, features, truncation, datasets
+│   ├── eval/              ← LOEO splits, metrics, virality, targets
+│   └── temporal/          ← TGN encoder, heads, baseline trainer
+├── models/                ← detection engine (FakeNewsDetector, scorers)
+├── nlp/                   ← language detection, multilingual embeddings
+├── rag/                   ← RAG scorer, knowledge base, ingester, backfill
+├── scripts/               ← CLI entry points (cache, training, coordination)
+├── sources/               ← data source monitors (Twitter, Telegram, RSS)
+├── tests/                 ← full pytest suite (119 tests)
+│   ├── blackbox/          ← API boundary tests
+│   ├── integration/       ← orchestration + batch tests
+│   ├── ml/                ← ML module tests
+│   ├── nlp/               ← NLP module tests
+│   ├── rag/               ← RAG module tests
+│   └── smoke/             ← environment + health tests
+├── data/                  ← datasets, cache, metrics (gitignored)
+├── deploy/                ← deployment configs
+└── docs/                  ← research docs, reports, planning artifacts
+    ├── approach.md        ← research design & system approach
+    ├── PLAN.md            ← completed master merge plan
+    ├── progress.md        ← progress tracker
+    ├── TEAMMATES.md       ← team task assignments
+    ├── deployment.md      ← deployment & services guide
+    ├── report.md          ← testing coverage report
+    ├── report.txt         ← full SRS/design document
+    ├── baseline_metrics.json
+    ├── skills2use.md      ← agent toolkit reference
+    ├── novelty.txt
+    └── AAM_Coordinated.pdf
 ```
 
 ## Setup
@@ -84,10 +87,15 @@ Requires Python 3.11 or newer.
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -e .
+pip install -r requirements.txt
 ```
 
-`torch` and `torch-geometric` are declared in `pyproject.toml` for the TGN path. If installation is slow or platform-specific, start with the loader, cache, and baseline tests first, then install the GNN dependencies when needed.
+For the temporal GNN path, also install PyTorch and PyG:
+
+```powershell
+pip install torch --index-url https://download.pytorch.org/whl/cu121
+pip install torch-geometric torch-scatter torch-sparse -f https://data.pyg.org/whl/torch-2.x.x+cu121.html
+```
 
 ## Data
 
@@ -106,59 +114,47 @@ python scripts\build_cache.py --dry-run
 python scripts\build_cache.py
 ```
 
-Default cache output:
-
-```text
-data/processed/pheme_cache.pkl
-```
+Default cache output: `data/processed/pheme_cache.pkl`
 
 ## Common Commands
 
-Run the current test suite:
+Run the test suite:
 
 ```powershell
-python -m unittest discover -s tests
+python -m pytest tests/ -q
 ```
 
-The full suite includes TemporalData/TGN coverage that requires `torch-geometric`. If that package is missing, the non-GNN tests can still validate the loader, cache-independent data pipeline, baseline features, LOEO splits, coordination traces, and virality bins while you install the GNN dependency.
-
-Build the PHEME cache:
+Start the API server with demo data:
 
 ```powershell
-python scripts\build_cache.py
+python run.py --seed-demo
 ```
 
-Run the Phase 1 baseline:
+Start the dashboard (separate terminal):
+
+```powershell
+streamlit run dashboard/streamlit_app.py
+```
+
+Run baseline training:
 
 ```powershell
 python scripts\train_baseline.py
 ```
 
-Default baseline metrics output:
-
-```text
-data/processed/baseline_metrics.json
-```
-
-Run the TGN-style training scaffold:
+Run TGN training scaffold:
 
 ```powershell
 python scripts\train_tgn.py
 ```
 
-Default TGN metrics output:
-
-```text
-data/processed/tgn_metrics.json
-```
-
 ## Evaluation Protocol
 
-- Dataset split: leave-one-event-out on PHEME.
-- Early windows: 30, 60, and 120 minutes; 10, 25, and 50 interactions.
-- Virality labels: per-event tertiles to reduce event-level class imbalance.
-- Classification metrics: Macro-F1, accuracy, expected calibration error.
-- Regression metric: time-to-peak MAE.
+- Dataset split: leave-one-event-out (LOEO) on PHEME
+- Early windows: 30, 60, and 120 minutes; 10, 25, and 50 interactions
+- Virality labels: per-event tertiles to reduce event-level class imbalance
+- Classification metrics: Macro-F1, accuracy, expected calibration error
+- Regression metric: time-to-peak MAE
 
 ## Agent Workflow
 
@@ -166,7 +162,7 @@ Before each iteration, read:
 
 - `AGENTS.md`
 - `.github/copilot-instructions.md`
-- `approach.md`
-- `progress.md`
+- `docs/approach.md`
+- `docs/progress.md`
 
 The required flow is command analysis, context pass, planning, tests first, implementation, verification, and progress logging.

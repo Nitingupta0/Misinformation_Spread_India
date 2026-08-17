@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 try:
     from dotenv import load_dotenv
@@ -19,12 +20,14 @@ except ImportError:
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from api.middleware import auth as auth_mw
 from api.middleware import ratelimit as ratelimit_mw
 from api.middleware.audit_log import AuditLogMiddleware
 from api.routes import check as check_routes
+from api.routes import stats as stats_routes
 from api.routes import stories as stories_routes
 from config.settings import CORS_ORIGINS
 from db.postgres_store import shared_store
@@ -34,6 +37,8 @@ logger = logging.getLogger(__name__)
 
 store = shared_store   # single process-wide store, shared with pipeline.py
 cache = RedisCache()
+
+FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
 
 @asynccontextmanager
@@ -75,6 +80,21 @@ app.add_middleware(AuditLogMiddleware)
 
 app.include_router(stories_routes.router)
 app.include_router(check_routes.router)
+app.include_router(stats_routes.router)
+
+app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+
+
+@app.get("/", include_in_schema=False)
+async def index():
+    """Public-facing site (React build) — a pure client of the /v1/* API, no business logic."""
+    return FileResponse(FRONTEND_DIST / "index.html")
+
+
+@app.get("/evaluator", include_in_schema=False)
+async def evaluator():
+    """Technical/debug view — same API, full score breakdowns, reachable by URL only."""
+    return FileResponse(FRONTEND_DIST / "evaluator.html")
 
 
 @app.get("/v1/health", tags=["health"])

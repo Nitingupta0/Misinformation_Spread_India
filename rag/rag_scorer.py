@@ -5,8 +5,8 @@ Query flow (per system spec):
   1. Detect language → set rag_language_coverage
   2. Embed title + " " + content[:200]
   3. Qdrant search top_k=5 → max_similarity
-     > 0.75            → use top verdict directly, no LLM, conf = sim × coverage_mult
-     0.40 – 0.75       → Groq with top-3 context; Groq down/unset → similarity score
+     > 0.92            → use top verdict directly, no LLM, conf = sim × coverage_mult
+     0.40 – 0.92       → Groq with top-3 context; Groq down/unset → similarity score
      < 0.40            → return None (heuristic takes over)
 
 India note: the coverage multiplier (strong 1.00 | partial 0.90 | weak 0.75 |
@@ -51,6 +51,7 @@ class RAGVerdict:
     rag_language_coverage: str
     matched_source: Optional[str] = None
     matched_url: Optional[str] = None
+    matched_title: Optional[str] = None
     used_llm: bool = False
 
 
@@ -108,6 +109,7 @@ class RAGScorer:
                 rag_language_coverage=coverage,
                 matched_source=top.source,
                 matched_url=top.url,
+                matched_title=top.title,
                 used_llm=False,
             )
 
@@ -125,6 +127,7 @@ class RAGScorer:
                 rag_language_coverage=coverage,
                 matched_source=top.source,
                 matched_url=top.url,
+                matched_title=top.title,
                 used_llm=True,
             )
 
@@ -141,6 +144,7 @@ class RAGScorer:
             rag_language_coverage=coverage,
             matched_source=top.source,
             matched_url=top.url,
+            matched_title=top.title,
             used_llm=False,
         )
 

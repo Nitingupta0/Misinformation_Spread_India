@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sach Check — Is it true?</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="/">
+      <span class="brand-mark">✓</span>
+      <span class="brand-name">Sach Check</span>
+    </a>
+    <nav class="header-nav">
+      <a href="#recent">Recently checked</a>
+      <a href="#how">How it works</a>
+      <span class="api-pill" id="apiStatus">checking…</span>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <!-- ============ HERO / CHECKER ============ -->
+  <section class="hero">
+    <div class="wrap">
+      <h1>Not sure if something you read is true?</h1>
+      <p class="hero-sub">
+        Paste a headline, a message someone forwarded you, or a claim you saw online.
+        We'll check it against verified fact-checks and tell you what we find — in plain language.
+      </p>
+
+      <form id="checkForm" class="check-form">
+        <textarea
+          id="claimText"
+          placeholder="Example: “PM announces free laptops for all students” or paste a WhatsApp forward here…"
+          rows="4"
+          maxlength="5000"
+        ></textarea>
+        <div class="check-form-row">
+          <select id="langHint" aria-label="Language">
+            <option value="">Detect language automatically</option>
+            <option value="en">English</option>
+            <option value="hi">हिंदी (Hindi)</option>
+            <option value="bn">বাংলা (Bengali)</option>
+            <option value="ta">தமிழ் (Tamil)</option>
+            <option value="te">తెలుగు (Telugu)</option>
+            <option value="mr">मराठी (Marathi)</option>
+            <option value="gu">ગુજરાતી (Gujarati)</option>
+            <option value="pa">ਪੰਜਾਬੀ (Punjabi)</option>
+          </select>
+          <button type="submit" id="checkBtn">Check this claim</button>
+        </div>
+        <p class="hint-line" id="formHint">Type at least 10 characters.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ RESULT ============ -->
+  <section class="result-section" id="resultSection" hidden>
+    <div class="wrap">
+      <div class="result-card" id="resultCard">
+        <!-- filled by app.js -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RECENTLY CHECKED ============ -->
+  <section class="recent" id="recent">
+    <div class="wrap">
+      <h2>Recently checked</h2>
+      <p class="section-sub">
+        Our system continuously scans Indian news sources and fact-checkers in the background —
+        not just when someone types a claim. This is a live look at what it's found recently,
+        so you can see the checker working even before you use it.
+      </p>
+
+      <div class="recent-controls">
+        <label>
+          Language
+          <select id="recentLang">
+            <option value="all">All languages</option>
+            <option value="en">English</option>
+            <option value="hi">Hindi</option>
+            <option value="bn">Bengali</option>
+            <option value="ta">Tamil</option>
+            <option value="te">Telugu</option>
+            <option value="mr">Marathi</option>
+            <option value="gu">Gujarati</option>
+            <option value="pa">Punjabi</option>
+          </select>
+        </label>
+        <label class="tech-toggle">
+          <input type="checkbox" id="techMode">
+          Show technical details
+        </label>
+      </div>
+
+      <div class="recent-summary" id="recentSummary"></div>
+      <div class="recent-list" id="recentList">
+        <p class="loading-line">Loading…</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section class="how" id="how">
+    <div class="wrap">
+      <h2>How this works</h2>
+
+      <div class="how-grid">
+        <div class="how-card">
+          <div class="how-icon">📚</div>
+          <h3>We check against real fact-checks</h3>
+          <p>Every claim is compared against a knowledge base built from India's leading
+          fact-checking organisations — AltNews, BOOM Live, Factly, and Vishvas News — plus
+          credible news reporting.</p>
+        </div>
+        <div class="how-card">
+          <div class="how-icon">🌐</div>
+          <h3>We're honest about our limits</h3>
+          <p>Fact-checking coverage is strong in English and Hindi but thinner in Bengali, Tamil,
+          Marathi, Gujarati, and Punjabi. When coverage is limited, we say so and lower our
+          confidence — we never claim certainty we don't have.</p>
+        </div>
+        <div class="how-card">
+          <div class="how-icon">⚖️</div>
+          <h3>We don't jump to conclusions</h3>
+          <p>A single suspicious signal isn't enough to call something false. High-risk claims
+          without independent confirmation are held as "not enough evidence" and re-checked
+          over time, rather than being labelled false too early.</p>
+        </div>
+      </div>
+
+      <button class="tech-details-toggle" id="techDetailsToggle" aria-expanded="false">
+        Show technical details ▾
+      </button>
+
+      <div class="tech-details" id="techDetails" hidden>
+        <div class="stats-row" id="statsRow"></div>
+
+        <h3>Scoring model</h3>
+        <p>Every verdict blends four signals into one score:</p>
+        <div class="weights-row" id="weightsRow"></div>
+        <p class="formula-line" id="formulaLine"></p>
+
+        <h3>Source credibility tiers</h3>
+        <table class="tier-table">
+          <thead><tr><th>Tier</th><th>Meaning</th><th>Example</th></tr></thead>
+          <tbody>
+            <tr><td>0</td><td>Fact-checkers — hard-overrides the score</td><td>AltNews, BOOM, Factly, Vishvas</td></tr>
+            <tr><td>1</td><td>High-credibility news</td><td>The Hindu, NDTV, Indian Express</td></tr>
+            <tr><td>1.5</td><td>Government fact-check — signal only, never an override</td><td>PIB Fact Check</td></tr>
+            <tr><td>2</td><td>Moderate / regional-language press</td><td>Anandabazar, Thinanthi, Eenadu</td></tr>
+            <tr><td>3</td><td>Low credibility / social</td><td>WhatsApp forwards, unverified social</td></tr>
+          </tbody>
+        </table>
+
+        <h3>What we deliberately don't cover</h3>
+        <ul class="scope-list">
+          <li><strong>WhatsApp</strong> is India's #1 misinformation vector but has no public API — an acknowledged blind spot, never claimed as covered.</li>
+          <li><strong>Twitter/X</strong> API is paid; out of scope for this zero-budget deployment.</li>
+          <li><strong>Telegram</strong> monitoring is built and ready, currently blocked by an India-wide access restriction.</li>
+          <li><strong>Koo</strong> shut down in 2024; ShareChat/Facebook have no workable free APIs.</li>
+        </ul>
+
+        <p class="compliance-line">All requests are logged for audit per IT Rules 2021. This
+        technical panel mirrors the same evaluator/debug view available on every verdict.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Sach Check is a research prototype. Verdicts are automated signals, not legal or
+    journalistic fact rulings — always check the linked source yourself.</p>
+  </div>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -62,27 +62,6 @@ Skills are located in customization roots as `skills/<skill_name>/SKILL.md`. To 
 
 ---
 
-## Science Skills (Bioinformatics — NOT Relevant)
-
-The following skills are installed but NOT relevant to this misinformation detection project. They are bioinformatics tools. Listed here so agents don't waste time exploring them:
-
-alphafold-database-fetch-and-analyze, alphagenome-single-variant-analysis, chembl-database, clinical-trials-database, clinvar-database, dbsnp-database, embl-ebi-ols, encode-ccres-database, ensembl-database, foldseek-structural-search, gnomad-database, gtex-database, human-protein-atlas-database, interpro-database, jaspar-database, ncbi-sequence-fetch, openfda-database, opentargets-database, pdb-database, protein-sequence-msa, protein-sequence-similarity-search, pubchem-database, pubmed-database, pymol, quickgo-database, reactome-database, string-database, ucsc-conservation-and-tfbs, unibind-database, uniprot-database
-
-ALL of these are IRRELEVANT. Skip them.
-
----
-
-## Literature and Research Skills (Partially Relevant)
-
-| Skill | Use When | Project Relevance |
-|-------|----------|-------------------|
-| literature-search-arxiv | Finding papers on temporal GNNs, rumor detection, coordination detection | MEDIUM |
-| literature-search-europepmc | Searching published papers for cited references | LOW |
-| literature-search-openalex | Aggregating bibliometric data, resolving DOIs | LOW |
-| literature-search-biorxiv | Life science preprints only | NONE |
-
----
-
 ## Frontend and Design Skills (Relevant for Dashboard)
 
 | Skill | Location | Use When |
@@ -91,6 +70,7 @@ ALL of these are IRRELEVANT. Skip them.
 | impeccable | `C:\Users\arpan.ARPAN\.gemini\config\skills\impeccable\SKILL.md` | UI critique, audit, polish, UX review, accessibility |
 | ui-ux-pro-max | `C:\Users\arpan.ARPAN\.gemini\config\skills\ui-ux-pro-max\SKILL.md` | 67 styles, 161 palettes, 57 font pairings, 99 UX guidelines |
 | gpt-taste | `C:\Users\arpan.ARPAN\.gemini\config\skills\gpt-taste\SKILL.md` | GSAP animations, editorial typography, advanced motion |
+| animejs | `C:\Users\arpan.ARPAN\.gemini\config\skills\animejs\SKILL.md` | Anime.js v4 animations, timeline orchestration, spring physics |
 
 **Project Relevance**: MEDIUM — Use when building the React+D3 dashboard, Streamlit UI polish, or cascade replay visualization.
 
@@ -138,20 +118,8 @@ These are project management workflow skills. Use when planning, tracking, or au
 Need library/framework docs?      -> Context7 MCP
 Need to plan/track work?           -> GSD skills (gsd-plan-phase, gsd-progress, etc.)
 Building dashboard UI?             -> design-taste-frontend, impeccable, ui-ux-pro-max
-Need research papers?              -> literature-search-arxiv
 Need UI inspiration?               -> Refero MCP, StitchMCP
 Need to read/edit code symbols?    -> Serena MCP
 Need to debug systematically?      -> gsd-debug
 Need to resume after long break?   -> gsd-resume-work
-Protein/gene/drug related?         -> SKIP (science skills not relevant)
 ```
-
----
-
-## Important Notes
-
-1. **Always read SKILL.md before using a skill** — don't guess at the interface
-2. **Context7 should be your first stop** for any library question — even if you think you know the answer
-3. **GSD skills are the most useful** for structured capstone work
-4. **Science/bioinformatics skills are irrelevant** — don't waste tokens exploring them
-5. **Design skills become relevant** when working on the dashboard (Phase 3+)

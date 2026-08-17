@@ -87,6 +87,18 @@ class KnowledgeBase:
             ))
         return matches
 
+    async def count(self) -> Optional[int]:
+        """Total points in the fact-checker collection, or None if unreachable."""
+        client = await self._get_client()
+        if client is None:
+            return None
+        try:
+            info = await client.get_collection(QDRANT_COLLECTION)
+            return info.points_count
+        except Exception as exc:
+            logger.warning("Qdrant count failed (%s); KB size unavailable", exc)
+            return None
+
     async def close(self) -> None:
         if self._client is not None:
             try:

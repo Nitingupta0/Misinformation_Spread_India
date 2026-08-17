@@ -47,6 +47,9 @@ class PublicVerdict:
     explanation: str
     sources: list[dict]
     checked_at: str
+    fact_check_source: Optional[str] = None
+    fact_check_url: Optional[str] = None
+    fact_check_title: Optional[str] = None
     api_version: str = API_VERSION
     tgnn_score: Optional[float] = None
     virality_score: Optional[float] = None
@@ -84,7 +87,7 @@ def to_public(result: DetectionResult, language: str = "en", debug: bool = False
             "rag_language_coverage": result.rag_language_coverage,
             "fact_checker_verdict": result.fact_checker_verdict,
             "rag_verdict": result.rag_verdict,
-            "rag_confidence": round(result.rag_confidence, 4) if result.rag_confidence else None,
+            "rag_confidence": round(result.rag_confidence, 4) if result.rag_confidence is not None else None,
             "debug_explanation": result.debug_explanation,
         }
 
@@ -98,6 +101,9 @@ def to_public(result: DetectionResult, language: str = "en", debug: bool = False
         explanation=explanation,
         sources=sources,
         checked_at=result.scored_at.isoformat(),
+        fact_check_source=result.matched_source,
+        fact_check_url=result.matched_url,
+        fact_check_title=result.matched_title,
         tgnn_score=round(result.tgnn_score, 3) if result.tgnn_score is not None else None,
         virality_score=round(result.virality_score, 3) if result.virality_score is not None else None,
         cib_detected=result.cib_detected,

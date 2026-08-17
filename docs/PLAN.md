@@ -1,7 +1,7 @@
-# NetSentry — Master Unification Plan (PLAN.md)
+﻿# NetSentry â€” Master Unification Plan (PLAN.md)
 
 > **Last updated**: 2026-08-13  
-> **Status**: ✅ APPROVED  
+> **Status**: âœ… APPROVED  
 > **Goal**: Merge the research ML pipeline (`src/netsentry`) into the production platform (`capstone/`) to produce a single unified codebase.
 
 ---
@@ -46,7 +46,7 @@ We have two codebases:
 - `DetectionResult` dataclass with `tgnn_score` and `virality_score` fields already declared as `Optional[float] = None`
 - `TemporalScorer` with a comment: "Phase 5 (graph infrastructure) wires in the TGNN score"
 - `twitter_stream.py` with `score_tweet_stub()` explicitly marked "Phase 1 replaces this"
-- `GraphStoreWriter` that records `UserNode → NewsNode` edges to Neo4j
+- `GraphStoreWriter` that records `UserNode â†’ NewsNode` edges to Neo4j
 
 The root ML pipeline fills every one of these gaps.
 
@@ -80,9 +80,9 @@ Best configuration (time window = 30 min):
 
 | File | Status |
 |------|--------|
-| `data/processed/baseline_metrics.json` | ✅ Produced (30 LOEO results) |
-| `data/processed/pheme_cache.pkl` | ✅ 5,802 threads, 103K events |
-| `capstone/tests/conftest.py` | ✅ Full mock infrastructure |
+| `data/processed/baseline_metrics.json` | âœ… Produced (30 LOEO results) |
+| `data/processed/pheme_cache.pkl` | âœ… 5,802 threads, 103K events |
+| `capstone/tests/conftest.py` | âœ… Full mock infrastructure |
 
 ---
 
@@ -123,23 +123,23 @@ Best configuration (time window = 30 min):
 - **Decision**: Install full CUDA torch via `pip install torch --index-url https://download.pytorch.org/whl/cu121`
 - **Rationale**: PHEME graphs are small (hundreds of nodes/edges per thread); TGNEncoder + MultiTaskHead fit comfortably in 4 GB VRAM. GPU acceleration meaningfully speeds up training. CPU-only fallback is unnecessary given available hardware.
 
-### ADR-8: Root Cleanup → `docs/` Archive
+### ADR-8: Root Cleanup â†’ `docs/` Archive
 - **Context**: After merge, `src/netsentry/` and root `tests/` become dead code, but research docs (approach.md, progress.md, baseline metrics) have historical value
 - **Decision**: Move all root-level research and planning docs into a `docs/` directory. Delete `src/netsentry/` and root `tests/` after merge validation. Keep `AGENTS.md`, `README.md`, and `skills2use.md` at root.
 - **Rationale**: Clean project root while preserving the paper trail for anyone onboarding. Directory structure after cleanup:
   ```
-  capstone/           ← unified codebase (all code)
-  docs/               ← research & project history
-  ├── approach.md
-  ├── PLAN.md
-  ├── progress.md
-  ├── baseline_metrics.json
-  ├── todo.md
-  ├── steps.md
-  └── status.md
-  AGENTS.md           ← agent instructions (root)
-  README.md           ← project overview (root)
-  skills2use.md       ← agent toolkit (root)
+  capstone/           â† unified codebase (all code)
+  docs/               â† research & project history
+  â”œâ”€â”€ approach.md
+  â”œâ”€â”€ PLAN.md
+  â”œâ”€â”€ progress.md
+  â”œâ”€â”€ baseline_metrics.json
+  â”œâ”€â”€ todo.md
+  â”œâ”€â”€ steps.md
+  â””â”€â”€ status.md
+  AGENTS.md           â† agent instructions (root)
+  README.md           â† project overview (root)
+  skills2use.md       â† agent toolkit (root)
   ```
 
 ### ADR-9: Dual Config Format (YAML + Env Vars)
@@ -167,10 +167,10 @@ This section maps every root module to its exact integration point in the teamma
 
 | Root Data Structure | Capstone Equivalent | Bridge Needed? |
 |--------------------|--------------------|----------------|
-| PHEME event dict `{events, event_name, veracity}` | `NewsItem` dataclass | YES — adapter function |
-| Graph dict `{nodes, edges}` | `UserNode`, `NewsNode`, `ShareEdge` | YES — adapter function |
-| Trace dict `{user_id, url_hashes, ...}` | No equivalent yet | NO — new feature |
-| Feature vector (14-dim float dict) | No equivalent yet | NO — consumed internally by ML |
+| PHEME event dict `{events, event_name, veracity}` | `NewsItem` dataclass | YES â€” adapter function |
+| Graph dict `{nodes, edges}` | `UserNode`, `NewsNode`, `ShareEdge` | YES â€” adapter function |
+| Trace dict `{user_id, url_hashes, ...}` | No equivalent yet | NO â€” new feature |
+| Feature vector (14-dim float dict) | No equivalent yet | NO â€” consumed internally by ML |
 
 ### 4.3 Config Bridge Points
 
@@ -190,12 +190,12 @@ This section maps every root module to its exact integration point in the teamma
 
 | ID | Task | Qualifying Criteria | Status |
 |----|------|---------------------|--------|
-| P0.1 | Git commit all current work | Clean `git status` | ☐ |
-| P0.2 | Run root tests: `python -m unittest discover -s tests` | 15+ pass, 0 fail | ☐ |
-| P0.3 | Run capstone tests: `cd capstone && python -m pytest tests/ -v` | 71 pass, 0 fail | ☐ |
-| P0.4 | Verify `baseline_metrics.json` exists and is valid JSON | File loads, has 30 results + 6 summaries | ☐ |
-| P0.5 | Verify `pheme_cache.pkl` exists | File present, >0 bytes | ☐ |
-| P0.6 | Create a `pre-merge` git tag | `git tag pre-merge` succeeds | ☐ |
+| P0.1 | Git commit all current work | Clean `git status` | â˜ |
+| P0.2 | Run root tests: `python -m unittest discover -s tests` | 15+ pass, 0 fail | â˜ |
+| P0.3 | Run capstone tests: `cd capstone && python -m pytest tests/ -v` | 71 pass, 0 fail | â˜ |
+| P0.4 | Verify `baseline_metrics.json` exists and is valid JSON | File loads, has 30 results + 6 summaries | â˜ |
+| P0.5 | Verify `pheme_cache.pkl` exists | File present, >0 bytes | â˜ |
+| P0.6 | Create a `pre-merge` git tag | `git tag pre-merge` succeeds | â˜ |
 
 ### Exit Criteria
 All 6 tasks green. If any fail, fix before proceeding.
@@ -210,12 +210,12 @@ All 6 tasks green. If any fail, fix before proceeding.
 
 | ID | Task | Qualifying Criteria | Status |
 |----|------|---------------------|--------|
-| P1.1 | Audit root `pyproject.toml` deps | List all root-only deps | ☐ |
-| P1.2 | Audit capstone deps (from imports) | List all capstone-only deps | ☐ |
-| P1.3 | Create unified `capstone/requirements.txt` or update `pyproject.toml` | Contains all deps from both | ☐ |
-| P1.4 | Install unified deps in capstone venv | `pip install -r requirements.txt` exits 0 | ☐ |
-| P1.5 | Smoke-test: `python -c "import torch, fastapi, torch_geometric"` | No ImportError | ☐ |
-| P1.6 | Re-run capstone tests with new deps | 71 pass | ☐ |
+| P1.1 | Audit root `pyproject.toml` deps | List all root-only deps | â˜ |
+| P1.2 | Audit capstone deps (from imports) | List all capstone-only deps | â˜ |
+| P1.3 | Create unified `capstone/requirements.txt` or update `pyproject.toml` | Contains all deps from both | â˜ |
+| P1.4 | Install unified deps in capstone venv | `pip install -r requirements.txt` exits 0 | â˜ |
+| P1.5 | Smoke-test: `python -c "import torch, fastapi, torch_geometric"` | No ImportError | â˜ |
+| P1.6 | Re-run capstone tests with new deps | 71 pass | â˜ |
 
 ### Dependency Inventory
 
@@ -244,10 +244,10 @@ All 6 tasks green. If any fail, fix before proceeding.
 pip install torch --index-url https://download.pytorch.org/whl/cu121
 pip install torch-geometric torch-scatter torch-sparse -f https://data.pyg.org/whl/torch-2.x.x+cu121.html
 ```
-> Hardware: GTX 1650 (4 GB VRAM, CC 7.5) — fully supported.
+> Hardware: GTX 1650 (4 GB VRAM, CC 7.5) â€” fully supported.
 
 ### Edge Cases
-- `torch-geometric` requires specific CUDA torch version matching — use the cu121 index
+- `torch-geometric` requires specific CUDA torch version matching â€” use the cu121 index
 - `scikit-learn` version must be compatible with both projects
 - If running in CI without GPU, tests using TGN should be skipped via `@unittest.skipUnless(HAS_TORCH)`
 
@@ -260,34 +260,34 @@ pip install torch-geometric torch-scatter torch-sparse -f https://data.pyg.org/w
 ### Target Directory Mapping
 
 ```
-src/netsentry/models/tgn.py         → capstone/ml/temporal/tgn.py
-src/netsentry/models/heads.py       → capstone/ml/temporal/heads.py
-src/netsentry/models/baseline.py    → capstone/ml/temporal/baseline.py
-src/netsentry/data_pipeline/        → capstone/ml/data/
-src/netsentry/eval/                 → capstone/ml/eval/
-src/netsentry/graph_builder/        → capstone/graph/builder.py
-src/netsentry/coordination/         → capstone/actors/
-configs/default.yaml                → capstone/configs/ml_default.yaml
-scripts/train_baseline.py           → capstone/scripts/train_baseline.py
+src/netsentry/models/tgn.py         â†’ capstone/ml/temporal/tgn.py
+src/netsentry/models/heads.py       â†’ capstone/ml/temporal/heads.py
+src/netsentry/models/baseline.py    â†’ capstone/ml/temporal/baseline.py
+src/netsentry/data_pipeline/        â†’ capstone/ml/data/
+src/netsentry/eval/                 â†’ capstone/ml/eval/
+src/netsentry/graph_builder/        â†’ capstone/graph/builder.py
+src/netsentry/coordination/         â†’ capstone/actors/
+configs/default.yaml                â†’ capstone/configs/ml_default.yaml
+scripts/train_baseline.py           â†’ capstone/scripts/train_baseline.py
 ```
 
 ### Tasks
 
 | ID | Task | Qualifying Criteria | Status |
 |----|------|---------------------|--------|
-| P2.1 | Create `capstone/ml/__init__.py` | File exists | ☐ |
-| P2.2 | Create `capstone/ml/temporal/__init__.py` | File exists | ☐ |
-| P2.3 | Create `capstone/ml/data/__init__.py` | File exists | ☐ |
-| P2.4 | Create `capstone/ml/eval/__init__.py` | File exists | ☐ |
-| P2.5 | Copy `models/tgn.py` → `ml/temporal/tgn.py` | File identical minus imports | ☐ |
-| P2.6 | Copy `models/heads.py` → `ml/temporal/heads.py` | File identical minus imports | ☐ |
-| P2.7 | Copy `models/baseline.py` → `ml/temporal/baseline.py` | File identical minus imports | ☐ |
-| P2.8 | Copy `data_pipeline/*.py` → `ml/data/*.py` (6 files) | All files present | ☐ |
-| P2.9 | Copy `eval/*.py` → `ml/eval/*.py` (4 files) | All files present | ☐ |
-| P2.10 | Copy `graph_builder/graph_builder.py` → `graph/builder.py` | File present | ☐ |
-| P2.11 | Copy `coordination/*.py` → `actors/` (2 files) | Both files present | ☐ |
-| P2.12 | Copy `configs/default.yaml` → `configs/ml_default.yaml` | File present | ☐ |
-| P2.13 | Copy `scripts/train_baseline.py` → `scripts/train_baseline.py` | File present | ☐ |
+| P2.1 | Create `capstone/ml/__init__.py` | File exists | â˜ |
+| P2.2 | Create `capstone/ml/temporal/__init__.py` | File exists | â˜ |
+| P2.3 | Create `capstone/ml/data/__init__.py` | File exists | â˜ |
+| P2.4 | Create `capstone/ml/eval/__init__.py` | File exists | â˜ |
+| P2.5 | Copy `models/tgn.py` â†’ `ml/temporal/tgn.py` | File identical minus imports | â˜ |
+| P2.6 | Copy `models/heads.py` â†’ `ml/temporal/heads.py` | File identical minus imports | â˜ |
+| P2.7 | Copy `models/baseline.py` â†’ `ml/temporal/baseline.py` | File identical minus imports | â˜ |
+| P2.8 | Copy `data_pipeline/*.py` â†’ `ml/data/*.py` (6 files) | All files present | â˜ |
+| P2.9 | Copy `eval/*.py` â†’ `ml/eval/*.py` (4 files) | All files present | â˜ |
+| P2.10 | Copy `graph_builder/graph_builder.py` â†’ `graph/builder.py` | File present | â˜ |
+| P2.11 | Copy `coordination/*.py` â†’ `actors/` (2 files) | Both files present | â˜ |
+| P2.12 | Copy `configs/default.yaml` â†’ `configs/ml_default.yaml` | File present | â˜ |
+| P2.13 | Copy `scripts/train_baseline.py` â†’ `scripts/train_baseline.py` | File present | â˜ |
 
 ### Import Rewrite Rules
 
@@ -306,15 +306,15 @@ All `netsentry.*` imports must be rewritten:
 
 | ID | Task | Qualifying Criteria | Status |
 |----|------|---------------------|--------|
-| P2.14 | Rewrite imports in `ml/temporal/tgn.py` | No `netsentry` references | ☐ |
-| P2.15 | Rewrite imports in `ml/temporal/baseline.py` | No `netsentry` references (this file has the most internal imports) | ☐ |
-| P2.16 | Rewrite imports in `ml/temporal/heads.py` | No `netsentry` references | ☐ |
-| P2.17 | Rewrite imports in all `ml/data/*.py` | No `netsentry` references | ☐ |
-| P2.18 | Rewrite imports in all `ml/eval/*.py` | No `netsentry` references | ☐ |
-| P2.19 | Rewrite imports in `graph/builder.py` | No `netsentry` references | ☐ |
-| P2.20 | Rewrite imports in `actors/*.py` | No `netsentry` references | ☐ |
-| P2.21 | Rewrite imports in `scripts/train_baseline.py` | No `netsentry` references | ☐ |
-| P2.22 | Verify: `grep -r "netsentry" capstone/` returns 0 hits | No stale references | ☐ |
+| P2.14 | Rewrite imports in `ml/temporal/tgn.py` | No `netsentry` references | â˜ |
+| P2.15 | Rewrite imports in `ml/temporal/baseline.py` | No `netsentry` references (this file has the most internal imports) | â˜ |
+| P2.16 | Rewrite imports in `ml/temporal/heads.py` | No `netsentry` references | â˜ |
+| P2.17 | Rewrite imports in all `ml/data/*.py` | No `netsentry` references | â˜ |
+| P2.18 | Rewrite imports in all `ml/eval/*.py` | No `netsentry` references | â˜ |
+| P2.19 | Rewrite imports in `graph/builder.py` | No `netsentry` references | â˜ |
+| P2.20 | Rewrite imports in `actors/*.py` | No `netsentry` references | â˜ |
+| P2.21 | Rewrite imports in `scripts/train_baseline.py` | No `netsentry` references | â˜ |
+| P2.22 | Verify: `grep -r "netsentry" capstone/` returns 0 hits | No stale references | â˜ |
 
 ### Exit Criteria
 - All files relocated
@@ -331,16 +331,16 @@ All `netsentry.*` imports must be rewritten:
 
 | ID | Task | Qualifying Criteria | Status |
 |----|------|---------------------|--------|
-| P3.1 | Create `capstone/tests/ml/` directory and `__init__.py` | Directory exists | ☐ |
-| P3.2 | Port `test_baseline_features.py` → `tests/ml/test_baseline_features.py` | Imports updated | ☐ |
-| P3.3 | Port `test_coordination_and_virality.py` → `tests/ml/test_coordination_and_virality.py` | Imports updated | ☐ |
-| P3.4 | Port `test_current_state.py` → `tests/ml/test_current_state.py` | Imports updated | ☐ |
-| P3.5 | Port `test_loeo_and_traces.py` → `tests/ml/test_loeo_and_traces.py` | Imports updated | ☐ |
-| P3.6 | Port `test_temporal_adapter.py` → `tests/ml/test_temporal_adapter.py` | Imports updated | ☐ |
-| P3.7 | Port `test_tgn_model.py` → `tests/ml/test_tgn_model.py` | Imports updated, remove sys.path hack | ☐ |
-| P3.8 | Port `test_project_docs.py` → `tests/ml/test_project_docs.py` | Imports updated | ☐ |
-| P3.9 | Remove `ROOT_DIR` / `sys.path.insert` hacks from all ported tests | No sys.path manipulation | ☐ |
-| P3.10 | Run full suite: `cd capstone && python -m pytest tests/ -v` | 88+ pass, 0 fail | ☐ |
+| P3.1 | Create `capstone/tests/ml/` directory and `__init__.py` | Directory exists | â˜ |
+| P3.2 | Port `test_baseline_features.py` â†’ `tests/ml/test_baseline_features.py` | Imports updated | â˜ |
+| P3.3 | Port `test_coordination_and_virality.py` â†’ `tests/ml/test_coordination_and_virality.py` | Imports updated | â˜ |
+| P3.4 | Port `test_current_state.py` â†’ `tests/ml/test_current_state.py` | Imports updated | â˜ |
+| P3.5 | Port `test_loeo_and_traces.py` â†’ `tests/ml/test_loeo_and_traces.py` | Imports updated | â˜ |
+| P3.6 | Port `test_temporal_adapter.py` â†’ `tests/ml/test_temporal_adapter.py` | Imports updated | â˜ |
+| P3.7 | Port `test_tgn_model.py` â†’ `tests/ml/test_tgn_model.py` | Imports updated, remove sys.path hack | â˜ |
+| P3.8 | Port `test_project_docs.py` â†’ `tests/ml/test_project_docs.py` | Imports updated | â˜ |
+| P3.9 | Remove `ROOT_DIR` / `sys.path.insert` hacks from all ported tests | No sys.path manipulation | â˜ |
+| P3.10 | Run full suite: `cd capstone && python -m pytest tests/ -v` | 88+ pass, 0 fail | â˜ |
 
 ### Test Import Rewrite Pattern
 
@@ -358,7 +358,7 @@ from ml.temporal.tgn import TGNEncoder
 
 ### Exit Criteria
 - All tests under `capstone/tests/` (both original and ported)
-- Combined pass count ≥ 88
+- Combined pass count â‰¥ 88
 - No `sys.path` hacks remain
 
 ---
@@ -367,11 +367,11 @@ from ml.temporal.tgn import TGNEncoder
 
 **Goal**: Wire `TGNEncoder` and `MultiTaskHead` into `FakeNewsDetector.detect()` through the `TemporalScorer`.
 
-This is the **core integration** — the entire reason for the merge.
+This is the **core integration** â€” the entire reason for the merge.
 
 ### 4.1 Current State of TemporalScorer
 
-The existing heuristic in `detector.py` (lines 145–174):
+The existing heuristic in `detector.py` (lines 145â€“174):
 ```python
 class TemporalScorer:
     """Phase 5 (graph infrastructure) wires in the TGNN score."""
@@ -413,22 +413,22 @@ class TemporalScorer:
 
 | ID | Task | Qualifying Criteria | Status |
 |----|------|---------------------|--------|
-| P4.1 | Create `capstone/ml/temporal/inference.py` — wraps TGNEncoder for production use | Has `predict(graph_dict) → (tgnn_score, virality_class, time_to_peak)` | ☐ |
-| P4.2 | Create `capstone/ml/adapters.py` — bridges `NewsItem`/`StoryCluster` to graph dict format | Has `cluster_to_graph(cluster) → graph_dict` | ☐ |
-| P4.3 | Modify `TemporalScorer.__init__()` to lazy-load ML model | Model loaded on first call | ☐ |
-| P4.4 | Modify `TemporalScorer.score()` to call ML model with fallback | Returns ML score or heuristic | ☐ |
-| P4.5 | Modify `FakeNewsDetector.detect()` to populate `tgnn_score` and `virality_score` | Fields no longer `None` when ML available | ☐ |
-| P4.6 | Add test: `test_temporal_scorer_ml_path()` | Verifies ML score path with mock model | ☐ |
-| P4.7 | Add test: `test_temporal_scorer_fallback()` | Verifies heuristic when ML unavailable | ☐ |
-| P4.8 | Add test: `test_detection_result_tgnn_fields()` | `tgnn_score` and `virality_score` populated | ☐ |
-| P4.9 | Run full test suite | All pass | ☐ |
+| P4.1 | Create `capstone/ml/temporal/inference.py` â€” wraps TGNEncoder for production use | Has `predict(graph_dict) â†’ (tgnn_score, virality_class, time_to_peak)` | â˜ |
+| P4.2 | Create `capstone/ml/adapters.py` â€” bridges `NewsItem`/`StoryCluster` to graph dict format | Has `cluster_to_graph(cluster) â†’ graph_dict` | â˜ |
+| P4.3 | Modify `TemporalScorer.__init__()` to lazy-load ML model | Model loaded on first call | â˜ |
+| P4.4 | Modify `TemporalScorer.score()` to call ML model with fallback | Returns ML score or heuristic | â˜ |
+| P4.5 | Modify `FakeNewsDetector.detect()` to populate `tgnn_score` and `virality_score` | Fields no longer `None` when ML available | â˜ |
+| P4.6 | Add test: `test_temporal_scorer_ml_path()` | Verifies ML score path with mock model | â˜ |
+| P4.7 | Add test: `test_temporal_scorer_fallback()` | Verifies heuristic when ML unavailable | â˜ |
+| P4.8 | Add test: `test_detection_result_tgnn_fields()` | `tgnn_score` and `virality_score` populated | â˜ |
+| P4.9 | Run full test suite | All pass | â˜ |
 
 ### Edge Cases
 
-1. **No PyTorch installed** → `_get_model()` returns None → heuristic used → fields stay None
-2. **No pretrained weights** → Model produces random outputs → Use heuristic until trained
-3. **Empty cluster** → Guard with `if len(cluster.items) == 0: return 0.0`
-4. **Concurrent calls** → Lazy init must be thread-safe (use `threading.Lock`)
+1. **No PyTorch installed** â†’ `_get_model()` returns None â†’ heuristic used â†’ fields stay None
+2. **No pretrained weights** â†’ Model produces random outputs â†’ Use heuristic until trained
+3. **Empty cluster** â†’ Guard with `if len(cluster.items) == 0: return 0.0`
+4. **Concurrent calls** â†’ Lazy init must be thread-safe (use `threading.Lock`)
 
 ---
 
@@ -440,11 +440,11 @@ class TemporalScorer:
 
 | ID | Task | Qualifying Criteria | Status |
 |----|------|---------------------|--------|
-| P5.1 | Create `capstone/actors/detector.py` — wraps `detect_coordination()` for async use | Has `async detect_actors(items) → list[dict]` | ☐ |
-| P5.2 | Create `capstone/actors/adapters.py` — bridges `NewsItem` spread data to event dicts | Has `items_to_events(items) → list[dict]` | ☐ |
-| P5.3 | Add coordination call in `FakeNewsDetector.detect()` after score fusion | `cib_detected` and `actor_cluster_id` populated | ☐ |
-| P5.4 | Add test: `test_coordination_wiring()` | Verifies coordination fields populated | ☐ |
-| P5.5 | Run full test suite | All pass | ☐ |
+| P5.1 | Create `capstone/actors/detector.py` â€” wraps `detect_coordination()` for async use | Has `async detect_actors(items) â†’ list[dict]` | â˜ |
+| P5.2 | Create `capstone/actors/adapters.py` â€” bridges `NewsItem` spread data to event dicts | Has `items_to_events(items) â†’ list[dict]` | â˜ |
+| P5.3 | Add coordination call in `FakeNewsDetector.detect()` after score fusion | `cib_detected` and `actor_cluster_id` populated | â˜ |
+| P5.4 | Add test: `test_coordination_wiring()` | Verifies coordination fields populated | â˜ |
+| P5.5 | Run full test suite | All pass | â˜ |
 
 ---
 
@@ -460,11 +460,11 @@ The teammate's `twitter_stream.py` already records `ShareEdge` objects to Neo4j.
 
 | ID | Task | Qualifying Criteria | Status |
 |----|------|---------------------|--------|
-| P6.1 | Populate `capstone/graph/__init__.py` with public API | Exports `build_temporal_graph`, `extract_graph_features` | ☐ |
-| P6.2 | Create `capstone/graph/adapters.py` — converts between graph dict and UserNode/NewsNode/ShareEdge | Bidirectional conversion | ☐ |
-| P6.3 | Wire `score_tweet_stub()` in `twitter_stream.py` to use real `pipeline.process_item()` | Stub replaced | ☐ |
-| P6.4 | Add test: `test_graph_adapter_roundtrip()` | graph_dict → nodes/edges → graph_dict is lossless | ☐ |
-| P6.5 | Run full test suite | All pass | ☐ |
+| P6.1 | Populate `capstone/graph/__init__.py` with public API | Exports `build_temporal_graph`, `extract_graph_features` | â˜ |
+| P6.2 | Create `capstone/graph/adapters.py` â€” converts between graph dict and UserNode/NewsNode/ShareEdge | Bidirectional conversion | â˜ |
+| P6.3 | Wire `score_tweet_stub()` in `twitter_stream.py` to use real `pipeline.process_item()` | Stub replaced | â˜ |
+| P6.4 | Add test: `test_graph_adapter_roundtrip()` | graph_dict â†’ nodes/edges â†’ graph_dict is lossless | â˜ |
+| P6.5 | Run full test suite | All pass | â˜ |
 
 ---
 
@@ -476,12 +476,12 @@ The teammate's `twitter_stream.py` already records `ShareEdge` objects to Neo4j.
 
 | ID | Task | Qualifying Criteria | Status |
 |----|------|---------------------|--------|
-| P7.1 | Add TGNN score gauge to story detail view | Gauge visible, shows 0.0–1.0 | ☐ |
-| P7.2 | Add virality classification badge (low/medium/high) | Color-coded badge | ☐ |
-| P7.3 | Add coordination alert banner | Shows "CIB Detected" when `cib_detected=True` | ☐ |
-| P7.4 | Add actor cluster detail expander | Shows cluster members and suspicion score | ☐ |
-| P7.5 | Update API serializer to include new fields | `to_public()` includes tgnn/virality/cib fields | ☐ |
-| P7.6 | Manual verification: run with `--seed-demo` and check dashboard | All widgets render | ☐ |
+| P7.1 | Add TGNN score gauge to story detail view | Gauge visible, shows 0.0â€“1.0 | â˜ |
+| P7.2 | Add virality classification badge (low/medium/high) | Color-coded badge | â˜ |
+| P7.3 | Add coordination alert banner | Shows "CIB Detected" when `cib_detected=True` | â˜ |
+| P7.4 | Add actor cluster detail expander | Shows cluster members and suspicion score | â˜ |
+| P7.5 | Update API serializer to include new fields | `to_public()` includes tgnn/virality/cib fields | â˜ |
+| P7.6 | Manual verification: run with `--seed-demo` and check dashboard | All widgets render | â˜ |
 
 ---
 
@@ -493,20 +493,20 @@ The teammate's `twitter_stream.py` already records `ShareEdge` objects to Neo4j.
 
 | ID | Task | Qualifying Criteria | Status |
 |----|------|---------------------|--------|
-| P8.1 | Run all tests: `cd capstone && python -m pytest tests/ -v` | 95+ pass, 0 fail | ☐ |
-| P8.2 | Start server: `python run.py --seed-demo` | Server starts, 8 demo stories scored | ☐ |
-| P8.3 | Test API: `GET /v1/health` | Returns `{"status": "ok"}` | ☐ |
-| P8.4 | Test API: `GET /v1/stories/top` | Returns scored stories with tgnn fields | ☐ |
-| P8.5 | Test dashboard: `streamlit run dashboard/streamlit_app.py` | Renders without errors | ☐ |
-| P8.6 | Verify `DetectionResult` fields: `tgnn_score`, `virality_score`, `cib_detected` are non-None | Fields populated in API response | ☐ |
-| P8.7 | Run baseline training from capstone: `python scripts/train_baseline.py` | Produces metrics JSON | ☐ |
-| P8.8a | Create `docs/` directory and move `approach.md`, `PLAN.md`, `progress.md`, `todo.md`, `steps.md`, `status.md`, and a copy of `baseline_metrics.json` into it | `docs/` populated, root clean | ☐ |
-| P8.8b | Delete `src/netsentry/` directory | Directory removed | ☐ |
-| P8.8c | Delete root `tests/` directory | Directory removed | ☐ |
-| P8.8d | Delete root `configs/` directory (YAML copied into capstone earlier) | Directory removed | ☐ |
-| P8.8e | Keep `AGENTS.md`, `README.md`, `skills2use.md` at project root | Files present at root | ☐ |
-| P8.9 | Update all documentation (see §15) | All docs current | ☐ |
-| P8.10 | Final git commit and tag `post-merge` | Tag created | ☐ |
+| P8.1 | Run all tests: `cd capstone && python -m pytest tests/ -v` | 95+ pass, 0 fail | â˜ |
+| P8.2 | Start server: `python run.py --seed-demo` | Server starts, 8 demo stories scored | â˜ |
+| P8.3 | Test API: `GET /v1/health` | Returns `{"status": "ok"}` | â˜ |
+| P8.4 | Test API: `GET /v1/stories/top` | Returns scored stories with tgnn fields | â˜ |
+| P8.5 | Test dashboard: `streamlit run dashboard/streamlit_app.py` | Renders without errors | â˜ |
+| P8.6 | Verify `DetectionResult` fields: `tgnn_score`, `virality_score`, `cib_detected` are non-None | Fields populated in API response | â˜ |
+| P8.7 | Run baseline training from capstone: `python scripts/train_baseline.py` | Produces metrics JSON | â˜ |
+| P8.8a | Create `docs/` directory and move `approach.md`, `PLAN.md`, `progress.md`, `todo.md`, `steps.md`, `status.md`, and a copy of `baseline_metrics.json` into it | `docs/` populated, root clean | â˜ |
+| P8.8b | Delete `src/netsentry/` directory | Directory removed | â˜ |
+| P8.8c | Delete root `tests/` directory | Directory removed | â˜ |
+| P8.8d | Delete root `configs/` directory (YAML copied into capstone earlier) | Directory removed | â˜ |
+| P8.8e | Keep `AGENTS.md`, `README.md`, `skills2use.md` at project root | Files present at root | â˜ |
+| P8.9 | Update all documentation (see Â§15) | All docs current | â˜ |
+| P8.10 | Final git commit and tag `post-merge` | Tag created | â˜ |
 
 ---
 
@@ -518,7 +518,7 @@ The teammate's `twitter_stream.py` already records `ShareEdge` objects to Neo4j.
 | Root tests depend on `pheme_cache.pkl` with absolute paths | MEDIUM | HIGH | Update paths to be relative in ported tests |
 | `TemporalScorer` integration changes break existing 71 tests | HIGH | LOW | Fallback-first design; heuristic is default path |
 | Neo4j unavailable in dev environment | LOW | HIGH | `GraphStoreWriter` already has in-memory fallback |
-| Import rewrite misses a reference → runtime ImportError | MEDIUM | MEDIUM | Automated grep check (P2.22) |
+| Import rewrite misses a reference â†’ runtime ImportError | MEDIUM | MEDIUM | Automated grep check (P2.22) |
 | Large model files bloat git repo | MEDIUM | LOW | Keep model weights in `data/` (gitignored) |
 
 ---
@@ -574,6 +574,6 @@ graph TD
 ---
 
 > **TOTAL TASKS: 76** (72 original + 4 from expanded P8.8)  
-> **Estimated effort: 4–6 focused sessions**  
+> **Estimated effort: 4â€“6 focused sessions**  
 > **Decisions locked**: CUDA torch (ADR-7), docs/ archive (ADR-8), dual config (ADR-9)  
 > **Next action: Execute Phase 0 when ready**
