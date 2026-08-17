@@ -109,6 +109,7 @@ These are project management workflow skills. Use when planning, tracking, or au
 | credentials | `science/skills/credentials/SKILL.md` | Handling API keys safely |
 | workflow-skill-creator | `science/skills/workflow_skill_creator/SKILL.md` | Turning a completed workflow into a reusable skill |
 | scienceskillscommon | `science/skills/scienceskillscommon/SKILL.md` | HTTP client with rate limiting (DO NOT invoke directly) |
+| playwriter | Global npm package | Generating Playwright scripts or automating browser tasks |
 
 ---
 
