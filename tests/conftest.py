@@ -71,15 +71,15 @@ def hindi_item():
 
 
 @pytest.fixture
-def tamil_item():
+def weak_coverage_item():
     return make_item(
-        title="ஊரடங்கு அமலாக்கம்",
-        content="மாநிலத்தில் ஊரடங்கு உத்தரவு பிறப்பிக்கப்பட்டுள்ளது.",
-        source_key="thinanthi",
-        source_name="Thinanthi",
+        title="ਕਰਫ਼ਿਊ ਲਾਗੂ",
+        content="ਰਾਜ ਵਿੱਚ ਕਰਫ਼ਿਊ ਦਾ ਹੁਕਮ ਜਾਰੀ ਕੀਤਾ ਗਿਆ ਹੈ।",
+        source_key="unknown_punjabi",
+        source_name="Unknown Punjabi Source",
         source_credibility=0.60,
         source_tier=2,
-        language="ta",
+        language="pa",
         rag_language_coverage="weak",
     )
 
@@ -140,8 +140,13 @@ def mock_embedder(monkeypatch):
     import numpy as np
 
     async def fake_embed(texts):
+        # normal(0, 1), not uniform[0,1) — uniform vectors are all-positive and
+        # cluster in the same hyperoctant, giving spuriously high cosine
+        # similarity between any two unrelated texts. Zero-mean vectors
+        # correctly emulate real embeddings: independent texts land near 0
+        # similarity, matching production behavior.
         return [
-            np.random.default_rng(hash(t) % (2**32)).random(384).tolist()
+            np.random.default_rng(hash(t) % (2**32)).normal(0, 1, 384).tolist()
             for t in texts
         ]
 

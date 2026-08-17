@@ -193,10 +193,10 @@ class TestCheck:
         resp = client.post("/v1/check", json={"text": "short"}, headers=HEADERS)
         assert resp.status_code == 422
 
-    def test_check_tamil_claim_gets_coverage_warning(self, client):
+    def test_check_punjabi_claim_gets_coverage_warning(self, client):
         resp = client.post(
             "/v1/check",
-            json={"text": "இந்த செய்தி உண்மையா என்று சரிபார்க்கவும் தயவுசெய்து உதவுங்கள்"},
+            json={"text": "ਕੀ ਇਹ ਖ਼ਬਰ ਸੱਚੀ ਹੈ ਕਿਰਪਾ ਕਰਕੇ ਜਾਂਚ ਕਰਨ ਵਿੱਚ ਮਦਦ ਕਰੋ"},
             headers=HEADERS,
         )
         assert resp.status_code == 200

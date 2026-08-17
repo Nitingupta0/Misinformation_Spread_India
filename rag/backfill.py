@@ -141,11 +141,15 @@ BACKFILL_SOURCES = [
     ),
     BackfillSource(
         "altnews_hi", "AltNews Hindi", "hi", 0.97, 0,
-        rss_paged_url="https://hindi.altnews.in/feed/?paged={}",
+        rss_paged_url="https://www.altnews.in/hindi/feed/?paged={}",
     ),
     BackfillSource(
+        # boom_en/boom_bn pagination doesn't work — every ?paged=N (RSS or HTML
+        # archive) silently re-serves the same latest window, never a real
+        # older page or an end-of-archive signal. Checkpointed 99999 (skip);
+        # only the ingester's per-poll window can be improved, not depth.
         "boom_en", "BOOM Live", "en", 0.96, 0,
-        rss_paged_url="https://www.boomlive.in/feed?paged={}",
+        rss_paged_url="https://www.boomlive.in/fact-check/feed?paged={}",
     ),
     BackfillSource(
         "boom_bn", "BOOM Bengali", "bn", 0.96, 0,
@@ -154,6 +158,10 @@ BACKFILL_SOURCES = [
     BackfillSource(
         "factly_en", "Factly", "en", 0.95, 0,
         wp_api_url="https://factly.in/wp-json/wp/v2/posts",
+    ),
+    BackfillSource(
+        "factly_te", "Factly Telugu", "te", 0.95, 0,
+        rss_paged_url="https://factly.in/category/telugu/feed/?paged={}",
     ),
     BackfillSource(
         "vishvas_hi", "Vishvas News", "hi", 0.93, 0,
@@ -170,6 +178,22 @@ BACKFILL_SOURCES = [
     BackfillSource(
         "newschecker_hi", "Newschecker Hindi", "hi", 0.93, 0,
         wp_api_url="https://newschecker.in/hi/wp-json/wp/v2/posts",
+    ),
+    BackfillSource(
+        "factcrescendo_en", "Fact Crescendo", "en", 0.94, 0,
+        rss_paged_url="https://english.factcrescendo.com/feed/?paged={}",
+    ),
+    BackfillSource(
+        "factcrescendo_ta", "Fact Crescendo Tamil", "ta", 0.94, 0,
+        rss_paged_url="https://tamil.factcrescendo.com/feed/?paged={}",
+    ),
+    BackfillSource(
+        "factcrescendo_mr", "Fact Crescendo Marathi", "mr", 0.94, 0,
+        rss_paged_url="https://marathi.factcrescendo.com/feed/?paged={}",
+    ),
+    BackfillSource(
+        "factcrescendo_gu", "Fact Crescendo Gujarati", "gu", 0.94, 0,
+        rss_paged_url="https://gujarati.factcrescendo.com/feed/?paged={}",
     ),
 ]
 

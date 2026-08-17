@@ -64,13 +64,13 @@ class TestEmbedder:
 
 
 # ---------------------------------------------------------------------------
-# Similarity band 1: > 0.75 → direct verdict, no LLM
+# Similarity band 1: > 0.92 → direct verdict, no LLM
 # ---------------------------------------------------------------------------
 
 class TestHighSimilarityBand:
     @pytest.mark.asyncio
     async def test_high_sim_fake_verdict(self):
-        scorer = make_scorer([make_match(0.90, "fake")])
+        scorer = make_scorer([make_match(0.95, "fake")])
         result = await scorer.score("EVM hacking claim")
         assert result is not None
         assert result.verdict == "FAKE"
@@ -79,7 +79,7 @@ class TestHighSimilarityBand:
 
     @pytest.mark.asyncio
     async def test_high_sim_real_verdict(self):
-        scorer = make_scorer([make_match(0.85, "real")])
+        scorer = make_scorer([make_match(0.95, "real")])
         result = await scorer.score("Supreme Court ruling")
         assert result is not None
         assert result.verdict == "REAL"
@@ -87,10 +87,10 @@ class TestHighSimilarityBand:
 
     @pytest.mark.asyncio
     async def test_high_sim_confidence_is_sim_times_coverage(self):
-        scorer = make_scorer([make_match(0.90, "fake")])
+        scorer = make_scorer([make_match(0.95, "fake")])
         result = await scorer.score("English claim text")
         # English → strong coverage → mult 1.00
-        assert result.confidence == pytest.approx(0.90 * 1.00)
+        assert result.confidence == pytest.approx(0.95 * 1.00)
 
 
 # ---------------------------------------------------------------------------
@@ -186,29 +186,29 @@ class TestDegradation:
 
 class TestCoveragePenalty:
     @pytest.mark.asyncio
-    async def test_tamil_claim_penalized(self):
-        scorer = make_scorer([make_match(0.90, "fake", language="ta")])
-        # Tamil script text → detected as ta → weak coverage → mult 0.75
-        result = await scorer.score("இது ஒரு போலி செய்தி உரிமைகோரல்")
+    async def test_punjabi_claim_penalized(self):
+        scorer = make_scorer([make_match(0.95, "fake", language="pa")])
+        # Gurmukhi script text → detected as pa → weak coverage → mult 0.75
+        result = await scorer.score("ਇਹ ਇੱਕ ਜਾਅਲੀ ਖ਼ਬਰ ਦਾ ਦਾਅਵਾ ਹੈ")
         assert result is not None
         assert result.rag_language_coverage == "weak"
-        assert result.confidence == pytest.approx(0.90 * COVERAGE_MULTIPLIER["weak"])
+        assert result.confidence == pytest.approx(0.95 * COVERAGE_MULTIPLIER["weak"])
 
     @pytest.mark.asyncio
     async def test_hindi_claim_not_penalized(self):
-        scorer = make_scorer([make_match(0.90, "fake", language="hi")])
+        scorer = make_scorer([make_match(0.95, "fake", language="hi")])
         result = await scorer.score("यह एक फर्जी खबर का दावा है")
         assert result is not None
         assert result.rag_language_coverage == "strong"
-        assert result.confidence == pytest.approx(0.90 * 1.00)
+        assert result.confidence == pytest.approx(0.95 * 1.00)
 
     @pytest.mark.asyncio
     async def test_bengali_claim_partial_penalty(self):
-        scorer = make_scorer([make_match(0.90, "fake", language="bn")])
+        scorer = make_scorer([make_match(0.95, "fake", language="bn")])
         result = await scorer.score("এটি একটি ভুয়া খবরের দাবি")
         assert result is not None
         assert result.rag_language_coverage == "partial"
-        assert result.confidence == pytest.approx(0.90 * COVERAGE_MULTIPLIER["partial"])
+        assert result.confidence == pytest.approx(0.95 * COVERAGE_MULTIPLIER["partial"])
 
 
 # ---------------------------------------------------------------------------
@@ -251,7 +251,7 @@ class TestDetectorIntegration:
         ))
         cs._rag = mock_rag
 
-        score, verdict, confidence = await cs.score(cluster)
+        score, verdict, confidence, matched_source, matched_url, matched_title = await cs.score(cluster)
         assert score == 0.9
         assert verdict == "FAKE"
         assert confidence == 0.85
@@ -270,7 +270,7 @@ class TestDetectorIntegration:
         mock_rag.score = AsyncMock(return_value=None)
         cs._rag = mock_rag
 
-        score, verdict, confidence = await cs.score(cluster)
+        score, verdict, confidence, matched_source, matched_url, matched_title = await cs.score(cluster)
         assert verdict is None       # heuristic path
         assert 0.0 <= score <= 1.0
 
@@ -288,6 +288,6 @@ class TestDetectorIntegration:
         mock_rag.score = AsyncMock(side_effect=RuntimeError("boom"))
         cs._rag = mock_rag
 
-        score, verdict, confidence = await cs.score(cluster)
+        score, verdict, confidence, matched_source, matched_url, matched_title = await cs.score(cluster)
         assert verdict is None
         assert 0.0 <= score <= 1.0

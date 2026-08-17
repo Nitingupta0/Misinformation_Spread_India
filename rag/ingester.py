@@ -51,9 +51,9 @@ LANG_COVERAGE: dict[str, str] = {
     "hi": "strong",
     "te": "partial",   # Factly covers Telugu somewhat
     "bn": "partial",   # BOOM covers Bengali partially
-    "ta": "weak",
+    "ta": "partial",   # Fact Crescendo covers Tamil
     "mr": "weak",
-    "gu": "weak",
+    "gu": "partial",   # Fact Crescendo covers Gujarati
     "pa": "weak",
     "hi-Latn": "strong",   # Hinglish → Hindi pipeline
 }
@@ -75,15 +75,19 @@ class FeedSource:
 
 FACT_CHECKER_FEEDS: list[FeedSource] = [
     FeedSource("altnews_en",    "AltNews",         "https://www.altnews.in/feed/",                             "en", 0.97, 0),
-    FeedSource("altnews_hi",    "AltNews Hindi",   "https://hindi.altnews.in/feed/",                           "hi", 0.97, 0),
-    FeedSource("boom_en",       "BOOM Live",       "https://www.boomlive.in/feed",                   "en", 0.96, 0),
+    FeedSource("altnews_hi",    "AltNews Hindi",   "https://www.altnews.in/hindi/feed/",                       "hi", 0.97, 0),
+    FeedSource("boom_en",       "BOOM Live",       "https://www.boomlive.in/fact-check/feed",        "en", 0.96, 0),
     FeedSource("boom_bn",       "BOOM Bengali",    "https://bangla.boomlive.in/feed",                          "bn", 0.96, 0),
     FeedSource("factly_en",     "Factly",          "https://factly.in/category/fake-news/feed/",               "en", 0.95, 0),
-    FeedSource("factly_te",     "Factly Telugu",   "https://telugu.factly.in/feed/",                           "te", 0.95, 0),
+    FeedSource("factly_te",     "Factly Telugu",   "https://factly.in/category/telugu/feed/",                 "te", 0.95, 0),
     FeedSource("vishvas_hi",    "Vishvas News",    "https://www.vishvasnews.com/feed/",                        "hi", 0.93, 0),
     FeedSource("vishvas_en",    "Vishvas News EN", "https://www.vishvasnews.com/english/feed/",                "en", 0.93, 0),
     FeedSource("newschecker_en", "Newschecker",       "https://newschecker.in/feed/",                          "en", 0.93, 0),
     FeedSource("newschecker_hi", "Newschecker Hindi", "https://newschecker.in/hi/feed/",                       "hi", 0.93, 0),
+    FeedSource("factcrescendo_en", "Fact Crescendo",         "https://english.factcrescendo.com/feed/",        "en", 0.94, 0),
+    FeedSource("factcrescendo_ta", "Fact Crescendo Tamil",   "https://tamil.factcrescendo.com/feed/",          "ta", 0.94, 0),
+    FeedSource("factcrescendo_mr", "Fact Crescendo Marathi", "https://marathi.factcrescendo.com/feed/",        "mr", 0.94, 0),
+    FeedSource("factcrescendo_gu", "Fact Crescendo Gujarati","https://gujarati.factcrescendo.com/feed/",       "gu", 0.94, 0),
 ]
 
 

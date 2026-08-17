@@ -106,6 +106,10 @@ def make_donut(fake, unverified, real):
 # PAGE
 # ===========================================================================
 
+stats = api_get("/v1/stats")
+kb_count = stats.get("kb_fact_check_count") if stats else None
+fc_orgs = stats.get("fact_checker_orgs", []) if stats else []
+
 # --- Sidebar ---
 with st.sidebar:
     st.image("https://img.icons8.com/color/96/verified-badge.png", width=48)
@@ -127,20 +131,24 @@ with st.sidebar:
     st.caption("3. Temporal spread analysis")
     st.caption("4. Cross-source disagreement")
     st.divider()
-    st.caption("9 Indian languages · 5 fact-checkers · IT Rules 2021 compliant")
+    fc_count = len(fc_orgs) if fc_orgs else 4
+    st.caption(f"9 Indian languages · {fc_count} fact-checkers · IT Rules 2021 compliant")
 
 # --- Header ---
 tcol1, tcol2 = st.columns([3, 1])
 with tcol1:
     st.markdown("# 🛡️ India Fake News Detection Platform")
-    st.caption("Multilingual veracity detection · Real-time fact-checking · 800+ indexed fact-checks")
+    kb_caption = f"{kb_count:,}+ indexed fact-checks" if kb_count else "fact-checker knowledge base"
+    st.caption(f"Multilingual veracity detection · Real-time fact-checking · {kb_caption}")
 with tcol2:
     health = api_get("/v1/health")
     if health:
         st.metric("API Status", "Online" if health["status"] == "ok" else "Error")
 
 # --- Tabs ---
-tab_checker, tab_stories = st.tabs(["🔍 **Claim Checker**", "📰 **Flagged Stories**"])
+tab_checker, tab_stories, tab_overview = st.tabs(
+    ["🔍 **Claim Checker**", "📰 **Flagged Stories**", "🧭 **System Overview**"]
+)
 
 
 # ===========================================================================
@@ -338,3 +346,97 @@ with tab_stories:
         st.info("No stories yet. Run `python run.py --seed-demo` to populate demo data.", icon="📭")
     else:
         st.error("Cannot reach API. Start the backend: `python run.py`", icon="🔌")
+
+
+# ===========================================================================
+# TAB 3: SYSTEM OVERVIEW
+# ===========================================================================
+
+with tab_overview:
+    st.markdown("")
+    st.markdown(
+        "How the platform turns a claim into a verdict — architecture, scoring, "
+        "and the design decisions specific to India's information ecosystem."
+    )
+
+    # --- Live KB stats ---
+    st.markdown("### Knowledge base")
+    kc1, kc2, kc3 = st.columns(3)
+    kc1.metric("Indexed fact-checks", f"{kb_count:,}" if kb_count else "—")
+    kc2.metric("Fact-checker orgs (Tier 0)", len(fc_orgs) if fc_orgs else "—")
+    kc3.metric("Total registered sources", stats.get("total_registered_sources", "—") if stats else "—")
+    if fc_orgs:
+        st.caption("Tier 0 (hard-override) sources: " + ", ".join(fc_orgs))
+    if not stats:
+        st.warning("Live stats unavailable — API unreachable.", icon="🔌")
+
+    st.markdown("---")
+
+    # --- Architecture ---
+    st.markdown("### Architecture")
+    st.markdown(
+        "One FastAPI backend is the single source of truth for **three consumption "
+        "surfaces** — this dashboard, a public REST API, and an embeddable widget. "
+        "No business logic lives in any client; this dashboard only calls the same "
+        "`/v1/*` endpoints any external consumer would use."
+    )
+
+    st.markdown("### Four detection signals")
+    weights = stats.get("fusion_weights") if stats else None
+    if weights:
+        wc1, wc2, wc3, wc4 = st.columns(4)
+        wc1.metric("Content", f"{weights['content']:.0%}")
+        wc2.metric("Temporal spread", f"{weights['temporal']:.0%}")
+        wc3.metric("Source credibility", f"{weights['source_credibility']:.0%}")
+        wc4.metric("Cross-source", f"{weights['cross_source_disagreement']:.0%}")
+        st.caption(
+            "fake_score = 0.35×content + 0.20×temporal + 0.30×source + 0.15×cross-source "
+            "— weights are frozen by design, not tuned per-claim."
+        )
+    else:
+        st.caption("Content · Temporal spread · Source credibility · Cross-source disagreement")
+
+    st.markdown("### Source credibility — 4 tiers")
+    st.markdown(
+        "| Tier | Meaning | Example |\n"
+        "|---|---|---|\n"
+        "| **0** | Fact-checkers — **hard-override** the score | AltNews, BOOM, Factly, Vishvas |\n"
+        "| **1** | High-credibility news | The Hindu, NDTV, Indian Express |\n"
+        "| **1.5** | Government fact-check — signal only, **never** a hard override | PIB Fact Check |\n"
+        "| **2** | Moderate / regional-language press | Anandabazar, Thinanthi, Eenadu |\n"
+        "| **3** | Low credibility / social | WhatsApp forwards, unverified social |\n"
+    )
+
+    st.markdown("### Weak-language honesty")
+    st.markdown(
+        "Bengali, Tamil, Marathi, Gujarati, and Punjabi have few strong fact-checkers. "
+        "Every verdict carries a `rag_language_coverage` grade (**strong / partial / weak / "
+        "none**) and confidence is penalized accordingly — a **FAKE** label is never assigned "
+        "on RAG evidence alone when coverage is weak. The public API surfaces this as a "
+        "`coverage_warning` field rather than presenting a falsely confident verdict."
+    )
+
+    st.markdown("### Source gate")
+    st.markdown(
+        "A high-risk story (score ≥ 0.60) with **no Tier-1 confirmation** is held at "
+        "**UNVERIFIED** rather than labeled FAKE, and is rechecked every 30 minutes for up "
+        "to 2 hours awaiting independent confirmation — a deliberate brake against "
+        "false positives on fast-moving claims."
+    )
+
+    st.markdown("### Compliance")
+    st.markdown(
+        "All API requests are written to an audit log per **IT Rules 2021**. Public "
+        "responses never leak internal score breakdowns — those are only visible in "
+        "Evaluator mode, which mirrors an internal/debug view of the same verdict."
+    )
+
+    st.markdown("### Known scope decisions")
+    st.markdown(
+        "- **WhatsApp** is India's #1 misinformation vector but has no public API — "
+        "acknowledged blind spot, never claimed as covered.\n"
+        "- **Twitter/X** API is paid; out of scope for a zero-budget student deployment.\n"
+        "- **Telegram** monitor is built and ready, currently blocked by an India-wide "
+        "access restriction.\n"
+        "- **Koo** shut down in 2024; **ShareChat/Facebook** have no workable free APIs."
+    )

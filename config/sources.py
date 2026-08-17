@@ -53,7 +53,7 @@ TIER0_SOURCES: list[SourceConfig] = [
         credibility=0.97,
         tier=0,
         languages=["hi"],
-        rss_url="https://hindi.altnews.in/feed/",  # HTTP 521 (Cloudflare) — retried each run
+        rss_url="https://www.altnews.in/hindi/feed/",  # was hindi.altnews.in (dead, HTTP 521) — fixed 2026-08-17
         is_fact_checker=True,
     ),
     SourceConfig(
@@ -62,7 +62,7 @@ TIER0_SOURCES: list[SourceConfig] = [
         credibility=0.96,
         tier=0,
         languages=["en", "bn"],
-        rss_url="https://www.boomlive.in/fake-news/feed",
+        rss_url="https://www.boomlive.in/fact-check/feed",  # was /feed (only 3 items) — fixed 2026-08-17
         is_fact_checker=True,
     ),
     SourceConfig(
@@ -89,7 +89,7 @@ TIER0_SOURCES: list[SourceConfig] = [
         credibility=0.95,
         tier=0,
         languages=["te"],
-        rss_url="https://telugu.factly.in/feed/",  # Unreachable — Telugu coverage gap
+        rss_url="https://factly.in/category/telugu/feed/",  # was telugu.factly.in (dead) — fixed 2026-08-17
         is_fact_checker=True,
     ),
     SourceConfig(
@@ -108,6 +108,42 @@ TIER0_SOURCES: list[SourceConfig] = [
         tier=0,
         languages=["en"],
         rss_url="https://www.vishvasnews.com/english/feed/",
+        is_fact_checker=True,
+    ),
+    SourceConfig(
+        key="factcrescendo_en",
+        name="Fact Crescendo",
+        credibility=0.94,
+        tier=0,
+        languages=["en"],
+        rss_url="https://english.factcrescendo.com/feed/",
+        is_fact_checker=True,
+    ),
+    SourceConfig(
+        key="factcrescendo_ta",
+        name="Fact Crescendo Tamil",
+        credibility=0.94,
+        tier=0,
+        languages=["ta"],
+        rss_url="https://tamil.factcrescendo.com/feed/",
+        is_fact_checker=True,
+    ),
+    SourceConfig(
+        key="factcrescendo_mr",
+        name="Fact Crescendo Marathi",
+        credibility=0.94,
+        tier=0,
+        languages=["mr"],
+        rss_url="https://marathi.factcrescendo.com/feed/",
+        is_fact_checker=True,
+    ),
+    SourceConfig(
+        key="factcrescendo_gu",
+        name="Fact Crescendo Gujarati",
+        credibility=0.94,
+        tier=0,
+        languages=["gu"],
+        rss_url="https://gujarati.factcrescendo.com/feed/",
         is_fact_checker=True,
     ),
 ]

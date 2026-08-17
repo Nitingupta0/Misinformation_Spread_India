@@ -28,7 +28,7 @@ NEO4J_USER: Final[str] = os.getenv("NEO4J_USER", "neo4j")
 NEO4J_PASSWORD: Final[str] = os.getenv("NEO4J_PASSWORD", "")
 
 GROQ_API_KEY: Final[str | None] = os.getenv("GROQ_API_KEY")   # None = skip LLM step gracefully
-GROQ_MODEL: Final[str] = os.getenv("GROQ_MODEL", "llama-3.1-70b-versatile")
+GROQ_MODEL: Final[str] = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 TWITTER_BEARER_TOKEN: Final[str | None] = os.getenv("TWITTER_BEARER_TOKEN")
 TELEGRAM_API_ID: Final[int | None] = int(os.getenv("TELEGRAM_API_ID", "0")) or None
 TELEGRAM_API_HASH: Final[str | None] = os.getenv("TELEGRAM_API_HASH")
@@ -68,8 +68,18 @@ REAL_THRESHOLD: Final[float] = float(os.getenv("REAL_THRESHOLD", "0.35"))
 TIER0_FAKE_FLOOR: Final[float] = 0.85
 TIER0_REAL_CEILING: Final[float] = 0.25
 
+# RAG-verdict floor/ceiling: for single-item submissions (no clustered Tier 0
+# item), temporal_score and cross_source_score are structurally 0, capping
+# final_score at 0.35*0.9 + 0.30*0.7 = 0.525 — below FAKE_THRESHOLD for any
+# input, no matter how confident RAG/Groq is. Mirrors TIER0_FAKE_FLOOR: a
+# confident RAG/Groq verdict is itself evidence and should be able to clear
+# the label threshold on its own.
+RAG_FAKE_FLOOR: Final[float] = 0.65
+RAG_REAL_CEILING: Final[float] = 0.30
+RAG_FLOOR_MIN_CONFIDENCE: Final[float] = 0.70   # rag_confidence must clear this to apply
+
 # RAG similarity bands
-RAG_HIGH_SIM: Final[float] = 0.75   # use verdict directly, no LLM
+RAG_HIGH_SIM: Final[float] = 0.92   # use verdict directly, no LLM (near-exact match only)
 RAG_LOW_SIM: Final[float] = 0.40    # below this → return None (heuristic takes over)
 
 # Source-gate recheck cadence (seconds) and max wait before archiving as UNVERIFIED
@@ -95,9 +105,9 @@ LANG_COVERAGE_MAP: Final[dict[str, str]] = {
     "hi-Latn": "strong",   # Hinglish → Hindi pipeline
     "te":      "partial",  # Factly covers Telugu somewhat
     "bn":      "partial",  # BOOM covers Bengali partially
-    "ta":      "weak",
+    "ta":      "partial",  # Fact Crescendo covers Tamil
     "mr":      "weak",
-    "gu":      "weak",
+    "gu":      "partial",  # Fact Crescendo covers Gujarati
     "pa":      "weak",
 }
 
@@ -149,7 +159,7 @@ API_V1_PREFIX: Final[str] = "/v1"
 API_KEY_HEADER: Final[str] = "X-API-Key"
 DEFAULT_RATE_LIMIT_PER_MINUTE: Final[int] = int(os.getenv("RATE_LIMIT_PER_MIN", "60"))
 CORS_ORIGINS: Final[list[str]] = os.getenv(
-    "CORS_ORIGINS", "http://localhost:3000,http://localhost:8501"
+    "CORS_ORIGINS", "http://localhost:3000,http://localhost:8501,http://localhost:5173"
 ).split(",")
 
 

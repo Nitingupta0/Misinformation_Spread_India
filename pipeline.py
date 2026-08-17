@@ -27,6 +27,7 @@ from core.deduplicator import StoryCluster, deduplicate
 from db.postgres_store import shared_store
 from models.detector import DetectionResult, FakeNewsDetector
 from nlp.language_detector import annotate_language
+from nlp.multilingual_embedder import cosine_similarity, embed_single
 from sources.fetcher import NewsItem, fetch_all_sources
 
 logger = logging.getLogger(__name__)
@@ -36,22 +37,72 @@ store = shared_store   # single process-wide store, shared with api/main.py
 
 # Cluster membership cache for the recheck loop (cluster_id → items)
 _cluster_items: dict[str, list[NewsItem]] = {}
+# Cluster centroid cache (cluster_id → representative embedding), used to match
+# new /v1/check submissions against already-scored clusters (see process_item).
+_cluster_centroids: dict[str, list[float]] = {}
+
+# Lower than the deduplicator's SIMILARITY_THRESHOLD (0.82) by design: that
+# threshold is calibrated for full-article-vs-full-article batch dedup, but a
+# /v1/check submission is typically a short, title-only claim compared against
+# a longer seeded/fetched article. Measured empirically — genuine duplicates
+# in that asymmetric shape score ~0.73-0.78, while unrelated stories score
+# well under 0.15, so 0.70 keeps a wide margin against false merges.
+CHECK_MATCH_SIMILARITY_THRESHOLD = 0.70
 
 
 # ---------------------------------------------------------------------------
 # Single-item processing (used by POST /v1/check)
 # ---------------------------------------------------------------------------
 
+async def _find_matching_cluster(item: NewsItem) -> Optional[str]:
+    """
+    Check a new submission against already-known clusters using the same
+    similarity threshold as batch deduplication. Without this, every /v1/check
+    call scores a brand-new single-item cluster: temporal_score and
+    cross_source_score are structurally zero (both need ≥2 items), capping
+    final_score well below FAKE_THRESHOLD even for an exact match to a known
+    Tier-0 debunk, and a paraphrase of an already-scored story can land on a
+    different verdict than the original.
+    """
+    if not _cluster_centroids:
+        return None
+    vec = await embed_single(f"{item.title} {item.content[:200]}")
+    if vec is None:
+        return None
+    best_id, best_sim = None, 0.0
+    for cluster_id, centroid in _cluster_centroids.items():
+        sim = cosine_similarity(vec, centroid)
+        if sim > best_sim:
+            best_sim, best_id = sim, cluster_id
+    return best_id if best_sim >= CHECK_MATCH_SIMILARITY_THRESHOLD else None
+
+
 async def process_item(item: NewsItem) -> DetectionResult:
-    """Score a single NewsItem immediately, wrapped in a single-item cluster."""
+    """
+    Score a NewsItem. Matches against existing clusters first so a paraphrase
+    of an already-scored story reuses that cluster's evidence instead of being
+    scored in isolation; falls back to a fresh single-item cluster otherwise.
+    """
     lang, coverage = annotate_language(item.title + " " + item.content, hint=item.language)
     item.language = lang
     item.rag_language_coverage = coverage
 
-    cluster = StoryCluster(cluster_id=item.id, items=[item])
+    matched_id = await _find_matching_cluster(item)
+    if matched_id:
+        cluster = StoryCluster(cluster_id=matched_id, items=_cluster_items[matched_id] + [item])
+    else:
+        cluster = StoryCluster(cluster_id=item.id, items=[item])
+
     result = await detector.detect(cluster)
-    _cluster_items[result.cluster_id] = [item]
-    await store.save_result(result, [item])
+    _cluster_items[result.cluster_id] = cluster.items
+
+    centroid_vec = await embed_single(
+        f"{cluster.representative.title} {cluster.representative.content[:200]}"
+    )
+    if centroid_vec is not None:
+        _cluster_centroids[result.cluster_id] = centroid_vec
+
+    await store.save_result(result, cluster.items)
     return result
 
 
@@ -76,6 +127,8 @@ async def process_batch(items: list[NewsItem]) -> list[DetectionResult]:
     for cluster, r in zip(clusters, raw):
         if isinstance(r, DetectionResult):
             _cluster_items[r.cluster_id] = cluster.items
+            if cluster.centroid is not None:
+                _cluster_centroids[r.cluster_id] = cluster.centroid
             await store.save_result(r, cluster.items)
             results.append(r)
         else:

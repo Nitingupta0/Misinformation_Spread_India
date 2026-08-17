@@ -35,6 +35,9 @@ from config.settings import (
     COVERAGE_MULTIPLIER,
     FAKE_THRESHOLD,
     HIGH_RISK_TOPICS_FLAT,
+    RAG_FAKE_FLOOR,
+    RAG_FLOOR_MIN_CONFIDENCE,
+    RAG_REAL_CEILING,
     REAL_THRESHOLD,
     TIER0_FAKE_FLOOR,
     TIER0_REAL_CEILING,
@@ -73,6 +76,9 @@ class DetectionResult:
     fact_checker_verdict: Optional[str] = None
     rag_verdict: Optional[str] = None
     rag_confidence: Optional[float] = None
+    matched_source: Optional[str] = None
+    matched_url: Optional[str] = None
+    matched_title: Optional[str] = None
     tgnn_score: Optional[float] = None
     virality_score: Optional[float] = None
     cib_detected: bool = False
@@ -107,10 +113,13 @@ class ContentScorer:
                 self._rag = False   # sentinel: tried and failed, don't retry every call
         return self._rag or None
 
-    async def score(self, cluster: StoryCluster) -> tuple[float, Optional[str], Optional[float]]:
+    async def score(
+        self, cluster: StoryCluster
+    ) -> tuple[float, Optional[str], Optional[float], Optional[str], Optional[str], Optional[str]]:
         """
-        Returns (content_score, rag_verdict, rag_confidence).
-        rag_verdict/rag_confidence are None when RAG produced no signal.
+        Returns (content_score, rag_verdict, rag_confidence, matched_source, matched_url, matched_title).
+        rag_verdict/rag_confidence/matched_source/matched_url/matched_title are
+        None when RAG produced no signal.
         """
         rep = cluster.representative
         text = rep.title + " " + rep.content
@@ -121,7 +130,14 @@ class ContentScorer:
             try:
                 rag_result = await rag.score(rep.title, rep.content)
                 if rag_result is not None:
-                    return rag_result.fake_score, rag_result.verdict, rag_result.confidence
+                    return (
+                        rag_result.fake_score,
+                        rag_result.verdict,
+                        rag_result.confidence,
+                        rag_result.matched_source,
+                        rag_result.matched_url,
+                        rag_result.matched_title,
+                    )
             except Exception as exc:
                 logger.warning("RAG scoring failed (%s); using heuristic", exc)
 
@@ -134,13 +150,13 @@ class ContentScorer:
             # Use lowest source credibility among Tier 0 (worst-case for fake signal)
             avg_cred = sum(it.source_credibility for it in tier0_items) / len(tier0_items)
             fake_sig = 1.0 - avg_cred    # high credibility → low fake signal
-            return fake_sig, None, None
+            return fake_sig, None, None, None, None, None
 
         # Heuristic: excessive caps, exclamation marks, all-caps words
         caps_ratio = sum(1 for c in text if c.isupper()) / max(len(text), 1)
         exclamation_count = text.count("!") + text.count("?")
         score = min(caps_ratio * 2 + exclamation_count * 0.05, 1.0)
-        return score, None, None
+        return score, None, None, None, None, None
 
 
 class TemporalScorer:
@@ -291,10 +307,12 @@ class FakeNewsDetector:
 
         # --- Compute sub-scores (graceful fallback on any failure) ---
         try:
-            content_score, rag_verdict, rag_confidence = await self._content.score(cluster)
+            (content_score, rag_verdict, rag_confidence,
+             matched_source, matched_url, matched_title) = await self._content.score(cluster)
         except Exception as exc:
             logger.warning("ContentScorer failed (%s); using 0.0", exc)
             content_score, rag_verdict, rag_confidence = 0.0, None, None
+            matched_source, matched_url, matched_title = None, None, None
 
         try:
             temporal_score = await self._temporal.score(cluster)
@@ -337,6 +355,14 @@ class FakeNewsDetector:
                     fact_checker_verdict = "REAL"
                 break   # first Tier 0 verdict wins
 
+        # --- RAG-verdict floor (no clustered Tier 0 item, but RAG/Groq itself
+        # is confident) --- see config.settings.RAG_FAKE_FLOOR for rationale.
+        if fact_checker_verdict is None and rag_confidence is not None:
+            if rag_verdict == "FAKE" and rag_confidence >= RAG_FLOOR_MIN_CONFIDENCE:
+                final_score = max(final_score, RAG_FAKE_FLOOR)
+            elif rag_verdict == "REAL" and rag_confidence >= RAG_FLOOR_MIN_CONFIDENCE:
+                final_score = min(final_score, RAG_REAL_CEILING)
+
         # --- Label assignment ---
         if final_score >= FAKE_THRESHOLD:
             label = "FAKE"
@@ -348,47 +374,75 @@ class FakeNewsDetector:
         # --- Coverage multiplier on confidence ---
         coverage = rep.rag_language_coverage
         coverage_mult = COVERAGE_MULTIPLIER.get(coverage, 0.60)
-        raw_confidence = 1.0 - abs(final_score - 0.5) * 2   # 0=uncertain, 1=certain
+        raw_confidence = abs(final_score - 0.5) * 2   # 0=uncertain (near 0.5), 1=certain (near 0 or 1)
         confidence = raw_confidence * coverage_mult
 
         # --- Topic tags ---
         topic_tags = _extract_topic_tags(rep.title + " " + rep.content[:500])
 
         # --- Explanation (human-readable + debug breakdown) ---
+        # Grounded in the FINAL label, not the raw RAG sub-signal alone — RAG
+        # can suggest FAKE while source credibility or other signals still
+        # pull the fused score to REAL/UNVERIFIED, and a sentence built from
+        # rag_verdict in isolation could then contradict the label shown next
+        # to it. Names the actual actor/finding wherever possible instead of
+        # abstract phrases like "signals are mixed" that a reader can't act on.
         human_parts: list[str] = []
+
+        def _quote(title: Optional[str]) -> str:
+            if not title:
+                return ""
+            return title if len(title) <= 140 else title[:137] + "..."
+
         if fact_checker_verdict:
             checker_names = [s.get("source", "") for s in breakdown if s.get("tier") == 0]
             checker_str = checker_names[0] if checker_names else "a verified fact-checker"
             if fact_checker_verdict == "FAKE":
-                human_parts.append(f"This claim has been debunked by {checker_str}.")
+                human_parts.append(f"{checker_str} investigated this claim directly and found it false.")
             else:
-                human_parts.append(f"This claim has been verified as accurate by {checker_str}.")
-
-        if rag_verdict and not fact_checker_verdict:
-            if rag_verdict == "FAKE":
-                human_parts.append("This claim contradicts verified fact-checks in our knowledge base.")
-            elif rag_verdict == "REAL":
-                human_parts.append("This claim is consistent with verified fact-checks in our knowledge base.")
-            else:
-                human_parts.append("Fact-check evidence for this claim is inconclusive.")
-
-        if not human_parts:
+                human_parts.append(f"{checker_str} investigated this claim directly and confirmed it is accurate.")
+        elif matched_source and matched_title:
+            quoted = _quote(matched_title)
             if label == "FAKE":
-                human_parts.append("Multiple signals indicate this claim is likely false.")
+                human_parts.append(f'{matched_source} published a closely matching fact-check: "{quoted}"')
             elif label == "REAL":
-                human_parts.append("Available signals suggest this claim is credible.")
+                human_parts.append(f'This matches credible reporting from {matched_source}: "{quoted}"')
             else:
-                human_parts.append("There is insufficient evidence to verify or debunk this claim.")
+                human_parts.append(
+                    f'{matched_source} has related coverage, but it doesn\'t clearly confirm or debunk '
+                    f'this specific claim: "{quoted}"'
+                )
+        else:
+            if label == "FAKE":
+                human_parts.append(
+                    "We didn't find a fact-check that names this exact claim, but the way it's written "
+                    "and spreading matches patterns we usually see in false claims."
+                )
+            elif label == "REAL":
+                human_parts.append(
+                    "We didn't find a fact-check that names this exact claim, but nothing about how it's "
+                    "written or spreading raises red flags."
+                )
+            else:
+                human_parts.append(
+                    "We couldn't find a fact-check or strong signal that confirms or debunks this claim."
+                )
 
         if source_score > 0.6:
-            human_parts.append("The sources sharing this story have low credibility.")
+            human_parts.append(
+                "It's circulating mainly through low-credibility channels — unverified social accounts "
+                "or forwards, not established news outlets."
+            )
         if temporal_score > 0.5:
-            human_parts.append("This story is spreading unusually fast.")
+            human_parts.append("It's spreading unusually fast right now.")
 
-        coverage_labels = {"strong": "strong", "partial": "moderate", "weak": "limited", "none": "no"}
-        human_parts.append(
-            f"Fact-checker coverage in this language is {coverage_labels.get(coverage, 'unknown')}."
-        )
+        coverage_sentences = {
+            "strong": "Fact-checking coverage in this language is strong, so we're fairly confident in this reading.",
+            "partial": "Fact-checking coverage in this language is moderate — treat this with some caution.",
+            "weak": "Fact-checking coverage in this language is limited, so this reading is less certain than usual.",
+            "none": "There is little to no fact-checking coverage in this language — treat this reading with real caution.",
+        }
+        human_parts.append(coverage_sentences.get(coverage, "Fact-checker coverage in this language is unclear."))
 
         explanation = " ".join(human_parts)
         debug_explanation = (
@@ -416,6 +470,9 @@ class FakeNewsDetector:
             fact_checker_verdict=fact_checker_verdict,
             rag_verdict=rag_verdict,
             rag_confidence=rag_confidence,
+            matched_source=matched_source,
+            matched_url=matched_url,
+            matched_title=matched_title,
             debug_explanation=debug_explanation,
             topic_tags=topic_tags,
         )
