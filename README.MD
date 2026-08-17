@@ -6,9 +6,10 @@ A unified early-warning system for misinformation cascades, combining temporal g
 
 The codebase is fully unified. The legacy research pipeline (`src/netsentry`) has been merged into the production platform and deleted. All code now lives in the project root.
 
-- **Test suite:** 119 passed, 0 failed
-- **Runtime:** API server, dashboard, and ML training entrypoints all validated
+- **Test suite:** 120 passed, 0 failed
+- **Runtime:** API server, dashboard, React frontend, and ML training entrypoints all validated
 - **API fields:** `tgnn_score`, `virality_score`, `cib_detected` are populated in live responses
+- **Deep analysis:** see `report_deepseek.md` for a full component-by-component review and recommended next steps
 
 ## What This System Does
 
@@ -19,9 +20,10 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 - Baseline metrics produced; temporal GNN upgrade path defined
 
 ### Production Platform
-- FastAPI backend with `/v1/check` (live claim verification) and `/v1/stories/top`
+- FastAPI backend with `/v1/check` (live claim verification), `/v1/stories/top`, and `/v1/stats`
 - Streamlit dashboard with evaluator mode
-- Multilingual claim ingestion and content scoring (English, Hindi, code-mixed)
+- React + Vite frontend (`/` landing page, `/evaluator` debug view) served by the API
+- Multilingual claim ingestion and content scoring (English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, code-mixed)
 - RAG-backed retrieval using 1,600+ fact-check articles from Indian fact-checkers
 - Demo-mode startup for offline evaluation
 
@@ -31,6 +33,10 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 .
 ├── AGENTS.md              ← agent instructions
 ├── README.MD              ← this file
+├── report_deepseek.md     ← deep analysis report & next steps
+├── run.md                 ← detailed execution guide
+├── skills2use.md          ← agent toolkit reference
+├── TEAMMATES.md           ← team task assignments
 ├── pyproject.toml
 ├── requirements.txt
 ├── run.py                 ← main entry point (FastAPI + optional pipeline)
@@ -41,22 +47,22 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 ├── api/                   ← FastAPI routes, middleware, serializers
 ├── actors/                ← coordination detection (clusters, traces)
 ├── alerts/                ← alert infrastructure (placeholder)
-├── config/                ← settings (env vars) + ML config (YAML)
+├── config/                ← settings (env vars) + source registry
 ├── core/                  ← deduplication logic
 ├── dashboard/             ← Streamlit monitoring UI
-├── db/                    ← Postgres store, Redis cache, migrations
+├── db/                    ← Postgres store, Redis cache, models
 ├── graph/                 ← temporal graph builder + adapters
 ├── ml/                    ← ML research code (temporal GNN, baseline, data, eval)
 │   ├── adapters.py
 │   ├── data/              ← PHEME loader, features, truncation, datasets
 │   ├── eval/              ← LOEO splits, metrics, virality, targets
-│   └── temporal/          ← TGN encoder, heads, baseline trainer
+│   └── temporal/          ← TGN encoder, heads, baseline trainer, inference
 ├── models/                ← detection engine (FakeNewsDetector, scorers)
 ├── nlp/                   ← language detection, multilingual embeddings
 ├── rag/                   ← RAG scorer, knowledge base, ingester, backfill
 ├── scripts/               ← CLI entry points (cache, training, coordination)
 ├── sources/               ← data source monitors (Twitter, Telegram, RSS)
-├── tests/                 ← full pytest suite (119 tests)
+├── tests/                 ← full pytest suite (120 tests)
 │   ├── blackbox/          ← API boundary tests
 │   ├── integration/       ← orchestration + batch tests
 │   ├── ml/                ← ML module tests
@@ -65,16 +71,18 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 │   └── smoke/             ← environment + health tests
 ├── data/                  ← datasets, cache, metrics (gitignored)
 ├── deploy/                ← deployment configs
+├── frontend/              ← React + Vite static site (built to dist/)
+├── web/                   ← legacy static HTML prototype
 └── docs/                  ← research docs, reports, planning artifacts
     ├── approach.md        ← research design & system approach
     ├── PLAN.md            ← completed master merge plan
     ├── progress.md        ← progress tracker
-    ├── TEAMMATES.md       ← team task assignments
     ├── deployment.md      ← deployment & services guide
     ├── report.md          ← testing coverage report
+    ├── merge.md           ← Nitin merge notes
+    ├── todos.md           ← merge task tracker
     ├── report.txt         ← full SRS/design document
     ├── baseline_metrics.json
-    ├── skills2use.md      ← agent toolkit reference
     ├── novelty.txt
     └── AAM_Coordinated.pdf
 ```
@@ -95,6 +103,17 @@ For the temporal GNN path, also install PyTorch and PyG:
 ```powershell
 pip install torch --index-url https://download.pytorch.org/whl/cu121
 pip install torch-geometric torch-scatter torch-sparse -f https://data.pyg.org/whl/torch-2.x.x+cu121.html
+```
+
+### Frontend (optional)
+
+The API serves the React frontend from `frontend/dist/`. A pre-built `dist/` is committed, so this is only needed after changing the React code:
+
+```powershell
+cd frontend
+npm install
+npm run build
+cd ..
 ```
 
 ## Data
@@ -130,6 +149,8 @@ Start the API server with demo data:
 python run.py --seed-demo
 ```
 
+The React frontend is served at `http://localhost:8000/` (`/evaluator` for the debug view); OpenAPI docs at `/docs`.
+
 Start the dashboard (separate terminal):
 
 ```powershell
@@ -155,6 +176,16 @@ python scripts\train_tgn.py
 - Virality labels: per-event tertiles to reduce event-level class imbalance
 - Classification metrics: Macro-F1, accuracy, expected calibration error
 - Regression metric: time-to-peak MAE
+
+## Known Limitations
+
+Documented design decisions and current gaps (full analysis in `report_deepseek.md`):
+
+- **Live temporal scores are heuristic** — the `tgnn_score`/`virality_score` fields come from deterministic graph features (`ml/temporal/inference.py`), not the trained TGN. The research TGN/baseline training paths exist but are not wired into live scoring.
+- **No trained content classifier yet** — `ContentScorer` falls back to a caps/exclamation heuristic when RAG has no signal.
+- **RAG verdicts** are extracted with keyword heuristics at ingest time; a more accurate extractor is a planned improvement.
+- **Data-source blind spots** — WhatsApp has no public API, Twitter/X API is paid, and Telegram is blocked in India (monitors are built but not live).
+- **Weak-language honesty** — verdicts in Tamil, Marathi, Gujarati, and Punjabi carry reduced confidence and a public `coverage_warning`; they are never presented as falsely confident.
 
 ## Agent Workflow
 

@@ -1,9 +1,18 @@
 # NetSentry — Progress Tracker
 
-> Last updated: 2026-08-17  
-> Status: ✅ Migration complete — all phases validated and signed off  
+> Last updated: 2026-08-18  
+> Status: ✅ Migration complete — all phases validated and signed off; deep-analysis report added  
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: verify the merged unified codebase and complete any remaining migration / validation tasks in a disciplined order
+
+---
+
+## Latest: Deep-analysis report (2026-08-18)
+
+- Produced `report_deepseek.md` — a full deep analysis of the merged codebase with component-by-component breakdown, strengths, issues/risks, and a phased next-steps roadmap.
+- Key finding: live `tgnn_score`/`virality_score` come from deterministic heuristics (`ml/temporal/inference.py`), **not** the trained TGN. Decide: wire in the TGN or rename the public field before the viva.
+- Key finding: no trained content classifier exists yet — `ContentScorer` still falls back to the caps/exclamation heuristic (Task 2 in TEAMMATES.md).
+- Housekeeping flagged: duplicate nested `frontend/frontend/` + `web/web/`, stray root `node_modules/` + `package*.json`, tracked `.coverage`/`coverage.xml`, uncommitted 24-file change-set.
 
 ---
 

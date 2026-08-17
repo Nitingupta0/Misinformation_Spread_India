@@ -82,7 +82,8 @@ app.include_router(stories_routes.router)
 app.include_router(check_routes.router)
 app.include_router(stats_routes.router)
 
-app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+if (FRONTEND_DIST / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
 
 
 @app.get("/", include_in_schema=False)
