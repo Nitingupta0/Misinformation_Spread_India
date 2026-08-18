@@ -84,7 +84,7 @@ class TestRequiredFiles:
         ".env.example",
         ".gitignore",
         "README.MD",
-        "AGENTS.md",
+        "docs/AGENTS.md",
     ])
     def test_required_file_exists(self, filepath):
         assert (PROJECT_ROOT / filepath).exists(), f"Missing required file: {filepath}"
