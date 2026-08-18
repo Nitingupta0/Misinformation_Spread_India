@@ -11,6 +11,40 @@
 ## Currently working on
 
 - [ ] Phase B-3: Build content classifier (dataset collection + model path)
+- [x] Frontend wiring pass + last-control wiring (all redesigned `web/` pages fully wired) — **complete 2026-08-18**, see sections below
+
+---
+
+## Last-control wiring: evaluator overrides + monitoring (2026-08-18)
+
+**Goal:** wire the last three previously-unwired frontend controls to real backend params (`/v1/check` overrides + `/v1/stories/top`).
+
+- [x] Backend: `heuristic` + `threshold` query params on `POST /v1/check` (evaluator what-if; honored only with `debug=true`)
+- [x] Backend: `strict=true` query param on `POST /v1/check` (request-level, lowers FAKE threshold to 0.45; works without debug)
+- [x] `web/evaluator.html` + `main.js`: injection form sends `heuristic` + `threshold`
+- [x] `web/monitoring.html` + `main.js`: Strict Mode toggle sends `strict=true` on Deep Scan (was visual-only)
+- [x] `web/monitoring.html` + `main.js`: `Ingest_Vol` slider → `n` param of `/v1/stories/top` (FLAGGED tab, live reload)
+- [x] Tests: `tests/test_api.py::TestCheckDebugOverrides` (8 tests)
+- [x] Validation: `node --check` passes; `python -m pytest tests/ -q` → **133 passed, 0 failed** (was 125)
+
+---
+
+## Frontend button-wiring pass (2026-08-18)
+
+**Goal:** make every button/link on the redesigned `web/` frontend (`/`, `/evaluator`, `/monitoring`) functional; buttons with no real backend/page route to the `/soon` placeholder page (exact copy: "Way too eager for our product ? You will have to wait as it is in active developement !!").
+
+- [x] Created `web/soon.html` placeholder page (brutalist-styled, exact centered copy) + `GET /soon` route in `api/main.py`
+- [x] Tests: `tests/test_pages.py` (all 4 pages serve 200 HTML, `/soon` copy present, unknown page 404) + blackbox `/soon` test
+- [x] `web/index.html`: nav links wired (CLAIMS→/, BREAKDOWN→/evaluator, MONITOR→/monitoring, ARCHIVE→/soon), mobile nav dropdown (`#menu-btn`/`#mobile-nav`), `VIEW_ALL_RECORDS`→/monitoring, footer (DATA_POLICIES→/soon, API_DOCS→/docs, NODE_STATUS→/monitoring, FEEDBACK→/soon), FAB→focus claim input (`#fab-search`), recent story cards now link to /evaluator
+- [x] `web/evaluator.html`: nav + mobile bottom nav wired, `LIVE_STATUS`→refresh `/v1/health`, 4 stat cards→`/v1/stats`, Manual Injection `EXECUTE_INJECTION`→`/v1/check?debug=true` (renders score breakdown), execution logs→`/v1/stories/top` (top 5, live), footer links wired
+- [x] `web/monitoring.html`: sidebar (EVALUATOR→/evaluator, COLLECTIONS→/soon, SYSTEM_LOGS→/soon), Strict-Mode toggle visual, tabs (CLAIM CHECKER/FLAGGED STORIES→/v1/stories/top, SYSTEM OVERVIEW→/v1/stats), `Initiate Deep Scan`→`/v1/check` (renders verdict into results panel)
+- [x] `web/assets/js/main.js`: added `initMobileNav`, `initFabSearch`, `initEvaluatorStatus`, `loadEvaluatorStats`, `initInjection`, `loadExecutionLogs`, `initMonitoringDashboard`, `renderMonitorVerdict`, `loadFlaggedStories`, `loadSystemOverview`; `node --check` passes
+- [x] Verified: no `href="#"` remains; all `<button>` elements have id/class wiring; HTML div/section balance OK across all 4 pages
+- [x] Validation: `python -m pytest tests/ -q` → **125 passed, 0 failed** (was 121)
+- [x] Post-pass bug fixes (found during analysis verification): removed duplicate `#mobile-nav` block in `web/index.html` (two elements shared the id) and duplicate `@app.get("/soon")` route in `api/main.py`; re-ran page tests + live uvicorn smoke test (`/soon` → 200) + full suite → 125 passed
+- [x] Last three unwired controls closed out (see section above): evaluator `heuristic`/`threshold`, monitoring Strict toggle, `Ingest_Vol` slider — **133 passed, 0 failed**
+
+**Exit check:** all buttons functional or routed to `/soon`; page tests green; docs updated
 
 ---
 
@@ -78,4 +112,5 @@
 
 ## Changelog
 
+- **2026-08-18** — Added "Last-control wiring" section: backend `heuristic`/`threshold`/`strict` overrides on `/v1/check` + tests, evaluator + monitoring controls wired; suite at 133 passed.
 - **2026-08-18** — Replaced the old Nitin-merge checklist (completed 2026-08-17) with the PLAN v2 active task tracker. Old checklist is preserved in git history and `docs/merge.md`.

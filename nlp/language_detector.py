@@ -80,11 +80,16 @@ def detect_language(text: str, hint: Optional[str] = None) -> str:
         (_GUJARATI_RE,   "gu"),
         (_GURMUKHI_RE,   "pa"),
     ]
+    best_lang = None
+    max_ratio = 0.0
     for pattern, lang in script_checks:
-        if _script_ratio(text, pattern) >= _SCRIPT_RATIO_THRESHOLD:
-            # Marathi and Hindi both use Devanagari — we rely on source metadata
-            # (source.languages) to distinguish; both get rag_language_coverage via "hi"
-            return lang
+        ratio = _script_ratio(text, pattern)
+        if ratio > max_ratio and ratio >= _SCRIPT_RATIO_THRESHOLD:
+            max_ratio = ratio
+            best_lang = lang
+            
+    if best_lang:
+        return best_lang
 
     # 2. Hinglish check (no Indian script, but Hindi romanisation markers present)
     if _is_hinglish(text):

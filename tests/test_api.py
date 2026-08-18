@@ -29,6 +29,7 @@ def make_result(
     coverage: str = "strong",
     awaiting: bool = False,
     explanation: str = "Score 0.75 explanation.",
+    final_score: float = 0.75,
 ) -> DetectionResult:
     return DetectionResult(
         cluster_id="abc123def4567890",
@@ -37,7 +38,7 @@ def make_result(
         temporal_score=0.5,
         source_score=0.7,
         cross_source_score=0.3,
-        final_score=0.75,
+        final_score=final_score,
         label=label,
         confidence=0.8,
         explanation=explanation,
@@ -213,6 +214,122 @@ class TestCheck:
         )
         assert resp.status_code == 200
         assert resp.json()["coverage_warning"] is not None
+
+
+# ---------------------------------------------------------------------------
+# Debug evaluation overrides (heuristic / threshold / strict) — unit tests
+# ---------------------------------------------------------------------------
+
+class TestCheckDebugOverrides:
+    """The /v1/check debug overrides recompute the verdict from sub-scores."""
+
+    def test_temporal_only_uses_temporal_score(self):
+        from api.routes.check import _apply_debug_overrides
+
+        result = make_result(label="FAKE", final_score=0.75)
+        result.temporal_score = 0.1   # low spread → should flip to REAL
+        result.source_score = 0.9
+        result.content_score = 0.8
+
+        out = _apply_debug_overrides(result, "TEMPORAL_ONLY", None, False)
+
+        assert out.label == "REAL"
+        assert out.final_score == 0.1
+
+    def test_strict_source_uses_source_dominance(self):
+        from api.routes.check import _apply_debug_overrides
+
+        result = make_result(label="FAKE", final_score=0.75)
+        result.temporal_score = 0.9
+        result.source_score = 0.1
+        result.content_score = 0.8
+
+        out = _apply_debug_overrides(result, "STRICT_SOURCE", None, False)
+
+        # 0.6*0.1 + 0.4*0.8 = 0.38 → above REAL_THRESHOLD (0.35) → UNVERIFIED
+        assert out.label == "UNVERIFIED"
+        assert out.final_score == round(0.6 * 0.1 + 0.4 * 0.8, 4)
+
+    def test_threshold_override_can_flip_label(self):
+        from api.routes.check import _apply_debug_overrides
+
+        result = make_result(label="FAKE", final_score=0.65)
+        result.temporal_score = 0.65
+        result.source_score = 0.65
+        result.content_score = 0.65
+
+        # Production threshold is 0.60 → FAKE; an evaluator threshold of 0.90
+        # no longer crosses → falls back to UNVERIFIED (above REAL_THRESHOLD).
+        out = _apply_debug_overrides(result, None, 0.90, False)
+
+        assert out.label == "UNVERIFIED"
+        assert "threshold=0.9" in out.debug_explanation
+
+    def test_strict_lowers_fake_threshold(self):
+        from api.routes.check import _apply_debug_overrides
+
+        result = make_result(label="REAL", final_score=0.50)
+        result.temporal_score = 0.50
+        result.source_score = 0.50
+        result.content_score = 0.50
+
+        # strict=true uses 0.45 → 0.50 now crosses → FAKE
+        out = _apply_debug_overrides(result, None, None, True)
+
+        assert out.label == "FAKE"
+        assert "strict=true" in out.debug_explanation
+
+    def test_default_fusion_keeps_final_score(self):
+        from api.routes.check import _apply_debug_overrides
+
+        result = make_result(label="FAKE", final_score=0.75)
+        result.temporal_score = 0.9
+        result.source_score = 0.9
+        result.content_score = 0.9
+
+        out = _apply_debug_overrides(result, "DEFAULT_FUSION", None, False)
+
+        assert out.final_score == 0.75
+        assert out.label == "FAKE"
+
+    def test_ignored_without_debug(self, client):
+        # Heuristic/threshold are evaluator tools — without debug they must not
+        # affect the verdict or leak any breakdown.
+        resp = client.post(
+            "/v1/check",
+            json={"text": "EVM machines were hacked in the recent election claims viral post"},
+            headers=HEADERS,
+            params={"heuristic": "TEMPORAL_ONLY", "threshold": "0.05"},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert "score_breakdown" not in body
+        assert "DEBUG OVERRIDE" not in body.get("explanation", "")
+
+    def test_strict_works_without_debug(self, client):
+        # strict is a request-level mode for the live dashboard — no debug needed.
+        resp = client.post(
+            "/v1/check",
+            json={"text": "EVM machines were hacked in the recent election claims viral post"},
+            headers=HEADERS,
+            params={"strict": "true"},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert "score_breakdown" not in body
+        assert body["label"] in ("FAKE", "REAL", "UNVERIFIED")
+
+    def test_debug_override_reported_in_breakdown(self, client):
+        resp = client.post(
+            "/v1/check",
+            json={"text": "EVM machines were hacked in the recent election claims viral post"},
+            headers=HEADERS,
+            params={"debug": "true", "heuristic": "TEMPORAL_ONLY"},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["score_breakdown"] is not None
+        assert "DEBUG OVERRIDE" in body["score_breakdown"].get("debug_explanation", "")
 
 
 # ---------------------------------------------------------------------------

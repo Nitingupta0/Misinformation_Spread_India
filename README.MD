@@ -1,15 +1,15 @@
 # NetSentry — India Fake News Detection Platform
 
-A unified early-warning system for misinformation cascades, combining temporal graph-based virality forecasting, coordinated amplification detection, and an India-focused production pipeline with multilingual claim scoring, RAG-backed fact-checking, and a Streamlit monitoring dashboard.
+A unified early-warning system for misinformation cascades, combining temporal graph-based virality forecasting, coordinated amplification detection, and an India-focused production pipeline with multilingual claim scoring, RAG-backed fact-checking, and a unified monitoring dashboard.
 
 ## Project Status
 
 The codebase is fully unified. The legacy research pipeline (`src/netsentry`) has been merged into the production platform and deleted. All code now lives in the project root.
 
-- **Test suite:** 120 passed, 0 failed
-- **Runtime:** API server, dashboard, React frontend, and ML training entrypoints all validated
+- **Test suite:** 311 passed, 0 failed
+- **Runtime:** API server, vanilla HTML/JS frontend, and ML training entrypoints all validated
 - **API fields:** `tgnn_score`, `virality_score`, `cib_detected` are populated in live responses
-- **Deep analysis:** see `report_deepseek.md` for a full component-by-component review and recommended next steps
+- **Deep analysis:** see `docs/report_deepseek.md` for a full component-by-component review and recommended next steps
 
 ## What This System Does
 
@@ -21,8 +21,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 
 ### Production Platform
 - FastAPI backend with `/v1/check` (live claim verification), `/v1/stories/top`, and `/v1/stats`
-- Streamlit dashboard with evaluator mode
-- React + Vite frontend (`/` landing page, `/evaluator` debug view) served by the API
+- Vanilla HTML/JS frontend (`/` landing page, `/evaluator` debug view, `/monitoring` dashboard) served directly by the API
 - Multilingual claim ingestion and content scoring (English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, code-mixed)
 - RAG-backed retrieval using 1,600+ fact-check articles from Indian fact-checkers
 - Demo-mode startup for offline evaluation
@@ -31,12 +30,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 
 ```text
 .
-├── AGENTS.md              ← agent instructions
 ├── README.MD              ← this file
-├── report_deepseek.md     ← deep analysis report & next steps
-├── run.md                 ← detailed execution guide
-├── skills2use.md          ← agent toolkit reference
-├── TEAMMATES.md           ← team task assignments
 ├── pyproject.toml
 ├── requirements.txt
 ├── run.py                 ← main entry point (FastAPI + optional pipeline)
@@ -49,7 +43,6 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 ├── alerts/                ← alert infrastructure (placeholder)
 ├── config/                ← settings (env vars) + source registry
 ├── core/                  ← deduplication logic
-├── dashboard/             ← Streamlit monitoring UI
 ├── db/                    ← Postgres store, Redis cache, models
 ├── graph/                 ← temporal graph builder + adapters
 ├── ml/                    ← ML research code (temporal GNN, baseline, data, eval)
@@ -62,7 +55,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 ├── rag/                   ← RAG scorer, knowledge base, ingester, backfill
 ├── scripts/               ← CLI entry points (cache, training, coordination)
 ├── sources/               ← data source monitors (Twitter, Telegram, RSS)
-├── tests/                 ← full pytest suite (120 tests)
+├── tests/                 ← full pytest suite (311 tests)
 │   ├── blackbox/          ← API boundary tests
 │   ├── integration/       ← orchestration + batch tests
 │   ├── ml/                ← ML module tests
@@ -70,21 +63,18 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 │   ├── rag/               ← RAG module tests
 │   └── smoke/             ← environment + health tests
 ├── data/                  ← datasets, cache, metrics (gitignored)
-├── deploy/                ← deployment configs
-├── frontend/              ← React + Vite static site (built to dist/)
-├── web/                   ← legacy static HTML prototype
+├── web/                   ← vanilla HTML/JS static frontend assets
 └── docs/                  ← research docs, reports, planning artifacts
+    ├── AGENTS.md          ← agent instructions
     ├── approach.md        ← research design & system approach
     ├── PLAN.md            ← completed master merge plan
     ├── progress.md        ← progress tracker
     ├── deployment.md      ← deployment & services guide
-    ├── report.md          ← testing coverage report
-    ├── merge.md           ← Nitin merge notes
-    ├── todos.md           ← merge task tracker
-    ├── report.txt         ← full SRS/design document
-    ├── baseline_metrics.json
-    ├── novelty.txt
-    └── AAM_Coordinated.pdf
+    ├── report_deepseek.md ← deep analysis report & next steps
+    ├── project.md         ← original project instructions
+    ├── run.md             ← detailed execution guide
+    ├── TEAMMATES.md       ← team task assignments
+    └── design/            ← HTML exports of design layouts
 ```
 
 ## Setup
@@ -103,17 +93,6 @@ For the temporal GNN path, also install PyTorch and PyG:
 ```powershell
 pip install torch --index-url https://download.pytorch.org/whl/cu121
 pip install torch-geometric torch-scatter torch-sparse -f https://data.pyg.org/whl/torch-2.x.x+cu121.html
-```
-
-### Frontend (optional)
-
-The API serves the React frontend from `frontend/dist/`. A pre-built `dist/` is committed, so this is only needed after changing the React code:
-
-```powershell
-cd frontend
-npm install
-npm run build
-cd ..
 ```
 
 ## Data
@@ -149,13 +128,11 @@ Start the API server with demo data:
 python run.py --seed-demo
 ```
 
-The React frontend is served at `http://localhost:8000/` (`/evaluator` for the debug view); OpenAPI docs at `/docs`.
-
-Start the dashboard (separate terminal):
-
-```powershell
-streamlit run dashboard/streamlit_app.py
-```
+The vanilla frontend is served at `http://localhost:8000/`.
+- `/` - Landing page
+- `/monitoring` - System dashboard
+- `/evaluator` - Debug view
+OpenAPI docs are available at `/docs`.
 
 Run baseline training:
 
@@ -179,7 +156,7 @@ python scripts\train_tgn.py
 
 ## Known Limitations
 
-Documented design decisions and current gaps (full analysis in `report_deepseek.md`):
+Documented design decisions and current gaps (full analysis in `docs/report_deepseek.md`):
 
 - **Live temporal scores are heuristic** — the `tgnn_score`/`virality_score` fields come from deterministic graph features (`ml/temporal/inference.py`), not the trained TGN. The research TGN/baseline training paths exist but are not wired into live scoring. The dashboard therefore labels this signal "Temporal Risk" (B-1b honesty decision) rather than "TGNN Score".
 - **No trained content classifier yet** — `ContentScorer` falls back to a caps/exclamation heuristic when RAG has no signal.
@@ -191,7 +168,7 @@ Documented design decisions and current gaps (full analysis in `report_deepseek.
 
 Before each iteration, read:
 
-- `AGENTS.md`
+- `docs/AGENTS.md`
 - `.github/copilot-instructions.md`
 - `docs/approach.md`
 - `docs/progress.md`

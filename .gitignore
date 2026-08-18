@@ -10,6 +10,7 @@ __pycache__/
 
 # Virtual environments
 .venv/
+.venv311/
 venv/
 env/
 ENV/
@@ -38,12 +39,15 @@ data/*
 !data/processed/
 data/processed/*
 !data/processed/baseline_metrics.json
+data/pheme/
+qdrant_data/
 *.tar
 *.tar.gz
 *.tar.bz2
 *.zip
 *.pkl
 *.pickle
+models/trained/
 
 # Logs and temporary files
 *.log
@@ -62,19 +66,5 @@ temp/
 Thumbs.db
 desktop.ini
 
-.venv311/
-
-!data/processed/baseline_metrics.json
-
-# Ignored data (can be regenerated or too large for git)
-data/pheme/
-*.pkl
-*.pickle
-models/trained/
-qdrant_data/
-
-# Coverage
-coverage.xml
-
-# Node modules (frontend has its own .gitignore)
+# Frontend dependencies
 node_modules/

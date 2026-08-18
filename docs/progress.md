@@ -1,18 +1,71 @@
 # NetSentry — Progress Tracker
 
 > Last updated: 2026-08-18  
-> Status: ✅ Migration complete — all phases validated and signed off; deep-analysis report added  
+> Status: ✅ Migration complete — all phases validated and signed off; frontend wiring pass complete; full project tests added (311 tests green); cleanup done.  
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: verify the merged unified codebase and complete any remaining migration / validation tasks in a disciplined order
 
 ---
 
-## Latest: Deep-analysis report (2026-08-18)
+## Extensive Testing & Project Cleanup (2026-08-18)
+
+- **Comprehensive Testing Suite:** Analyzed the entire project and wrote extensive tests covering all components. 
+  - Added smoke tests for API endpoints, static pages, and core module imports.
+  - Added unit tests for `config`, `nlp`, `deduplicator`, `graph`, `actors`, `db`, and `serializers`.
+  - Added quality tests to enforce package structure, imports, and essential file presence.
+  - Added blackbox tests for auth enforcement, error format, and CORS.
+  - Validation: `python -m pytest tests/ -q` → **311 passed, 0 failed** (up from 133).
+- **Project Structure Cleanup:**
+  - Removed redundant root files and directories (`configs/`, `deploy/`, `.coverage`, `coverage.xml`).
+  - Consolidated documentation: Moved `TEAMMATES.md`, `project.md`, `report_deepseek.md`, and `run.md` into `docs/`.
+  - Merged `deploy/schedule.md` into `docs/deployment.md`.
+  - Moved HTML exports to `docs/design/` and deleted the empty `design/` folder.
+  - Removed duplicate entries and properly grouped `.gitignore`.
+- **Updated README:** Rewrote `README.MD` to reflect the new unified repository tree, updated test counts (311 tests), fixed documentation paths, and removed references to legacy React and Streamlit frontends since the app now uses the vanilla HTML/JS frontend served by the API.
+
+---
+
+## Latest: Backend evaluation overrides + final control wiring (2026-08-18)
+
+- Added evaluator what-if overrides to `POST /v1/check` (`api/routes/check.py`):
+  - `heuristic=DEFAULT_FUSION|STRICT_SOURCE|TEMPORAL_ONLY` — re-fuse final score from sub-scores (source-dominant or temporal-only views). Honored only when `debug=true`.
+  - `threshold=<0..1>` — override `FAKE_THRESHOLD` for label assignment. Honored only when `debug=true`.
+  - `strict=true` — request-level mode lowering the FAKE threshold to 0.45 (stricter flagging). Works **with or without** debug so the live monitoring toggle functions.
+  - Production path (`debug=false` without strict) is unchanged; overrides never leak into the public payload (only `score_breakdown`, which is debug-gated, shows the override note).
+- Wired the last three previously-unwired controls in `web/assets/js/main.js`:
+  - Evaluator injection form now sends `heuristic` + `threshold` query params (was passing them but dropping them).
+  - Monitoring "Strict Mode" toggle now sends `strict=true` on Deep Scan (was visual-only).
+  - Monitoring "Ingest_Vol" slider now drives the `n` param of `/v1/stories/top` for the FLAGGED tab (live reload on change).
+- Added `tests/test_api.py::TestCheckDebugOverrides` (8 tests): temporal-only, strict-source fusion, threshold flip, strict lowering, default-fusion passthrough, debug-gating, strict-without-debug, override note in breakdown.
+- Validation: `node --check` on `main.js` passes; `python -m pytest tests/ -q` → **133 passed, 0 failed** (was 125).
+
+## Analysis verification + wiring bug fixes (2026-08-18)
+
+- Verified an updated third-party analysis of the repo claim-by-claim against the live tree:
+  - **Accurate:** frontend consolidation (`frontend/`+`dashboard/` deleted, unified static `web/`), "Weaverine" design spec (`design.md`), fusion weights 35/20/30/15 (`models/detector.py:7-10`), Tier-0 overrides + source gate (`detector.py:12-17`), weak-language `coverage_warning` (`api/serializers.py`), TGN not wired + "Temporal Dec" UI label (`evaluator.html:265`), missing content classifier (`models/detector.py:95`).
+  - **Stale:** claims that main.js was still mockups (wiring already done), that `.coverage` was tracked (already gitignored/untracked), and root `package.json` exists (does not).
+  - **Bottom line for the roadmap:** Phase 1 (housekeeping) and Phase 2 (frontend wiring) from that analysis are already satisfied — the remaining real work is Phase 3 (ML/scoring alignment).
+- Fixed two latent bugs found during verification:
+  - Duplicate `#mobile-nav` block in `web/index.html` (two elements shared the id; only the first was toggled) — removed the redundant block.
+  - Duplicate `@app.get("/soon")` route in `api/main.py` (dead code; FastAPI matched the first) — removed the second definition.
+- Re-validated after fixes: `tests/test_pages.py` + blackbox → 7 passed; live uvicorn smoke test → `/soon` returns HTTP 200; full suite **125 passed, 0 failed**.
+
+## Deep-analysis report (2026-08-18)
 
 - Produced `report_deepseek.md` — a full deep analysis of the merged codebase with component-by-component breakdown, strengths, issues/risks, and a phased next-steps roadmap.
 - Key finding: live `tgnn_score`/`virality_score` come from deterministic heuristics (`ml/temporal/inference.py`), **not** the trained TGN. Decide: wire in the TGN or rename the public field before the viva.
 - Key finding: no trained content classifier exists yet — `ContentScorer` still falls back to the caps/exclamation heuristic (Task 2 in TEAMMATES.md).
 - Housekeeping flagged: duplicate nested `frontend/frontend/` + `web/web/`, stray root `node_modules/` + `package*.json`, tracked `.coverage`/`coverage.xml`, uncommitted 24-file change-set.
+
+## Frontend button-wiring pass (2026-08-18)
+
+The redesigned `web/` frontend (Static `index.html`/`evaluator.html`/`monitoring.html` served from FastAPI) had ~25 dead buttons/links. Executed a full wiring pass:
+
+- Added placeholder page `web/soon.html` + `GET /soon` route — exact centered copy: "Way too eager for our product ? You will have to wait as it is in active developement !!" — used by buttons with no real backend/page (ARCHIVE, DATA_POLICIES, FEEDBACK, COLLECTIONS, SYSTEM_LOGS).
+- Wired real flows: nav links across all 3 pages, mobile nav toggle + FAB focus (index), `LIVE_STATUS`→`/v1/health` + stat cards→`/v1/stats` + `EXECUTE_INJECTION`→`/v1/check?debug=true` + live execution logs (evaluator), sidebar + 3 tabs (FLAGGED→`/v1/stories/top`, OVERVIEW→`/v1/stats`) + `Initiate Deep Scan`→`/v1/check` + Strict-Mode toggle (monitoring).
+- Added `tests/test_pages.py` (page routing + placeholder copy) + blackbox `/soon` test.
+- Validation: `python -m pytest tests/ -q` → **125 passed, 0 failed** (was 121). `node --check` on `main.js` passes; no `href="#"` remains; HTML balanced.
+- **Note:** the whole redesign change-set (deleted `frontend/` + `dashboard/`, new `web/` structure, `api/main.py` FRONTEND_DIST→`web`) is still uncommitted in the working tree — commit before continuing.
 
 ---
 
@@ -183,19 +236,20 @@ The Nitin feature merge (Phase 2) is **complete**:
 > Source of truth: `docs/PLAN.md` (v2). Task tracker: `docs/todos.md`. Deep analysis: `report_deepseek.md`.
 
 ### Overview
-The platform is merged and green (120 tests). PLAN v2 fixes the gaps identified in the deep analysis — heuristic temporal scores, missing content classifier, repo housekeeping — in a disciplined, test-first order.
+The platform is merged and green (120 tests at Phase A; 125 after the frontend wiring pass). PLAN v2 fixes the gaps identified in the deep analysis — heuristic temporal scores, missing content classifier, repo housekeeping — in a disciplined, test-first order.
 
 ### Phase progress bar
 
 ```
 Phase A (Housekeeping)   ██████████  100%
-Phase B (Honesty)        ░░░░░░░░░░  0%
+Phase B (Honesty)        ███░░░░░░░  33%   (B-1, B-2 done; B-3 in progress)
 Phase C (ML Hardening)   ░░░░░░░░░░  0%
 Phase D (Delivery)       ░░░░░░░░░░  0%
 ```
 
 ### Log
 
+- **2026-08-18 (frontend wiring pass)** — Executed the full button-wiring pass on the redesigned `web/` frontend (see "Frontend button-wiring pass" above): every button/link now works or routes to the `/soon` placeholder; all real flows hit `/v1/*` APIs. Added `tests/test_pages.py` + a blackbox `/soon` test. **Suite: 125 passed.** Later fixed two latent bugs (duplicate `#mobile-nav` id, duplicate `/soon` route) found while verifying a third-party analysis. **Still uncommitted** — the whole redesign change-set (`frontend/`+`dashboard/` deletions, new `web/`, `api/main.py` FRONTEND_DIST→`web`, docs) awaits a commit.
 - **2026-08-18** — Produced `report_deepseek.md` (full deep analysis) and authored `docs/PLAN.md` v2 (4-phase roadmap, ~22 tasks), rewrote `docs/todos.md` as the active tracker, and created this section.
 - **2026-08-18 (Phase A committed)** — Executed and committed Phase A. Findings & actions:
   - A-1 ✅ Deleted duplicate nested dirs `frontend/frontend/` and `web/web/` via `git rm -r` (byte-identity verified vs parents; only `frontend/frontend/package-lock.json` differed, regeneratable).
@@ -214,7 +268,7 @@ Phase D (Delivery)       ░░░░░░░░░░  0%
   - `README.MD` — Known Limitations updated: dashboard labels the signal "Temporal Risk".
   - `design.md` — data-contract + dashboard specs updated to "Temporal Risk".
   - `tests/ml/test_phase_signals.py` — added `test_temporal_inference_is_deterministic_heuristic` (determinism + `temporal_score == tgnn_score` alias).
-  - **Validation:** `python -m pytest tests/ -q` → rerun needed (120 + 1 new = 121 expected).
+  - **Validation:** full suite now **125 passed, 0 failed** (validated during the later frontend wiring pass).
   - **Next:** Phase B-3 (content classifier).
 
 ### Phase A status

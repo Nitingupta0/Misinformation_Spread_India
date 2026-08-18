@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>NetSentry - Evaluator View</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com" rel="preconnect" />
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&amp;family=Oswald:wght@400;500;700&amp;family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;display=swap"
+        rel="stylesheet" />
+    <!-- Material Symbols -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
+        rel="stylesheet" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
+        rel="stylesheet" />
+    <!-- Tailwind Configuration -->
+    <script src="assets/js/tailwind-config.js"></script>
+
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+
+<body
+    class="bg-background text-on-surface antialiased selection:bg-secondary-container selection:text-on-secondary-container">
+    <!-- TopNavBar -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-padding-section h-16 bg-background border-b-[1.5px] border-primary transition-all duration-300">
+    <div class="flex items-center h-full">
+        <img src="assets/images/logo-icon-light.png" alt="NetSentry Logo" class="h-10 w-auto mr-3 object-contain drop-shadow-md" />
+        <div class="font-nav-link text-nav-link font-bold tracking-tighter text-on-surface mr-8">NETSENTRY</div>
+        <nav class="hidden md:flex h-full">
+            <a class="h-full px-6 flex items-center font-nav-link text-nav-link uppercase text-on-surface-variant hover:bg-primary hover:text-on-primary border-l-[1.5px] border-transparent hover:border-primary transition-colors" href="/">CLAIMS</a>
+            <a class="h-full px-6 flex items-center font-nav-link text-nav-link uppercase bg-bg-sage text-primary font-bold border-l-[1.5px] border-primary transition-colors" href="/evaluator">BREAKDOWN</a>
+            <a class="h-full px-6 flex items-center font-nav-link text-nav-link uppercase text-on-surface-variant hover:bg-primary hover:text-on-primary border-l-[1.5px] border-transparent hover:border-primary transition-colors" href="/monitoring">MONITOR</a>
+            <a class="h-full px-6 flex items-center font-nav-link text-nav-link uppercase text-on-surface-variant hover:bg-primary hover:text-on-primary border-x-[1.5px] border-transparent hover:border-primary transition-colors" href="/soon">ARCHIVE</a>
+        </nav>
+    </div>
+    <div class="flex items-center gap-4 h-full py-3">
+        <div class="hidden md:flex font-label-mono text-label-mono uppercase border-[1.5px] border-primary px-3 h-full items-center gap-2">
+            <span class="font-label-mono text-label-mono uppercase text-primary" id="sys-ok">SYS_OK</span>
+        </div>
+        <button id="live-status-btn" class="hidden md:flex font-nav-link text-nav-link uppercase text-on-surface hover:bg-primary hover:text-on-primary transition-colors duration-150 px-4 h-full border-[1.5px] border-primary items-center rounded-none">LIVE_STATUS</button>
+        <button id="menu-btn" class="md:hidden flex items-center justify-center h-full aspect-square border-[1.5px] border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150">
+            <span class="material-symbols-outlined" data-icon="menu">menu</span>
+        </button>
+    </div>
+</header>
+<!-- Mobile nav dropdown -->
+<nav id="mobile-nav" class="hidden fixed top-16 left-0 w-full z-40 bg-background border-b-[1.5px] border-primary md:hidden flex-col">
+    <a class="font-nav-link text-nav-link text-on-surface-variant border-b-[1.5px] border-transparent hover:border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150 px-padding-section py-4" href="/">CLAIMS</a>
+    <a class="font-nav-link text-nav-link bg-bg-sage text-primary font-bold border-b-[1.5px] border-primary px-padding-section py-4" href="/evaluator">BREAKDOWN</a>
+    <a class="font-nav-link text-nav-link text-on-surface-variant border-b-[1.5px] border-transparent hover:border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150 px-padding-section py-4" href="/monitoring">MONITOR</a>
+    <a class="font-nav-link text-nav-link text-on-surface-variant hover:bg-primary hover:text-on-primary transition-colors duration-150 px-padding-section py-4" href="/soon">ARCHIVE</a>
+</nav>
+    <!-- Main Framed Canvas -->
+    <main class="mx-margin-page border-x-[1.5px] border-primary min-h-screen flex flex-col md:pt-16 pb-16 md:pb-0">
+        <!-- Header Section -->
+        <section
+            class="border-b-[1.5px] border-primary bg-bg-stone flex flex-col justify-end p-padding-section relative overflow-hidden min-h-[307px]">
+            <!-- Decorative Animation -->
+            <div class="absolute inset-0 z-0 opacity-20 pointer-events-none mix-blend-multiply">
+
+            </div>
+            <div class="relative z-10 w-full flex justify-between items-end">
+                <h1
+                    class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary uppercase m-0 leading-none tracking-tighter w-full max-w-5xl">
+                    SYSTEM<br />DIAGNOSTICS</h1>
+                <!-- Sys-Code Row Element -->
+                <div
+                    class="hidden lg:flex flex-col text-right gap-1 ml-auto shrink-0 border-l-[1.5px] border-primary pl-4 pb-2">
+                    <span class="font-label-mono text-label-mono text-primary">ENV: PROD_v2.4.1</span>
+                    <span class="font-label-mono text-label-mono text-on-surface-variant">LOC: NODE_CH_01</span>
+                    <span class="font-label-mono text-label-mono text-on-surface-variant">STS: NOMINAL</span>
+                </div>
+            </div>
+        </section>
+        <!-- Stats Grid Section -->
+        <section class="border-b-[1.5px] border-primary w-full">
+            <!-- Sys-Code Row -->
+            <div
+                class="flex justify-between items-center px-4 py-2 border-b-[1.5px] border-primary bg-surface-container">
+                <span class="font-label-mono text-label-mono text-primary">// METRICS_OVERVIEW</span>
+                <span class="font-label-mono text-label-mono text-primary">OP_ID: 8829-X</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
+                <!-- Stat Card 1 -->
+                <article
+                    class="aspect-[3/4] flex flex-col justify-between p-6 border-b-[1.5px] md:border-b-0 md:border-r-[1.5px] border-primary bg-background hover:bg-surface-container transition-colors">
+                    <div class="flex justify-between items-start">
+                        <span class="material-symbols-outlined text-[24px] text-primary">database</span>
+                        <div
+                            class="font-label-mono text-label-mono leading-tight w-[2ch] break-all uppercase text-on-surface-variant">
+                            IN<br />DE<br />XE<br />D
+                        </div>
+                    </div>
+                    <div>
+                        <div class="font-label-mono text-label-mono text-on-surface-variant mb-2">TOTAL_FACTS</div>
+                        <div class="font-stat-number text-stat-number text-primary" id="stat-total-facts">84.2K</div>
+                    </div>
+                </article>
+                <!-- Stat Card 2 -->
+                <article
+                    class="aspect-[3/4] flex flex-col justify-between p-6 border-b-[1.5px] md:border-b-0 lg:border-r-[1.5px] border-primary bg-background hover:bg-surface-container transition-colors">
+                    <div class="flex justify-between items-start">
+                        <span class="material-symbols-outlined text-[24px] text-primary">verified</span>
+                        <div
+                            class="font-label-mono text-label-mono leading-tight w-[2ch] break-all uppercase text-on-surface-variant">
+                            TI<br />ER<br />00
+                        </div>
+                    </div>
+                    <div>
+                        <div class="font-label-mono text-label-mono text-on-surface-variant mb-2">TRUST_ORGS</div>
+                        <div class="font-stat-number text-stat-number text-primary" id="stat-trust-orgs">14</div>
+                    </div>
+                </article>
+                <!-- Stat Card 3 -->
+                <article
+                    class="aspect-[3/4] flex flex-col justify-between p-6 border-b-[1.5px] md:border-b-0 md:border-r-[1.5px] border-primary bg-background hover:bg-surface-container transition-colors">
+                    <div class="flex justify-between items-start">
+                        <span class="material-symbols-outlined text-[24px] text-primary">sensors</span>
+                        <div
+                            class="font-label-mono text-label-mono leading-tight w-[2ch] break-all uppercase text-on-surface-variant">
+                            AC<br />TI<br />VE
+                        </div>
+                    </div>
+                    <div>
+                        <div class="font-label-mono text-label-mono text-on-surface-variant mb-2">LIVE_SOURCES</div>
+                        <div class="font-stat-number text-stat-number text-primary" id="stat-live-sources">1.2K</div>
+                    </div>
+                </article>
+                <!-- Stat Card 4 -->
+                <article
+                    class="aspect-[3/4] flex flex-col justify-between p-6 bg-secondary-container hover:bg-secondary-fixed transition-colors">
+                    <div class="flex justify-between items-start">
+                        <span class="material-symbols-outlined text-[24px] text-on-secondary-container">rss_feed</span>
+                        <div
+                            class="font-label-mono text-label-mono leading-tight w-[2ch] break-all uppercase text-on-secondary-container">
+                            FE<br />ED<br />S0
+                        </div>
+                    </div>
+                    <div>
+                        <div class="font-label-mono text-label-mono text-on-secondary-container mb-2">INGEST_STREAM
+                        </div>
+                        <div class="font-stat-number text-stat-number text-on-secondary-container"
+                            id="stat-ingest-stream">48.2K</div>
+                    </div>
+                </article>
+            </div>
+        </section>
+        <!-- Scoring Model Split Section -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 border-b-[1.5px] border-primary w-full">
+            <!-- Left: Manual Injection Vector Form -->
+            <div class="border-b-[1.5px] lg:border-b-0 lg:border-r-[1.5px] border-primary flex flex-col bg-background">
+                <!-- Sys-Code Row -->
+                <div class="flex justify-between items-center px-4 py-2 border-b-[1.5px] border-primary">
+                    <span class="font-label-mono text-label-mono text-primary">// VECTOR_INJECTION</span>
+                    <span class="material-symbols-outlined text-[16px] text-primary">edit_square</span>
+                </div>
+                <div class="p-padding-section flex-grow flex flex-col justify-center">
+                    <h2 class="font-nav-link text-nav-link text-primary uppercase mb-8">Manual Injection Vector</h2>
+                    <form class="flex flex-col gap-6" id="injection-form">
+                        <div class="flex flex-col gap-2">
+                            <label class="font-label-mono text-label-mono text-on-surface-variant uppercase"
+                                for="inject-target">Target URI / Claim ID</label>
+                            <input id="inject-target"
+                                class="w-full bg-background border-[1.5px] border-primary rounded-none px-4 py-3 font-label-mono text-label-mono text-primary focus:outline-none focus:ring-0 focus:border-secondary-container placeholder:text-outline-variant"
+                                placeholder="e.g., clm_99x821_alpha" type="text" />
+                        </div>
+                        <div class="grid grid-cols-2 gap-6">
+                            <div class="flex flex-col gap-2">
+                                <label class="font-label-mono text-label-mono text-on-surface-variant uppercase"
+                                    for="inject-heuristic">Heuristic Override</label>
+                                <select id="inject-heuristic"
+                                    class="w-full bg-background border-[1.5px] border-primary rounded-none px-4 py-3 font-label-mono text-label-mono text-primary focus:outline-none focus:ring-0 focus:border-secondary-container appearance-none">
+                                    <option>DEFAULT_FUSION</option>
+                                    <option>STRICT_SOURCE</option>
+                                    <option>TEMPORAL_ONLY</option>
+                                </select>
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <label class="font-label-mono text-label-mono text-on-surface-variant uppercase"
+                                    for="inject-threshold">Confidence Threshold</label>
+                                <input id="inject-threshold"
+                                    class="w-full bg-background border-[1.5px] border-primary rounded-none px-4 py-3 font-label-mono text-label-mono text-primary focus:outline-none focus:ring-0 focus:border-secondary-container placeholder:text-outline-variant"
+                                    placeholder="0.85" step="0.01" type="number" />
+                            </div>
+                        </div>
+                        <button id="inject-btn"
+    class="mt-4 bg-primary text-on-primary font-nav-link text-nav-link uppercase px-6 py-4 rounded-none border-[1.5px] border-primary hover:bg-bg-sage hover:text-primary transition-colors w-full flex justify-between items-center"
+    type="button">
+                            <span id="inject-btn-text">EXECUTE_INJECTION</span>
+                            <span class="material-symbols-outlined text-[20px]">terminal</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+            <!-- Right: Active Scoring Heuristics -->
+            <div class="flex flex-col bg-surface-container-low">
+                <!-- Sys-Code Row -->
+                <div
+                    class="flex justify-between items-center px-4 py-2 border-b-[1.5px] border-primary bg-primary text-on-primary">
+                    <span class="font-label-mono text-label-mono">// ACTIVE_HEURISTICS</span>
+                    <span class="font-label-mono text-label-mono">V.4.2.0</span>
+                </div>
+                <div class="p-padding-section flex flex-col gap-8">
+                    <!-- Code Block -->
+                    <div class="bg-primary text-surface-bright border-[1.5px] border-primary p-6 relative">
+                        <span
+                            class="absolute top-2 right-2 font-label-mono text-label-mono opacity-50">formula.rs</span>
+                        <pre
+                            class="font-label-mono text-label-mono overflow-x-auto whitespace-pre-wrap leading-relaxed">fn calculate_truth_score(v: &amp;Vectors) -&gt; f32 {
+    let base = (v.content * 0.35) + 
+               (v.source  * 0.30);
+    let ctx  = (v.temporal * 0.20) + 
+               (v.cross   * 0.15);
+               
+    apply_decay(base + ctx, v.age_ms)
+}
+                        </pre>
+                    </div>
+                    <!-- Weights Table -->
+                    <div class="w-full border-[1.5px] border-primary bg-background">
+                        <div class="grid grid-cols-3 border-b-[1.5px] border-primary bg-surface-container px-4 py-2">
+                            <span class="font-label-mono text-label-mono text-on-surface-variant">VECTOR</span>
+                            <span
+                                class="font-label-mono text-label-mono text-on-surface-variant text-right">WEIGHT</span>
+                            <span
+                                class="font-label-mono text-label-mono text-on-surface-variant text-right">STATUS</span>
+                        </div>
+                        <div
+                            class="grid grid-cols-3 border-b-[1.5px] border-primary px-4 py-3 hover:bg-surface-container transition-colors">
+                            <span class="font-label-mono text-label-mono text-primary">Content Syn</span>
+                            <span class="font-label-mono text-label-mono text-primary font-bold text-right">35%</span>
+                            <span class="font-label-mono text-label-mono text-bg-sage text-right">ACTIVE</span>
+                        </div>
+                        <div
+                            class="grid grid-cols-3 border-b-[1.5px] border-primary px-4 py-3 hover:bg-surface-container transition-colors">
+                            <span class="font-label-mono text-label-mono text-primary">Source Rep</span>
+                            <span class="font-label-mono text-label-mono text-primary font-bold text-right">30%</span>
+                            <span class="font-label-mono text-label-mono text-bg-sage text-right">ACTIVE</span>
+                        </div>
+                        <div
+                            class="grid grid-cols-3 border-b-[1.5px] border-primary px-4 py-3 hover:bg-surface-container transition-colors">
+                            <span class="font-label-mono text-label-mono text-primary">Temporal Dec</span>
+                            <span class="font-label-mono text-label-mono text-primary font-bold text-right">20%</span>
+                            <span
+                                class="font-label-mono text-label-mono text-secondary-container text-right">WARN</span>
+                        </div>
+                        <div class="grid grid-cols-3 px-4 py-3 hover:bg-surface-container transition-colors">
+                            <span class="font-label-mono text-label-mono text-primary">Cross-Ref</span>
+                            <span class="font-label-mono text-label-mono text-primary font-bold text-right">15%</span>
+                            <span class="font-label-mono text-label-mono text-bg-sage text-right">ACTIVE</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!-- Execution Logs Section -->
+        <section class="w-full flex-grow flex flex-col bg-background">
+            <!-- Sys-Code Row -->
+            <div class="flex justify-between items-center px-4 py-2 border-b-[1.5px] border-primary bg-bg-stone">
+                <span class="font-label-mono text-label-mono text-primary">// RECENT_EXECUTIONS</span>
+                <span class="font-label-mono text-label-mono text-primary">TAIL -N 5</span>
+            </div>
+            <div id="execution-log-list" class="flex flex-col w-full min-h-[300px]">
+                <div class="p-8 text-center font-label-mono text-label-mono text-on-surface-variant uppercase flex items-center justify-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-secondary-container animate-pulse"></span>
+                    LOADING_LOG_DATA...
+                </div>
+            </div>
+        </section>
+        <!-- Footer (Shared Component) -->
+        <footer
+            class="w-full px-margin-page py-8 flex flex-col md:flex-row justify-between items-center gap-4 border-t-[1.5px] border-primary bg-background">
+            <div class="font-nav-link text-nav-link font-medium text-primary">SYS_LOG: NETSENTRY_INDIA_V2.0 //
+                PROVENANCE_VERIFIED</div>
+            <div class="flex flex-wrap justify-center gap-6">
+                <a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4"
+                    href="/soon">DATA_POLICIES</a>
+                <a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4"
+                    href="/docs">API_DOCS</a>
+                <a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4"
+                    href="/monitoring">NODE_STATUS</a>
+                <a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4"
+                    href="/soon">FEEDBACK</a>
+            </div>
+        </footer>
+    </main>
+    <script src="assets/js/main.js"></script>
+</body>
+
+</html>
