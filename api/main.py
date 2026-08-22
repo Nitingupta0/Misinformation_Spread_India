@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 store = shared_store   # single process-wide store, shared with pipeline.py
 cache = RedisCache()
 
-FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+FRONTEND_DIST = Path(__file__).resolve().parent.parent / "web"
 
 
 @asynccontextmanager
@@ -88,7 +88,7 @@ if (FRONTEND_DIST / "assets").exists():
 
 @app.get("/", include_in_schema=False)
 async def index():
-    """Public-facing site (React build) — a pure client of the /v1/* API, no business logic."""
+    """Public-facing site — a pure client of the /v1/* API, no business logic."""
     return FileResponse(FRONTEND_DIST / "index.html")
 
 
@@ -96,6 +96,18 @@ async def index():
 async def evaluator():
     """Technical/debug view — same API, full score breakdowns, reachable by URL only."""
     return FileResponse(FRONTEND_DIST / "evaluator.html")
+
+
+@app.get("/monitoring", include_in_schema=False)
+async def monitoring():
+    """Live monitoring dashboard for feeds."""
+    return FileResponse(FRONTEND_DIST / "monitoring.html")
+
+
+@app.get("/soon", include_in_schema=False)
+async def soon():
+    """Placeholder page for sections still in active development."""
+    return FileResponse(FRONTEND_DIST / "soon.html")
 
 
 @app.get("/v1/health", tags=["health"])

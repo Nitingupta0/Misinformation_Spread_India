@@ -1,0 +1,46 @@
+/* Custom utilities to complement Tailwind */
+        .grid-cell-border {
+            border-right-width: 1.5px;
+            border-bottom-width: 1.5px;
+            border-color: theme('colors.primary');
+        }
+        @media (max-width: 1023px) {
+            .lg\:no-border-r {
+                border-right-width: 0 !important;
+            }
+        }
+        /* Product List Interaction */
+        .list-row {
+            transition: background-color 0s, color 0s;
+        }
+        .list-row:hover {
+            background-color: theme('colors.primary');
+            color: theme('colors.on-primary');
+        }
+        .list-row:hover .list-row-indicator {
+            transform: scale(1);
+        }
+/* Custom scrollbar for brutalist feel */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #fdf8f8; border-left: 1.5px solid #000000; }
+        ::-webkit-scrollbar-thumb { background: #000000; }
+        ::-webkit-scrollbar-corner { background: #fdf8f8; }
+        
+        /* Utility for perfect circles */
+        .shape-circle { border-radius: 9999px; }
+        
+        /* Remove default input styles to rely on borders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            border: 1.5px solid #000;
+            height: 12px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 12px;
+            background: #000;
+            cursor: pointer;
+        }

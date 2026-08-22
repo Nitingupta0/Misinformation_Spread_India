@@ -1,579 +1,310 @@
-﻿# NetSentry â€” Master Unification Plan (PLAN.md)
+﻿# NetSentry — Improvement & Viva-Readiness Plan (PLAN v2)
 
-> **Last updated**: 2026-08-13  
-> **Status**: âœ… APPROVED  
-> **Goal**: Merge the research ML pipeline (`src/netsentry`) into the production platform (`capstone/`) to produce a single unified codebase.
+> **Last updated**: 2026-08-18
+> **Status**: ACTIVE — supersedes the historical unification plan (PLAN v1, completed 2026-08-17, preserved in git history)
+> **Goal**: Fix all identified issues, close the gap between claims and reality, and make the platform **viva-ready** (report + presentation + live demo + Q&A)
+> **Source of truth**: this file; live status in `docs/progress.md`; task tracking in `docs/todos.md`
 
 ---
 
 ## Table of Contents
 
-1. [Executive Summary](#1-executive-summary)
-2. [Pre-Merge Baseline Snapshot](#2-pre-merge-baseline-snapshot)
-3. [Architecture Decision Records](#3-architecture-decision-records)
-4. [Integration Surface Map](#4-integration-surface-map)
-5. [Phase 0: Pre-Flight Checks](#5-phase-0-pre-flight-checks)
-6. [Phase 1: Dependency Unification](#6-phase-1-dependency-unification)
-7. [Phase 2: Code Relocation](#7-phase-2-code-relocation)
-8. [Phase 3: Test Consolidation](#8-phase-3-test-consolidation)
-9. [Phase 4: Scoring Pipeline Integration](#9-phase-4-scoring-pipeline-integration)
-10. [Phase 5: Coordination Detection Wiring](#10-phase-5-coordination-detection-wiring)
-11. [Phase 6: Graph Infrastructure Bridge](#11-phase-6-graph-infrastructure-bridge)
-12. [Phase 7: Dashboard & UI Updates](#12-phase-7-dashboard--ui-updates)
-13. [Phase 8: End-to-End Validation](#13-phase-8-end-to-end-validation)
-14. [Risk Register](#14-risk-register)
-15. [Documentation Plan](#15-documentation-plan)
-16. [Rollback Strategy](#16-rollback-strategy)
+1. [Executive Summary & Goal](#1-executive-summary--goal)
+2. [Verified Current State](#2-verified-current-state)
+3. [Guiding Principles & Operating Rules](#3-guiding-principles--operating-rules)
+4. [Roadmap Overview](#4-roadmap-overview)
+5. [Phase A — Housekeeping](#5-phase-a--housekeeping)
+6. [Phase B — Honesty & Accuracy](#6-phase-b--honesty--accuracy)
+7. [Phase C — ML Hardening](#7-phase-c--ml-hardening)
+8. [Phase D — Delivery Polish](#8-phase-d--delivery-polish)
+9. [Cross-Cutting: Documentation Maintenance Protocol](#9-cross-cutting-documentation-maintenance-protocol)
+10. [CI & Verification Strategy](#10-ci--verification-strategy)
+11. [Risk Register](#11-risk-register)
+12. [Rollback & Failure Handling](#12-rollback--failure-handling)
+13. [Skills & MCP Utilization Map](#13-skills--mcp-utilization-map)
+14. [Final Success Criteria](#14-final-success-criteria)
 
 ---
 
-## 1. Executive Summary
+## 1. Executive Summary & Goal
 
-We have two codebases:
+**NetSentry** is a fully-merged capstone: a production fake-news detection platform (FastAPI + RAG + Streamlit + React) with an embedded research ML pipeline (PHEME, LOEO, TGN-style encoder, coordination detection). The migration (PLAN v1) is complete and 120 tests pass. However, a deep analysis (`report_deepseek.md`) found gaps between what the platform *claims* and what it *actually runs*:
 
-| Aspect | Root (`src/netsentry`) | Teammate (`capstone/`) |
-|--------|----------------------|----------------------|
-| **Focus** | ML research pipeline (PHEME, TGN, LOEO) | Production platform (API, RAG, Dashboard) |
-| **Tests** | 17 total (15 pass, 2 skip) | 71 total (all pass) |
-| **Entry Point** | `scripts/train_baseline.py` | `run.py` (FastAPI + Streamlit) |
-| **Dependencies** | PyTorch, PyG, scikit-learn, NetworkX | FastAPI, Streamlit, asyncpg, Qdrant, Groq |
-| **Strengths** | Temporal graph modeling, LOEO evaluation, coordination detection | Production architecture, RAG, multi-source ingestion, India-specific NLP |
+- Live `tgnn_score`/`virality_score` are **heuristic**, not from the trained TGN.
+- There is **no trained content classifier** — the caps/exclamation heuristic is still used.
+- Repo **housekeeping issues** (duplicate nested dirs, stray npm artifacts, tracked coverage files, uncommitted change-set).
+- RAG verdicts and topic tags are **keyword heuristics**.
+- Some references point at deleted config (stale `configs/default.yaml`).
 
-**Decision**: The `capstone/` directory is the **unified base**. Root ML modules are relocated into it.
+**The goal of this plan** is to resolve these issues in a disciplined, test-first order so that by the viva the platform is *honest* (no overclaims), *reproducible* (dockerized demo), *documented* (all docs current), and *backed by evidence* (baseline + TGN metrics compared).
 
-**Why**: The teammate's codebase already has:
-- Empty placeholder packages (`graph/`, `actors/`, `alerts/`) waiting for our ML code
-- `DetectionResult` dataclass with `tgnn_score` and `virality_score` fields already declared as `Optional[float] = None`
-- `TemporalScorer` with a comment: "Phase 5 (graph infrastructure) wires in the TGNN score"
-- `twitter_stream.py` with `score_tweet_stub()` explicitly marked "Phase 1 replaces this"
-- `GraphStoreWriter` that records `UserNode â†’ NewsNode` edges to Neo4j
+### What "done" looks like
 
-The root ML pipeline fills every one of these gaps.
+- 100% of housekeeping issues resolved; clean, committed working tree.
+- The temporal score field is either genuinely ML-backed or honestly labelled.
+- A trained content classifier improves real-world scoring (with metrics).
+- The full stack runs from a single command (Docker or documented steps).
+- All docs (`README`, `PLAN.md`, `progress.md`, `todos.md`, `deployment.md`, `skills2use.md`) are consistent with the codebase.
 
 ---
 
-## 2. Pre-Merge Baseline Snapshot
+## 2. Verified Current State
 
-### 2.1 Root Pipeline Baseline Metrics (LOEO, PHEME 5-event)
+All findings below were verified directly in the repo (2026-08-18). See `report_deepseek.md` for the full deep analysis.
 
-Best configuration (time window = 30 min):
+### 2.1 Working tree (uncommitted)
 
-| Held-Out Event | Macro-F1 | Accuracy | MAE | ECE |
-|----------------|----------|----------|-----|-----|
-| charliehebdo | 0.477 | 0.497 | 1.713 | 0.069 |
-| ferguson | 0.481 | 0.502 | 2.001 | 0.165 |
-| germanwings-crash | 0.537 | 0.586 | 1.286 | 0.192 |
-| ottawashooting | 0.488 | 0.509 | 1.048 | 0.080 |
-| sydneysiege | 0.464 | 0.482 | 1.155 | 0.072 |
-| **Average** | **0.489** | **0.515** | **1.441** | **0.116** |
+- **24 modified files** — merge work not yet committed (API, config, pipeline, RAG, tests, docs).
+- **7 deleted files** under `docs/` (archived/relocated, appears intentional).
+- **13+ untracked** — `frontend/`, `web/`, `api/routes/stats.py`, `docs/{deployment,merge,todos}.md`, root `TEAMMATES.md`, `run.md`, `skills2use.md`, `node_modules/`, `package*.json`, `.continue/`.
 
-> [!NOTE]
-> These are the centroid-classifier baseline numbers. The TGN should improve on these once wired in.
+### 2.2 Issues (severity-ranked)
 
-### 2.2 Platform Test Suite Status
-
-- 71 tests, all passing (mock-based, no network required)
-- Tests cover: pipeline scoring, RAG fallback, language detection, API routes, deduplication
-- All external services mocked via `conftest.py`
-
-### 2.3 Key Artifacts
-
-| File | Status |
-|------|--------|
-| `data/processed/baseline_metrics.json` | âœ… Produced (30 LOEO results) |
-| `data/processed/pheme_cache.pkl` | âœ… 5,802 threads, 103K events |
-| `capstone/tests/conftest.py` | âœ… Full mock infrastructure |
+| ID | Issue | Evidence |
+|----|-------|----------|
+| I-1 🔴 | Live temporal score is heuristic, labelled "TGNN Score" in UI | `ml/temporal/inference.py` (deterministic features); dashboard label |
+| I-2 🔴 | No trained content classifier; caps/exclamation fallback | `models/detector.py` ContentScorer; `TEAMMATES.md` Task 2 not done |
+| I-3 🟠 | RAG verdict extraction is keyword heuristics | `rag/ingester.py` `extract_verdict()` |
+| I-4 🟠 | `configs/` deleted but referenced | `ml/temporal/*.py` + `scripts/train_baseline.py` fall back silently |
+| I-5 🟠 | Duplicate nested dirs + stray npm artifacts | `frontend/frontend/`, `web/web/`, root `node_modules/`, root `package*.json` |
+| I-6 🟠 | Synchronous `requests` in dashboard | `dashboard/streamlit_app.py` |
+| I-7 🟡 | `.coverage`, `coverage.xml` tracked | repo root |
+| I-8 🟡 | Topic tags keyword-based; MuRIL "Phase 6" never done | `models/detector.py`, `rag/ingester.py` |
+| I-9 🟡 | Social data blind spots (Twitter/Telegram/WhatsApp) documented | `sources/`, `docs/deployment.md` |
+| I-10 🟡 | `SourceScorer` averages credibility unweighted | `models/detector.py` |
+| I-11 🟡 | CIB detection uses connected components, not Louvain | `actors/cluster.py` |
+| I-12 🟡 | CI may fail: runner has no Postgres/Qdrant | `.github/workflows/ci.yml` |
+| I-13 🟡 | Frontend serves from pre-built `dist/`; rebuild process undocumented | `frontend/`, `README` |
 
 ---
 
-## 3. Architecture Decision Records
+## 3. Guiding Principles & Operating Rules
 
-### ADR-1: Unified Base = `capstone/`
-- **Context**: Two codebases with complementary strengths
-- **Decision**: Use `capstone/` as base; relocate root ML into `capstone/ml/`
-- **Rationale**: Teammate's architecture already has integration stubs; relocating ML is simpler than rebuilding the production scaffolding
+Every iteration on this repo MUST follow these rules (re-stated from `AGENTS.md` and `skills2use.md`):
 
-### ADR-2: ML Code Goes into `capstone/ml/` Not `capstone/models/`
-- **Context**: `capstone/models/` already contains `detector.py` (the fusion engine)
-- **Decision**: Create a new top-level `capstone/ml/` package for all research code
-- **Rationale**: Clean separation between "scoring/detection" (existing `models/`) and "ML training/inference" (new `ml/`)
-
-### ADR-3: Root `graph_builder/` Maps to `capstone/graph/`
-- **Context**: `capstone/graph/` is an empty placeholder package
-- **Decision**: Relocate `graph_builder/` into `capstone/graph/`
-- **Rationale**: Teammate anticipated this exact placement
-
-### ADR-4: Root `coordination/` Maps to `capstone/actors/`
-- **Context**: `capstone/actors/` is an empty placeholder package; coordination detection identifies "actor clusters" (coordinated accounts)
-- **Decision**: Relocate `coordination/` into `capstone/actors/`
-- **Rationale**: The "actors" name aligns with the coordination cluster concept
-
-### ADR-5: Fallback-First Integration
-- **Context**: The ML pipeline requires PyTorch + PyG which may not be available in all environments
-- **Decision**: All ML integration points must have graceful fallback to existing heuristics
-- **Rationale**: The platform must remain functional even without GPU/PyTorch
-
-### ADR-6: Import Scheme = Relative Within `capstone/`
-- **Context**: Root code uses `netsentry.*` imports; capstone uses bare module names
-- **Decision**: All relocated code will use bare imports matching capstone convention (e.g., `from ml.temporal.tgn import TGNEncoder`)
-- **Rationale**: Capstone runs with `capstone/` as the Python path root
-
-### ADR-7: Full CUDA PyTorch (GTX 1650)
-- **Context**: Available hardware is an NVIDIA GTX 1650 (4 GB VRAM, Turing, CC 7.5)
-- **Decision**: Install full CUDA torch via `pip install torch --index-url https://download.pytorch.org/whl/cu121`
-- **Rationale**: PHEME graphs are small (hundreds of nodes/edges per thread); TGNEncoder + MultiTaskHead fit comfortably in 4 GB VRAM. GPU acceleration meaningfully speeds up training. CPU-only fallback is unnecessary given available hardware.
-
-### ADR-8: Root Cleanup â†’ `docs/` Archive
-- **Context**: After merge, `src/netsentry/` and root `tests/` become dead code, but research docs (approach.md, progress.md, baseline metrics) have historical value
-- **Decision**: Move all root-level research and planning docs into a `docs/` directory. Delete `src/netsentry/` and root `tests/` after merge validation. Keep `AGENTS.md`, `README.md`, and `skills2use.md` at root.
-- **Rationale**: Clean project root while preserving the paper trail for anyone onboarding. Directory structure after cleanup:
-  ```
-  capstone/           â† unified codebase (all code)
-  docs/               â† research & project history
-  â”œâ”€â”€ approach.md
-  â”œâ”€â”€ PLAN.md
-  â”œâ”€â”€ progress.md
-  â”œâ”€â”€ baseline_metrics.json
-  â”œâ”€â”€ todo.md
-  â”œâ”€â”€ steps.md
-  â””â”€â”€ status.md
-  AGENTS.md           â† agent instructions (root)
-  README.md           â† project overview (root)
-  skills2use.md       â† agent toolkit (root)
-  ```
-
-### ADR-9: Dual Config Format (YAML + Env Vars)
-- **Context**: Root uses YAML for ML experiment config; capstone uses env vars for runtime/deployment config
-- **Decision**: Keep both. YAML (`configs/ml_default.yaml`) for ML experiment parameters (time windows, virality bins). Env vars (`config/settings.py`) for platform runtime (API keys, DB URLs, weights, thresholds).
-- **Rationale**: They serve different purposes. ML config is versioned with code and shared across experiments. Platform config changes per environment. Forcing ML config into env vars would be awkward and non-standard.
+1. **Plan first.** Read `AGENTS.md`, `.github/copilot-instructions.md`, `docs/approach.md`, `docs/progress.md`, and this file before starting any task.
+2. **Test-first.** Write/update tests in `tests/` that capture the expected behavior BEFORE implementing. Confirm they fail, then implement, then confirm they pass.
+3. **95% rule.** Do not change a file unless you are ≥95% sure. Otherwise stop and ask.
+4. **Fallback-first.** Any ML/service integration MUST degrade to the existing heuristic without crashing (the platform's founding mandate).
+5. **Frozen contracts.** Do not change score weights (0.35/0.20/0.30/0.15), `DetectionResult` fields, or the public serializer schema without explicit approval.
+6. **Docs stay current.** Update `docs/progress.md` after every completed task and `docs/todos.md` after every completed phase. Never finish a session with a stale doc.
+7. **One phase at a time.** Complete a phase's exit criteria before starting the next. Phases B, C, D may partially overlap only with explicit sign-off.
+8. **Evidence over assertion.** Every change that affects scoring must be backed by a test or a metrics file in `data/processed/`.
 
 ---
 
-## 4. Integration Surface Map
-
-This section maps every root module to its exact integration point in the teammate's code.
-
-### 4.1 Direct Slot-In Integrations (Already Anticipated)
-
-| Root Module | Target Location | Integration Point | Evidence |
-|-------------|----------------|-------------------|----------|
-| `models/tgn.py` (TGNEncoder) | `capstone/ml/temporal/tgn.py` | `TemporalScorer.score()` in `detector.py` | Comment: "Phase 5 wires in the TGNN score" |
-| `models/heads.py` (MultiTaskHead) | `capstone/ml/temporal/heads.py` | `DetectionResult.tgnn_score` and `.virality_score` | Fields exist, defaulting to `None` |
-| `graph_builder/graph_builder.py` | `capstone/graph/builder.py` | `GraphStoreWriter` in `twitter_stream.py` | Writer exists, builder is the missing producer |
-| `coordination/cluster.py` | `capstone/actors/cluster.py` | `DetectionResult.cib_detected` and `.actor_cluster_id` | Fields exist, defaulting to `False`/`None` |
-| `models/baseline.py` | `capstone/ml/temporal/baseline.py` | `TemporalScorer.score()` fallback | Used when TGN is unavailable |
-
-### 4.2 Data Format Bridge Points
-
-| Root Data Structure | Capstone Equivalent | Bridge Needed? |
-|--------------------|--------------------|----------------|
-| PHEME event dict `{events, event_name, veracity}` | `NewsItem` dataclass | YES â€” adapter function |
-| Graph dict `{nodes, edges}` | `UserNode`, `NewsNode`, `ShareEdge` | YES â€” adapter function |
-| Trace dict `{user_id, url_hashes, ...}` | No equivalent yet | NO â€” new feature |
-| Feature vector (14-dim float dict) | No equivalent yet | NO â€” consumed internally by ML |
-
-### 4.3 Config Bridge Points
-
-| Root Config | Capstone Config | Resolution |
-|------------|----------------|------------|
-| `configs/default.yaml` (time/count windows, virality bins) | `config/settings.py` (env vars) | Add YAML loader or convert to env vars |
-| No API config | `config/settings.py` (weights, thresholds) | Keep existing; ML config is separate |
-| PHEME dataset paths | No dataset paths | Add to config under `ML_*` prefix |
-
----
-
-## 5. Phase 0: Pre-Flight Checks
-
-**Goal**: Verify current state is stable before making any changes.
-
-### Tasks
-
-| ID | Task | Qualifying Criteria | Status |
-|----|------|---------------------|--------|
-| P0.1 | Git commit all current work | Clean `git status` | â˜ |
-| P0.2 | Run root tests: `python -m unittest discover -s tests` | 15+ pass, 0 fail | â˜ |
-| P0.3 | Run capstone tests: `cd capstone && python -m pytest tests/ -v` | 71 pass, 0 fail | â˜ |
-| P0.4 | Verify `baseline_metrics.json` exists and is valid JSON | File loads, has 30 results + 6 summaries | â˜ |
-| P0.5 | Verify `pheme_cache.pkl` exists | File present, >0 bytes | â˜ |
-| P0.6 | Create a `pre-merge` git tag | `git tag pre-merge` succeeds | â˜ |
-
-### Exit Criteria
-All 6 tasks green. If any fail, fix before proceeding.
-
----
-
-## 6. Phase 1: Dependency Unification
-
-**Goal**: Single virtual environment runs both PyTorch and FastAPI.
-
-### Tasks
-
-| ID | Task | Qualifying Criteria | Status |
-|----|------|---------------------|--------|
-| P1.1 | Audit root `pyproject.toml` deps | List all root-only deps | â˜ |
-| P1.2 | Audit capstone deps (from imports) | List all capstone-only deps | â˜ |
-| P1.3 | Create unified `capstone/requirements.txt` or update `pyproject.toml` | Contains all deps from both | â˜ |
-| P1.4 | Install unified deps in capstone venv | `pip install -r requirements.txt` exits 0 | â˜ |
-| P1.5 | Smoke-test: `python -c "import torch, fastapi, torch_geometric"` | No ImportError | â˜ |
-| P1.6 | Re-run capstone tests with new deps | 71 pass | â˜ |
-
-### Dependency Inventory
-
-**Root-only** (must add to capstone):
-- `torch` (PyTorch)
-- `torch_geometric` (PyG)
-- `scikit-learn`
-- `networkx`
-- `pyyaml`
-
-**Capstone-only** (already present):
-- `fastapi`, `uvicorn`, `pydantic`
-- `sqlalchemy`, `asyncpg` (Postgres)
-- `redis`, `qdrant-client`
-- `aiohttp`, `feedparser`
-- `streamlit`, `plotly`
-- `sentence-transformers`
-- `python-dotenv`
-- `groq`
-
-**Shared**:
-- `numpy`, `logging`, `json`, `datetime` (stdlib)
-
-### Install Command (Approved)
-```bash
-pip install torch --index-url https://download.pytorch.org/whl/cu121
-pip install torch-geometric torch-scatter torch-sparse -f https://data.pyg.org/whl/torch-2.x.x+cu121.html
-```
-> Hardware: GTX 1650 (4 GB VRAM, CC 7.5) â€” fully supported.
-
-### Edge Cases
-- `torch-geometric` requires specific CUDA torch version matching â€” use the cu121 index
-- `scikit-learn` version must be compatible with both projects
-- If running in CI without GPU, tests using TGN should be skipped via `@unittest.skipUnless(HAS_TORCH)`
-
----
-
-## 7. Phase 2: Code Relocation
-
-**Goal**: Move all root ML code into `capstone/` directory structure without breaking imports.
-
-### Target Directory Mapping
+## 4. Roadmap Overview
 
 ```
-src/netsentry/models/tgn.py         â†’ capstone/ml/temporal/tgn.py
-src/netsentry/models/heads.py       â†’ capstone/ml/temporal/heads.py
-src/netsentry/models/baseline.py    â†’ capstone/ml/temporal/baseline.py
-src/netsentry/data_pipeline/        â†’ capstone/ml/data/
-src/netsentry/eval/                 â†’ capstone/ml/eval/
-src/netsentry/graph_builder/        â†’ capstone/graph/builder.py
-src/netsentry/coordination/         â†’ capstone/actors/
-configs/default.yaml                â†’ capstone/configs/ml_default.yaml
-scripts/train_baseline.py           â†’ capstone/scripts/train_baseline.py
+Phase A (Housekeeping) ──► Phase B (Honesty & Accuracy) ──► Phase C (ML Hardening) ──► Phase D (Delivery Polish)
+   low risk / fast             medium risk / high value        medium risk                delivery / demo
 ```
 
-### Tasks
-
-| ID | Task | Qualifying Criteria | Status |
-|----|------|---------------------|--------|
-| P2.1 | Create `capstone/ml/__init__.py` | File exists | â˜ |
-| P2.2 | Create `capstone/ml/temporal/__init__.py` | File exists | â˜ |
-| P2.3 | Create `capstone/ml/data/__init__.py` | File exists | â˜ |
-| P2.4 | Create `capstone/ml/eval/__init__.py` | File exists | â˜ |
-| P2.5 | Copy `models/tgn.py` â†’ `ml/temporal/tgn.py` | File identical minus imports | â˜ |
-| P2.6 | Copy `models/heads.py` â†’ `ml/temporal/heads.py` | File identical minus imports | â˜ |
-| P2.7 | Copy `models/baseline.py` â†’ `ml/temporal/baseline.py` | File identical minus imports | â˜ |
-| P2.8 | Copy `data_pipeline/*.py` â†’ `ml/data/*.py` (6 files) | All files present | â˜ |
-| P2.9 | Copy `eval/*.py` â†’ `ml/eval/*.py` (4 files) | All files present | â˜ |
-| P2.10 | Copy `graph_builder/graph_builder.py` â†’ `graph/builder.py` | File present | â˜ |
-| P2.11 | Copy `coordination/*.py` â†’ `actors/` (2 files) | Both files present | â˜ |
-| P2.12 | Copy `configs/default.yaml` â†’ `configs/ml_default.yaml` | File present | â˜ |
-| P2.13 | Copy `scripts/train_baseline.py` â†’ `scripts/train_baseline.py` | File present | â˜ |
-
-### Import Rewrite Rules
-
-All `netsentry.*` imports must be rewritten:
-
-| Old Import | New Import |
-|-----------|-----------|
-| `netsentry.models.tgn` | `ml.temporal.tgn` |
-| `netsentry.models.heads` | `ml.temporal.heads` |
-| `netsentry.data_pipeline.*` | `ml.data.*` |
-| `netsentry.eval.*` | `ml.eval.*` |
-| `netsentry.graph_builder.graph_builder` | `graph.builder` |
-| `netsentry.coordination.*` | `actors.*` |
-
-### Tasks (Import Rewrites)
-
-| ID | Task | Qualifying Criteria | Status |
-|----|------|---------------------|--------|
-| P2.14 | Rewrite imports in `ml/temporal/tgn.py` | No `netsentry` references | â˜ |
-| P2.15 | Rewrite imports in `ml/temporal/baseline.py` | No `netsentry` references (this file has the most internal imports) | â˜ |
-| P2.16 | Rewrite imports in `ml/temporal/heads.py` | No `netsentry` references | â˜ |
-| P2.17 | Rewrite imports in all `ml/data/*.py` | No `netsentry` references | â˜ |
-| P2.18 | Rewrite imports in all `ml/eval/*.py` | No `netsentry` references | â˜ |
-| P2.19 | Rewrite imports in `graph/builder.py` | No `netsentry` references | â˜ |
-| P2.20 | Rewrite imports in `actors/*.py` | No `netsentry` references | â˜ |
-| P2.21 | Rewrite imports in `scripts/train_baseline.py` | No `netsentry` references | â˜ |
-| P2.22 | Verify: `grep -r "netsentry" capstone/` returns 0 hits | No stale references | â˜ |
-
-### Exit Criteria
-- All files relocated
-- Zero `netsentry` references in `capstone/`
-- `python -c "from ml.temporal.tgn import TGNEncoder"` succeeds from `capstone/` directory
+Dependency rule: **A must complete before B** (clean baseline to commit against). **C and D depend on B** (no ML work on a dishonest base). Each phase below lists: Goal, Why, Prerequisites, Task table (ID / Task / How to do it / Success criteria / If it fails), and Exit criteria.
 
 ---
 
-## 8. Phase 3: Test Consolidation
+## 5. Phase A — Housekeeping
 
-**Goal**: Merge the 7 root test files into capstone's pytest suite and achieve 100% pass.
+**Goal:** A clean, committed, unambiguous working tree. **Why:** every later change must be reviewable against a known baseline, and the viva reviewer should not see duplicate dirs or stray npm files.
 
-### Tasks
+**Prerequisites:** none.
 
-| ID | Task | Qualifying Criteria | Status |
-|----|------|---------------------|--------|
-| P3.1 | Create `capstone/tests/ml/` directory and `__init__.py` | Directory exists | â˜ |
-| P3.2 | Port `test_baseline_features.py` â†’ `tests/ml/test_baseline_features.py` | Imports updated | â˜ |
-| P3.3 | Port `test_coordination_and_virality.py` â†’ `tests/ml/test_coordination_and_virality.py` | Imports updated | â˜ |
-| P3.4 | Port `test_current_state.py` â†’ `tests/ml/test_current_state.py` | Imports updated | â˜ |
-| P3.5 | Port `test_loeo_and_traces.py` â†’ `tests/ml/test_loeo_and_traces.py` | Imports updated | â˜ |
-| P3.6 | Port `test_temporal_adapter.py` â†’ `tests/ml/test_temporal_adapter.py` | Imports updated | â˜ |
-| P3.7 | Port `test_tgn_model.py` â†’ `tests/ml/test_tgn_model.py` | Imports updated, remove sys.path hack | â˜ |
-| P3.8 | Port `test_project_docs.py` â†’ `tests/ml/test_project_docs.py` | Imports updated | â˜ |
-| P3.9 | Remove `ROOT_DIR` / `sys.path.insert` hacks from all ported tests | No sys.path manipulation | â˜ |
-| P3.10 | Run full suite: `cd capstone && python -m pytest tests/ -v` | 88+ pass, 0 fail | â˜ |
+| ID | Task | How to do it (step-by-step) | Success criteria | If it fails |
+|----|------|------------------------------|------------------|-------------|
+| A-1 | Inspect nested duplicate dirs | Run `Get-ChildItem frontend/frontend, web/web -Recurse` and diff against the parent copies (`Compare-Object` on file lists). Confirm the nested copies are byte-identical or stale before deleting. | Diff result documented; nested dirs removed via `git rm -r frontend/frontend web/web` | If the nested copies differ meaningfully, stop and ask the team which copy is canonical before deleting |
+| A-2 | Remove stray root npm artifacts | Verify root `package.json`/`package-lock.json`/`node_modules/` are not referenced by any build script (`npm run build` belongs to `frontend/`). Then `git rm` the tracked ones and delete `node_modules/` (untracked). | Root `git status` no longer lists them; `frontend/` build still works | If a script references root package files, restore them and instead fix the reference |
+| A-3 | Gitignore coverage artifacts | Add `.coverage`, `coverage.xml` to `.gitignore`; `git rm --cached` them (keep local copies). | `git status` clean of coverage files; `.gitignore` updated | If someone wants coverage history, keep committed instead and skip this task |
+| A-4 | Review & commit the uncommitted change-set | 1. `git diff --stat` to list all 24 modified + deletions. 2. Read each diff to confirm it matches the merge intent (API, RAG, config, tests). 3. If satisfied, `git add -A` and commit with a message like `feat: complete Nitin merge (stats API, Fact Crescendo, React frontend, docs)`. 4. Optionally create tag `nitin-merge`. | Clean `git status`; single coherent commit; tests still pass | If any diff is unexpected, split into separate commits or revert the suspicious file with `git checkout -- <file>` before committing |
+| A-5 | Reconcile `TEAMMATES.md` | Pick ONE canonical location (root, per the merge). Remove the stale `docs/TEAMMATES.md` entry if it reappears; keep root `TEAMMATES.md`. Update `README.MD` repo-layout block to match reality. | Exactly one `TEAMMATES.md`; README layout matches `git ls-files` | If team prefers `docs/`, move root copy there and update references |
+| A-6 | Restore `.github/copilot-instructions.md` reference in README | Confirm the file exists (it does — verified). Re-add it to the README "Agent Workflow" section if missing. | README lists all 4 instruction files; link resolves | If the file is later removed, update README again |
 
-### Test Import Rewrite Pattern
-
-Old (root tests):
-```python
-ROOT_DIR = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT_DIR / "src"))
-from netsentry.models.tgn import TGNEncoder
-```
-
-New (capstone tests):
-```python
-from ml.temporal.tgn import TGNEncoder
-```
-
-### Exit Criteria
-- All tests under `capstone/tests/` (both original and ported)
-- Combined pass count â‰¥ 88
-- No `sys.path` hacks remain
+**Exit criteria (all must hold):**
+- [ ] `git status` clean (no untracked/modified/deleted without intent)
+- [ ] No `frontend/frontend/` or `web/web/` directories
+- [ ] No root `node_modules/` or root `package*.json`
+- [ ] `.coverage` / `coverage.xml` gitignored
+- [ ] `python -m pytest tests/ -q` → 120 passed, 0 failed
+- [ ] `docs/progress.md` updated with Phase A results
 
 ---
 
-## 9. Phase 4: Scoring Pipeline Integration
+## 6. Phase B — Honesty & Accuracy
 
-**Goal**: Wire `TGNEncoder` and `MultiTaskHead` into `FakeNewsDetector.detect()` through the `TemporalScorer`.
+**Goal:** Ensure the platform never overclaims. **Why:** at the viva, the dashboard's "TGNN Score" and the lack of a trained classifier are the two most likely attack points.
 
-This is the **core integration** â€” the entire reason for the merge.
+### B-1 Decision gate (must be resolved first)
 
-### 4.1 Current State of TemporalScorer
+| Option | Description | Effort | Recommended |
+|--------|-------------|--------|-------------|
+| B-1a | Wire the trained TGN into `ml/temporal/inference.py` so `tgnn_score`/`virality_score` come from the model | Medium–High (training + serving + tests) | Yes, if ≥4 sessions remain before viva |
+| B-1b | Rename the public field/UI label to "Temporal Risk Score" and document the heuristic honestly | Low | Fallback — do this if time is short |
 
-The existing heuristic in `detector.py` (lines 145â€“174):
-```python
-class TemporalScorer:
-    """Phase 5 (graph infrastructure) wires in the TGNN score."""
-    async def score(self, cluster: StoryCluster) -> float:
-        # Simple burst-ratio heuristic
-        spread_rate = total_spread / (window_seconds / 3600)
-        return min(spread_rate / 500, 1.0)
-```
+**Decision criteria:** If `data/processed/tgn_metrics.json` does not exist yet and training cannot be completed and validated in the remaining time, choose **B-1b**. If metrics exist and the TGN shows Macro-F1 above the baseline (0.489 avg), choose **B-1a**. Record the decision in `docs/progress.md` with reasoning.
 
-### 4.2 Target State
+### B-2 Tasks (applicable to whichever option is chosen)
 
-```python
-class TemporalScorer:
-    def __init__(self):
-        self._model = None  # lazy-loaded TGN
-    
-    def _get_model(self):
-        if self._model is None:
-            try:
-                from ml.temporal.tgn import TGNEncoder
-                self._model = TGNEncoder(...)
-                # load pretrained weights if available
-            except Exception:
-                self._model = False  # sentinel: don't retry
-        return self._model or None
-    
-    async def score(self, cluster: StoryCluster) -> float:
-        model = self._get_model()
-        if model is not None:
-            # Build temporal graph from cluster items
-            # Run TGN inference
-            # Return ML-based temporal score
-            ...
-        # Fallback: existing heuristic
-        return self._heuristic_score(cluster)
-```
+| ID | Task | How to do it (step-by-step) | Success criteria | If it fails |
+|----|------|------------------------------|------------------|-------------|
+| B-2 | Produce honest temporal score | **B-1a path:** 1. Run `python scripts/train_tgn.py` → write `data/processed/tgn_metrics.json`. 2. Add a `model_path` loader to `ml/temporal/inference.py` that loads trained weights when present. 3. Add tests: `test_inference_uses_model_when_available` + `test_inference_falls_back`. **B-1b path:** 1. Rename `tgnn_score` label in `dashboard/streamlit_app.py` + React `frontend/src/*` to "Temporal Risk". 2. Update serializer docstring + README + `docs/deployment.md`. 3. Add a test asserting the API field name/semantics. | Temporal score demonstrably ML-backed (B-1a) or honestly labelled (B-1b); tests pass; UI reflects reality | If TGN training underperforms or crashes, fall back to B-1b (rename) — do not ship an overclaim |
+| B-3 | Train content classifier | 1. Collect data per `TEAMMATES.md` Task 1 into `data/datasets/combined_train.csv` (text,label,language,source_dataset; labels `fake`/`real`). 2. Create `models/train_classifier.py`: load `paraphrase-multilingual-MiniLM-L12-v2`, embed, train `sklearn.linear_model.LogisticRegression`, save to `models/trained/content_classifier.joblib`. 3. Wire into `models/detector.py` `ContentScorer.score()` — use classifier probability of fake when RAG returns no signal and a model exists. 4. Keep the heuristic as last-resort. 5. Add tests: `test_classifier_path`, `test_classifier_missing_model_falls_back`. | `content_classifier.joblib` exists; classifier used when available; all fallbacks intact; tests pass | If no dataset is ready, implement the code path with a `None`-model guard (falls back to heuristic) and mark the data task as a blocker in `progress.md` |
+| B-4 | Improve RAG verdict extraction | Replace `extract_verdict()` keyword matching in `rag/ingester.py` with a small rules+LLM hybrid: keep keyword signals for speed, add a Groq fallback for ambiguous titles when `GROQ_API_KEY` is set. Add tests for EN/HI and ambiguous cases. | Verdict accuracy improved (spot-check 20 recent items); existing ingest tests still pass | If Groq is unavailable, keep keyword path — do not let ingestion fail |
 
-### Tasks
-
-| ID | Task | Qualifying Criteria | Status |
-|----|------|---------------------|--------|
-| P4.1 | Create `capstone/ml/temporal/inference.py` â€” wraps TGNEncoder for production use | Has `predict(graph_dict) â†’ (tgnn_score, virality_class, time_to_peak)` | â˜ |
-| P4.2 | Create `capstone/ml/adapters.py` â€” bridges `NewsItem`/`StoryCluster` to graph dict format | Has `cluster_to_graph(cluster) â†’ graph_dict` | â˜ |
-| P4.3 | Modify `TemporalScorer.__init__()` to lazy-load ML model | Model loaded on first call | â˜ |
-| P4.4 | Modify `TemporalScorer.score()` to call ML model with fallback | Returns ML score or heuristic | â˜ |
-| P4.5 | Modify `FakeNewsDetector.detect()` to populate `tgnn_score` and `virality_score` | Fields no longer `None` when ML available | â˜ |
-| P4.6 | Add test: `test_temporal_scorer_ml_path()` | Verifies ML score path with mock model | â˜ |
-| P4.7 | Add test: `test_temporal_scorer_fallback()` | Verifies heuristic when ML unavailable | â˜ |
-| P4.8 | Add test: `test_detection_result_tgnn_fields()` | `tgnn_score` and `virality_score` populated | â˜ |
-| P4.9 | Run full test suite | All pass | â˜ |
-
-### Edge Cases
-
-1. **No PyTorch installed** â†’ `_get_model()` returns None â†’ heuristic used â†’ fields stay None
-2. **No pretrained weights** â†’ Model produces random outputs â†’ Use heuristic until trained
-3. **Empty cluster** â†’ Guard with `if len(cluster.items) == 0: return 0.0`
-4. **Concurrent calls** â†’ Lazy init must be thread-safe (use `threading.Lock`)
+**Exit criteria (all must hold):**
+- [ ] Temporal score is either ML-backed or honestly named (decision recorded)
+- [ ] Content classifier path implemented with graceful fallback (trained model preferred, else heuristic)
+- [ ] RAG verdict extraction improved without breaking ingestion
+- [ ] All new tests pass; existing 120 still pass
+- [ ] `docs/progress.md`, `README.MD` updated to reflect the decision
 
 ---
 
-## 10. Phase 5: Coordination Detection Wiring
+## 7. Phase C — ML Hardening
 
-**Goal**: Wire `detect_coordination()` into the detection pipeline, populating `cib_detected` and `actor_cluster_id`.
+**Goal:** Strengthen the ML layer with evidence and standard techniques. **Why:** the capstone's novelty claim rests on the research ML; it should be defensible in Q&A.
 
-### Tasks
+**Prerequisites:** Phase B complete (decisions locked).
 
-| ID | Task | Qualifying Criteria | Status |
-|----|------|---------------------|--------|
-| P5.1 | Create `capstone/actors/detector.py` â€” wraps `detect_coordination()` for async use | Has `async detect_actors(items) â†’ list[dict]` | â˜ |
-| P5.2 | Create `capstone/actors/adapters.py` â€” bridges `NewsItem` spread data to event dicts | Has `items_to_events(items) â†’ list[dict]` | â˜ |
-| P5.3 | Add coordination call in `FakeNewsDetector.detect()` after score fusion | `cib_detected` and `actor_cluster_id` populated | â˜ |
-| P5.4 | Add test: `test_coordination_wiring()` | Verifies coordination fields populated | â˜ |
-| P5.5 | Run full test suite | All pass | â˜ |
+| ID | Task | How to do it (step-by-step) | Success criteria | If it fails |
+|----|------|------------------------------|------------------|-------------|
+| C-1 | Restore explicit ML config | Re-create `configs/ml_default.yaml` (time/count windows, virality quantiles, model dims) and have `ml/temporal/*.py` load it with defaults as fallback. Update `scripts/train_baseline.py` and `scripts/train_tgn.py` to reference it. | Config file exists; scripts load it; no silent default-dropping; tests pass | If YAML load is brittle, hard-code defaults in settings.py and keep the file as documentation |
+| C-2 | Louvain clustering upgrade | In `actors/cluster.py`, add a `method="louvain"` path using `networkx` (already a dependency) to replace connected components. Keep `method="components"` as default. Add tests comparing both on a small fixture. | Louvain path works; default behavior unchanged; tests pass | If Louvain degrades on sparse PHEME traces, keep connected components and document the trade-off |
+| C-3 | Benchmark heuristic vs TGN | Write `scripts/benchmark_temporal.py`: run both `TemporalInference` (heuristic) and the trained TGN on a held-out PHEME subset; write Macro-F1/MAE comparison to `data/processed/temporal_benchmark.json`. | Benchmark JSON produced; comparison table presentable in the report | If TGN path unusable, benchmark the heuristic against baseline metrics and document the ceiling |
+| C-4 | (Optional) MuRIL embedding path | Add a config flag + loader for `google/muril-base-cased` embeddings for Hindi/code-mixed, behind a feature flag so the default path is unchanged. | Flag works; Hindi scoring optional path; tests pass | If model too heavy (16GB RAM), keep MiniLM default and note the constraint |
+| C-5 | (Optional) Weighted SourceScorer | Change `SourceScorer.score()` to weight by per-source count and log the before/after on demo data. **Requires explicit approval** (touches frozen weights behaviour). | Behavior change validated; tests updated | If not approved, skip and note in progress.md |
 
----
-
-## 11. Phase 6: Graph Infrastructure Bridge
-
-**Goal**: Connect the root `graph_builder` module to the teammate's `GraphStoreWriter`.
-
-### Key Insight
-
-The teammate's `twitter_stream.py` already records `ShareEdge` objects to Neo4j. The root's `build_temporal_graph()` produces a graph dict from event lists. The bridge converts the graph dict format to/from the Neo4j schema.
-
-### Tasks
-
-| ID | Task | Qualifying Criteria | Status |
-|----|------|---------------------|--------|
-| P6.1 | Populate `capstone/graph/__init__.py` with public API | Exports `build_temporal_graph`, `extract_graph_features` | â˜ |
-| P6.2 | Create `capstone/graph/adapters.py` â€” converts between graph dict and UserNode/NewsNode/ShareEdge | Bidirectional conversion | â˜ |
-| P6.3 | Wire `score_tweet_stub()` in `twitter_stream.py` to use real `pipeline.process_item()` | Stub replaced | â˜ |
-| P6.4 | Add test: `test_graph_adapter_roundtrip()` | graph_dict â†’ nodes/edges â†’ graph_dict is lossless | â˜ |
-| P6.5 | Run full test suite | All pass | â˜ |
+**Exit criteria (all must hold):**
+- [ ] ML config explicit; no silent fallbacks
+- [ ] Louvain available as an option (or documented decision to skip)
+- [ ] Temporal benchmark evidence produced
+- [ ] Any optional tasks either done or explicitly deferred in `progress.md`
 
 ---
 
-## 12. Phase 7: Dashboard & UI Updates
+## 8. Phase D — Delivery Polish
 
-**Goal**: Expose new ML signals (TGNN score, virality, coordination) in the Streamlit dashboard.
+**Goal:** A one-command, reproducible demo and consistent documentation for the viva. **Why:** "works on my machine" is not acceptable in front of evaluators.
 
-### Tasks
+**Prerequisites:** Phases A–C complete (or C optionally deferred with sign-off).
 
-| ID | Task | Qualifying Criteria | Status |
-|----|------|---------------------|--------|
-| P7.1 | Add TGNN score gauge to story detail view | Gauge visible, shows 0.0â€“1.0 | â˜ |
-| P7.2 | Add virality classification badge (low/medium/high) | Color-coded badge | â˜ |
-| P7.3 | Add coordination alert banner | Shows "CIB Detected" when `cib_detected=True` | â˜ |
-| P7.4 | Add actor cluster detail expander | Shows cluster members and suspicion score | â˜ |
-| P7.5 | Update API serializer to include new fields | `to_public()` includes tgnn/virality/cib fields | â˜ |
-| P7.6 | Manual verification: run with `--seed-demo` and check dashboard | All widgets render | â˜ |
+| ID | Task | How to do it (step-by-step) | Success criteria | If it fails |
+|----|------|------------------------------|------------------|-------------|
+| D-1 | Dockerize the stack | Create `docker-compose.yml` with: `qdrant` (vector DB), `postgres` (optional), `redis` (optional), and `app` (FastAPI + pipeline, built from a `Dockerfile`). Use multi-stage build for the React `dist/`. Add `.dockerignore`. | `docker compose up` starts the API with seeded demo data; `/v1/health` → ok; dashboard reachable | If Docker unavailable, document the manual startup path in `docs/deployment.md` and provide a `scripts/demo.bat`/`.sh` |
+| D-2 | Verify React build pipeline | Run `npm install && npm run build` inside `frontend/`; confirm `dist/` regenerates and API serves `/` and `/evaluator`. | Fresh build served; no stale assets; frontend tests (if any) pass | If build breaks, fix frontend config (`vite.config.js`) or fall back to committed `dist/` |
+| D-3 | Smoke the full demo | Fresh env: start services, `python run.py --seed-demo`, POST 3 claims to `/v1/check` (EN fake, EN real, HI fake), GET `/v1/stories/top`, open Streamlit + React. Capture screenshots for the report. | All 5 steps succeed; screenshots saved under `docs/screenshots/` | Log each failure with repro steps; fix or document known-broken item |
+| D-4 | Update deployment + demo docs | Update `docs/deployment.md` with the Docker path and a "clean machine → live demo" runbook. Update README commands. | Runbook tested end-to-end by a fresh clone; README consistent | If runbook step fails, fix the step, not the doc |
+| D-5 | Final doc consistency sweep | Grep all docs for stale numbers (test count, field names, dir paths). Run `git grep` for removed references (`configs/default.yaml` usage, `docs/TEAMMATES.md`, `.github` mentions). | No stale references; all counts match `pytest --co` and `git ls-files` | Fix each mismatch individually; re-run sweep until clean |
 
----
-
-## 13. Phase 8: End-to-End Validation
-
-**Goal**: Validate the entire unified system works correctly.
-
-### Tasks
-
-| ID | Task | Qualifying Criteria | Status |
-|----|------|---------------------|--------|
-| P8.1 | Run all tests: `cd capstone && python -m pytest tests/ -v` | 95+ pass, 0 fail | â˜ |
-| P8.2 | Start server: `python run.py --seed-demo` | Server starts, 8 demo stories scored | â˜ |
-| P8.3 | Test API: `GET /v1/health` | Returns `{"status": "ok"}` | â˜ |
-| P8.4 | Test API: `GET /v1/stories/top` | Returns scored stories with tgnn fields | â˜ |
-| P8.5 | Test dashboard: `streamlit run dashboard/streamlit_app.py` | Renders without errors | â˜ |
-| P8.6 | Verify `DetectionResult` fields: `tgnn_score`, `virality_score`, `cib_detected` are non-None | Fields populated in API response | â˜ |
-| P8.7 | Run baseline training from capstone: `python scripts/train_baseline.py` | Produces metrics JSON | â˜ |
-| P8.8a | Create `docs/` directory and move `approach.md`, `PLAN.md`, `progress.md`, `todo.md`, `steps.md`, `status.md`, and a copy of `baseline_metrics.json` into it | `docs/` populated, root clean | â˜ |
-| P8.8b | Delete `src/netsentry/` directory | Directory removed | â˜ |
-| P8.8c | Delete root `tests/` directory | Directory removed | â˜ |
-| P8.8d | Delete root `configs/` directory (YAML copied into capstone earlier) | Directory removed | â˜ |
-| P8.8e | Keep `AGENTS.md`, `README.md`, `skills2use.md` at project root | Files present at root | â˜ |
-| P8.9 | Update all documentation (see Â§15) | All docs current | â˜ |
-| P8.10 | Final git commit and tag `post-merge` | Tag created | â˜ |
+**Exit criteria (all must hold):**
+- [ ] Single-command demo works (Docker or documented script)
+- [ ] React frontend rebuilt and served
+- [ ] Demo smoke test passes; screenshots captured
+- [ ] Docs consistent (no stale counts/refs)
 
 ---
 
-## 14. Risk Register
+## 9. Cross-Cutting: Documentation Maintenance Protocol
+
+**Rule: no task is "done" until its doc updates are done.** Follow this protocol every iteration.
+
+1. **Before starting any task**, open:
+   - `AGENTS.md` and `.github/copilot-instructions.md` (instructions)
+   - `docs/approach.md` (scope/decisions)
+   - `docs/progress.md` (current status)
+   - `docs/todos.md` (active checklist)
+   - This file (`docs/PLAN.md`) — the authoritative roadmap
+2. **After completing any task**:
+   - `docs/progress.md` — add a dated line under the current phase: what was done, evidence (test output, file paths), and what's next.
+   - `docs/todos.md` — mark the task `[x]` and move to the next open task. Keep the "currently working on" section at the top updated.
+   - If a decision changed (e.g., B-1b over B-1a), record it in `docs/PLAN.md` and `docs/progress.md` with the reasoning.
+3. **At every phase boundary**:
+   - Update the phase status table in `docs/progress.md`.
+   - Update the roadmap status markers in this file.
+   - Re-run `python -m pytest tests/ -q` and record the pass count.
+4. **At the end of every session** (even if interrupted):
+   - `git status` must be reviewed; any uncommitted change must have a corresponding progress note so the next session can resume (`gsd-resume-work` pattern).
+   - Never leave a stale `todos.md` (a task listed as open that is actually complete).
+
+---
+
+## 10. CI & Verification Strategy
+
+Current workflow (`.github/workflows/ci.yml`): runs on push to `main`/`arpan` and on PRs to `main`; executes smoke tests then the full suite with coverage on `ubuntu-latest`.
+
+| Gap | Fix |
+|-----|-----|
+| Runner has no Postgres/Qdrant/Groq | Tests must remain self-contained (they are — `conftest.py` mocks services). Verify after each change that no new test requires live services. |
+| CI only covers `main`/`arpan` | Add `pull_request` to the `push` branches list if you want branch-push CI: change `branches: ["main","arpan"]` → `branches: ["**"]` (or remove the filter). |
+| No frontend checks | Optionally add a `frontend` job: `npm ci && npm run build` on Node 20. |
+
+**Verification loop for every task in this plan:**
+1. Write/adjust tests → 2. confirm they fail → 3. implement → 4. run `python -m pytest tests/ -q` → 5. run lint if configured → 6. record result in `progress.md`.
+
+---
+
+## 11. Risk Register
 
 | Risk | Impact | Likelihood | Mitigation |
 |------|--------|------------|------------|
-| PyTorch + PyG version conflict with capstone deps | HIGH | MEDIUM | Test in isolated venv first; use CPU-only torch |
-| Root tests depend on `pheme_cache.pkl` with absolute paths | MEDIUM | HIGH | Update paths to be relative in ported tests |
-| `TemporalScorer` integration changes break existing 71 tests | HIGH | LOW | Fallback-first design; heuristic is default path |
-| Neo4j unavailable in dev environment | LOW | HIGH | `GraphStoreWriter` already has in-memory fallback |
-| Import rewrite misses a reference â†’ runtime ImportError | MEDIUM | MEDIUM | Automated grep check (P2.22) |
-| Large model files bloat git repo | MEDIUM | LOW | Keep model weights in `data/` (gitignored) |
+| TGN training underperforms baseline | HIGH (B-1a invalid) | MEDIUM | Pre-commit to B-1b fallback; benchmark before wiring in |
+| No dataset ready for classifier (Task 1) | HIGH (B-3 blocked) | MEDIUM | Implement code with `None`-model guard; mark blocker |
+| Docker not available on the machine | MEDIUM (D-1) | MEDIUM | Provide scripted manual startup; keep Streamlit/API commands in run.md |
+| CI breaks due to new deps (torch/PyG) | MEDIUM | LOW | Keep tests torch-independent via `@pytest.mark.skipif` on `HAS_TORCH` |
+| A task exceeds the 95% confidence rule | LOW | MEDIUM | Stop and ask; do not guess |
+| Scope creep (C-4/C-5 optional tasks) | MEDIUM | HIGH | Optional tasks are strictly time-boxed; defer with sign-off |
 
 ---
 
-## 15. Documentation Plan
+## 12. Rollback & Failure Handling
 
-These documents will be maintained throughout the merge:
+### 12.1 Per-task failure handling
+Every task in this plan has an explicit **"If it fails"** action (see each table). The general rule: **never leave the tree more broken than you found it** — revert the file(s) with `git checkout -- <file>` (or `git restore`), keep the progress note, and try the fallback path.
 
-| Document | Purpose | Update Frequency |
-|----------|---------|------------------|
-| `PLAN.md` (this file) | Master plan with task tracking | After each phase completion |
-| `progress.md` | Iteration log with progress bar | After every significant step |
-| `todo.md` | Active task checklist | Daily / per-task |
-| `steps.md` | Atomic execution log of changes made | Per-commit |
-| `status.md` | Quick snapshot of current state | At phase boundaries |
-| `approach.md` | Research decisions and system design | When design decisions change |
-| `skills2use.md` | Agent toolkit reference | When new tools are used |
+### 12.2 Baseline safety
+1. Before Phase A commits, tag the current state: `git tag pre-improvements`.
+2. After Phase A commit, the tree is clean and recoverable from `git reset --hard pre-improvements` if a later phase goes badly.
+3. Phases B–D each end with a commit and (optional) tag: `phase-b`, `phase-c`, `phase-d`.
 
----
-
-## 16. Rollback Strategy
-
-At any phase boundary, if tests are failing or the merge is going badly:
-
-1. `git stash` any uncommitted work
-2. `git checkout pre-merge` to return to the tagged stable state
-3. All root ML code remains intact in `src/netsentry/`
-4. All capstone code remains intact in `capstone/`
-
-**The root code is never deleted until Phase 8.8** (final cleanup after full validation).  
-Research docs are archived to `docs/` (ADR-8), not deleted.
+### 12.3 If the whole plan stalls
+- Re-read `docs/progress.md`; the last completed task defines the resume point.
+- Use the GSD workflow skills (`gsd-resume-work`, `gsd-progress`) to restore context.
+- Escalate any decision that changes frozen contracts (weights, serializer schema, `DetectionResult`) to the user/team — do NOT change them unilaterally.
 
 ---
 
-## Phase Dependency Graph
+## 13. Skills & MCP Utilization Map
 
-```mermaid
-graph TD
-    P0[Phase 0: Pre-Flight] --> P1[Phase 1: Dependencies]
-    P1 --> P2[Phase 2: Code Relocation]
-    P2 --> P3[Phase 3: Test Consolidation]
-    P3 --> P4[Phase 4: Scoring Integration]
-    P3 --> P5[Phase 5: Coordination Wiring]
-    P3 --> P6[Phase 6: Graph Bridge]
-    P4 --> P7[Phase 7: Dashboard]
-    P5 --> P7
-    P6 --> P7
-    P7 --> P8[Phase 8: E2E Validation]
-```
+Mapped from `skills2use.md` to this plan's phases:
 
-**Phases 4, 5, 6 are independent** and can be executed in parallel after Phase 3.
+| Plan element | Skill / MCP | Usage |
+|--------------|-------------|-------|
+| Phase A (git/cleanup) | `gsd-fast`, Serena MCP | Quick inline operations; precise cross-file symbol deletion |
+| Phase B-1a (wire TGN) | Serena MCP, Context7 (PyG/torch) | Cross-file edits; exact API lookups for `TGNEncoder`, `MultiTaskHead`, loading weights |
+| Phase B-3 (classifier) | Context7 (sentence-transformers, scikit-learn) | Correct `SentenceTransformer.encode` / `LogisticRegression` usage |
+| Phase B-4 / C-1 (RAG, config) | Context7 (feedparser, yaml) | Feed-parsing + config-loading API correctness |
+| Phase C-2 (Louvain) | Context7 (networkx) | `community_louvain` / `greedy_modularity_communities` API |
+| Phase D-1 (Docker) | Context7 (docker-compose) | Correct compose schema, multi-stage build |
+| Phase D-3 (demo) | `gsd-code-review`, `gsd-progress` | Pre-demo audit and status check |
+| Dashboard/React polish | design-taste-frontend, impeccable, ui-ux-pro-max, Refero, StitchMCP | UI critique + inspiration (only if time allows; Phase D) |
+| Full-stack implementation | DeepSeek V4 Flash (generation) + reasoning model (refactors) | Cost-effective split for high-volume work vs hard refactors |
 
 ---
 
-> **TOTAL TASKS: 76** (72 original + 4 from expanded P8.8)  
-> **Estimated effort: 4â€“6 focused sessions**  
-> **Decisions locked**: CUDA torch (ADR-7), docs/ archive (ADR-8), dual config (ADR-9)  
-> **Next action: Execute Phase 0 when ready**
+## 14. Final Success Criteria
+
+Checklist to validate before the viva:
+
+- [ ] **Repo clean**: `git status` clean; no duplicates; no stray artifacts; `.gitignore` correct.
+- [ ] **Tests**: 120+ pass with 0 failures (`python -m pytest tests/ -q`).
+- [ ] **Honesty**: every public field/UI label reflects what actually runs; decision B-1 recorded.
+- [ ] **Classifier**: `models/trained/content_classifier.joblib` exists (or code path ready with fallback + blocker noted).
+- [ ] **Evidence**: `data/processed/temporal_benchmark.json` (or equivalent) exists and is citable in the report.
+- [ ] **Reproducible demo**: single command starts API+dashboard+frontend; smoke test passes; screenshots captured.
+- [ ] **Docs consistent**: README, PLAN.md, progress.md, todos.md, deployment.md all match the codebase; no stale references.
+- [ ] **Report ready**: `report_deepseek.md` findings either fixed or explicitly accepted as known limitations.
+
+---
+
+> **TOTAL TASKS: ~22 across 4 phases** (A: 6, B: 4, C: 5, D: 5; optional items marked).
+> **Estimated effort: 6–10 focused sessions**.
+> **First action:** execute Phase A-1 (inspect duplicates) and Phase A-4 (commit the change-set), then update `docs/todos.md` + `docs/progress.md`.

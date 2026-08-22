@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Sach Check - Monitoring Dashboard</title>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Google Fonts: Oswald (Headers/Numbers), Space Mono (Labels), Inter (Body) -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&amp;family=Oswald:wght@400;500;700&amp;family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-surface": "#1c1b1b",
+                        "on-primary-fixed-variant": "#474646",
+                        "surface-bright": "#fdf8f8",
+                        "secondary-fixed": "#ffdbce",
+                        "on-tertiary-fixed": "#1c1b1a",
+                        "secondary-container": "#fc6c27",
+                        "primary-fixed": "#e5e2e1",
+                        "inverse-primary": "#c8c6c5",
+                        "tertiary": "#000000",
+                        "surface": "#fdf8f8",
+                        "on-tertiary-fixed-variant": "#484645",
+                        "surface-container-highest": "#e5e2e1",
+                        "on-secondary-fixed-variant": "#7e2c00",
+                        "error": "#ba1a1a",
+                        "error-container": "#ffdad6",
+                        "bg-sage": "#6b9f74",
+                        "tertiary-fixed": "#e6e1df",
+                        "tertiary-fixed-dim": "#cac6c4",
+                        "outline-variant": "#c4c7c7",
+                        "outline": "#747878",
+                        "on-primary-fixed": "#1c1b1b",
+                        "surface-container-high": "#ebe7e6",
+                        "surface-container-lowest": "#ffffff",
+                        "primary-container": "#1c1b1b",
+                        "on-secondary-fixed": "#370e00",
+                        "on-primary-container": "#858383",
+                        "on-background": "#1c1b1b",
+                        "on-primary": "#ffffff",
+                        "primary": "#000000",
+                        "on-secondary-container": "#5a1d00",
+                        "on-tertiary-container": "#868381",
+                        "surface-variant": "#e5e2e1",
+                        "tertiary-container": "#1c1b1a",
+                        "on-surface-variant": "#444748",
+                        "on-error-container": "#93000a",
+                        "on-tertiary": "#ffffff",
+                        "on-secondary": "#ffffff",
+                        "inverse-on-surface": "#f4f0ef",
+                        "inverse-surface": "#313030",
+                        "secondary": "#a63c00",
+                        "on-error": "#ffffff",
+                        "ink-muted": "rgba(20, 20, 20, 0.6)",
+                        "background": "#fdf8f8",
+                        "bg-stone": "#e4e3dc",
+                        "secondary-fixed-dim": "#ffb598",
+                        "surface-tint": "#5f5e5e",
+                        "surface-container": "#f1edec",
+                        "primary-fixed-dim": "#c8c6c5",
+                        "surface-dim": "#ddd9d8",
+                        "accent-rust": "#8e3e1c",
+                        "surface-container-low": "#f7f3f2"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "gutter": "1.5px",
+                        "padding-section": "4vw",
+                        "margin-page": "1vw",
+                        "border-width": "1.5px"
+                    },
+                    "fontFamily": {
+                        "stat-number": ["Oswald"],
+                        "display-xl-mobile": ["Oswald"],
+                        "headline-lg-mobile": ["Oswald"],
+                        "headline-lg": ["Oswald"],
+                        "display-xl": ["Oswald"],
+                        "body-md": ["Inter"],
+                        "label-mono": ["Space Mono"],
+                        "nav-link": ["Oswald"]
+                    },
+                    "fontSize": {
+                        "stat-number": ["80px", { "lineHeight": "1.0", "fontWeight": "500" }],
+                        "display-xl-mobile": ["56px", { "lineHeight": "0.9", "fontWeight": "500" }],
+                        "headline-lg-mobile": ["40px", { "lineHeight": "1.0", "fontWeight": "500" }],
+                        "headline-lg": ["128px", { "lineHeight": "0.9", "fontWeight": "500" }],
+                        "display-xl": ["224px", { "lineHeight": "0.85", "fontWeight": "500" }],
+                        "body-md": ["18px", { "lineHeight": "1.5", "fontWeight": "400" }],
+                        "label-mono": ["10px", { "lineHeight": "1.2", "letterSpacing": "0.2em", "fontWeight": "400" }],
+                        "nav-link": ["18px", { "lineHeight": "1.0", "fontWeight": "500" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        /* Custom scrollbar for brutalist feel */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #fdf8f8; border-left: 1.5px solid #000000; }
+        ::-webkit-scrollbar-thumb { background: #000000; }
+        ::-webkit-scrollbar-corner { background: #fdf8f8; }
+        
+        /* Utility for perfect circles */
+        .shape-circle { border-radius: 9999px; }
+        
+        /* Remove default input styles to rely on borders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            border: 1.5px solid #000;
+            height: 12px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 12px;
+            background: #000;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-background text-primary font-body-md flex h-screen overflow-hidden selection:bg-secondary-container selection:text-on-secondary-container">
+<!-- Shared Component: SideNavBar (Docked Left) -->
+<nav class="hidden lg:flex flex-col h-screen fixed left-0 top-0 pt-6 z-40 w-64 bg-background border-r-[1.5px] border-primary justify-between">
+<!-- Header -->
+<div>
+<div class="px-6 pb-6 border-b-[1.5px] border-primary">
+<div class="font-nav-link text-nav-link font-bold text-primary tracking-tight">NODE_CH_01</div>
+<div class="font-label-mono text-label-mono mt-1 text-on-surface-variant uppercase">STATUS: OPERATIONAL</div>
+</div>
+<!-- Navigation Links -->
+<ul class="flex-col w-full">
+<!-- Active Nav Item -->
+<li class="bg-primary text-on-primary font-bold px-6 py-4 flex items-center gap-3 border-b-[1.5px] border-primary cursor-pointer active:scale-95 transition-transform duration-75">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span>
+<span class="font-nav-link text-nav-link uppercase">DASHBOARD</span>
+</li>
+<!-- Inactive Nav Items -->
+<li class="text-primary hover:bg-surface-container-high px-6 py-4 flex items-center gap-3 border-b-[1.5px] border-primary cursor-pointer hover:bg-secondary-container hover:text-on-secondary-container transition-all active:scale-95 duration-75">
+<span class="material-symbols-outlined">analytics</span>
+<span class="font-nav-link text-nav-link uppercase">EVALUATOR</span>
+</li>
+<li class="text-primary hover:bg-surface-container-high px-6 py-4 flex items-center gap-3 border-b-[1.5px] border-primary cursor-pointer hover:bg-secondary-container hover:text-on-secondary-container transition-all active:scale-95 duration-75">
+<span class="material-symbols-outlined">inventory_2</span>
+<span class="font-nav-link text-nav-link uppercase">COLLECTIONS</span>
+</li>
+<li class="text-primary hover:bg-surface-container-high px-6 py-4 flex items-center gap-3 border-b-[1.5px] border-primary cursor-pointer hover:bg-secondary-container hover:text-on-secondary-container transition-all active:scale-95 duration-75">
+<span class="material-symbols-outlined">terminal</span>
+<span class="font-nav-link text-nav-link uppercase">SYSTEM_LOGS</span>
+</li>
+</ul>
+</div>
+<!-- Global Settings Panel (User Requested, placed in sidebar bottom) -->
+<div class="border-t-[1.5px] border-primary bg-surface-container-lowest">
+<div class="bg-primary text-on-primary px-4 py-2 font-label-mono text-label-mono uppercase flex justify-between">
+<span>GLB_SYS_CFG</span>
+<span class="material-symbols-outlined text-[14px]">settings</span>
+</div>
+<div class="p-6 flex flex-col gap-6">
+<!-- Language Target -->
+<div>
+<label class="font-label-mono text-label-mono uppercase block mb-2 text-on-surface-variant">Lang_Target</label>
+<div class="border-[1.5px] border-primary flex">
+<select class="w-full bg-transparent border-none text-body-md font-nav-link uppercase px-3 py-2 focus:ring-0 cursor-pointer appearance-none">
+<option>EN-US (Global)</option>
+<option>HI-IN (Indic)</option>
+<option>ES-ES (LatAm)</option>
+</select>
+</div>
+</div>
+<!-- Ingestion Volume -->
+<div>
+<div class="flex justify-between items-end mb-2">
+<label class="font-label-mono text-label-mono uppercase block text-on-surface-variant">Ingest_Vol</label>
+<span class="font-label-mono text-label-mono text-primary font-bold">MAX</span>
+</div>
+<input class="w-full" max="100" min="0" type="range" value="85"/>
+</div>
+<!-- Evaluator Mode Toggle -->
+<div class="flex items-center justify-between border-[1.5px] border-primary p-3">
+<span class="font-nav-link text-nav-link uppercase text-sm">Strict Mode</span>
+<button class="w-10 h-5 border-[1.5px] border-primary rounded-full relative cursor-pointer group flex items-center bg-bg-sage">
+<div class="w-3 h-3 bg-primary shape-circle absolute right-[3px] group-hover:scale-110 transition-transform"></div>
+</button>
+</div>
+</div>
+</div>
+</nav>
+<!-- Main Content Canvas -->
+<main class="ml-0 lg:ml-64 flex-1 flex flex-col h-screen bg-background relative z-0">
+<!-- Top Section / Branding Header -->
+<header class="border-b-[1.5px] border-primary px-margin-page py-6 lg:py-8 flex justify-between items-end">
+<div>
+<h1 class="font-display-xl-mobile lg:font-display-xl text-primary tracking-tighter uppercase leading-none">Sach Check</h1>
+<div class="font-label-mono text-label-mono text-on-surface-variant mt-2 flex gap-4">
+<span>// MONITORING DASHBOARD</span>
+<span class="hidden md:inline">LIVE FEED ACTIVE</span>
+</div>
+</div>
+<div class="hidden md:flex flex-col items-end">
+<span class="font-stat-number text-4xl leading-none text-primary">8,402</span>
+<span class="font-label-mono text-label-mono uppercase">CLAIMS SCANNED 24H</span>
+</div>
+</header>
+<!-- Main Tab Navigation -->
+<div class="flex border-b-[1.5px] border-primary w-full overflow-x-auto">
+<!-- Active Tab -->
+<button class="px-8 py-4 bg-primary text-on-primary font-nav-link text-nav-link uppercase border-r-[1.5px] border-primary whitespace-nowrap">
+                CLAIM CHECKER
+            </button>
+<!-- Inactive Tabs -->
+<button class="px-8 py-4 text-primary hover:bg-surface-container-high transition-colors font-nav-link text-nav-link uppercase border-r-[1.5px] border-primary whitespace-nowrap">
+                FLAGGED STORIES
+            </button>
+<button class="px-8 py-4 text-primary hover:bg-surface-container-high transition-colors font-nav-link text-nav-link uppercase border-r-[1.5px] border-primary whitespace-nowrap">
+                SYSTEM OVERVIEW
+            </button>
+</div>
+<!-- Scrollable Content Grid -->
+<div class="flex-1 overflow-y-auto w-full">
+<div class="grid grid-cols-1 xl:grid-cols-12 min-h-full h-full">
+<!-- Center Canvas: CLAIM CHECKER Panel -->
+<div class="xl:col-span-8 lg:border-r-[1.5px] border-primary p-margin-page flex flex-col gap-8">
+<!-- Input Section -->
+<section class="flex flex-col gap-4">
+<div class="flex justify-between items-end border-b-[1.5px] border-primary pb-2">
+<h2 class="font-headline-lg-mobile text-primary uppercase leading-none text-3xl">Input Source Data</h2>
+<span class="font-label-mono text-label-mono uppercase text-on-surface-variant">AWAITING_INPUT</span>
+</div>
+<div class="relative group">
+<textarea class="w-full min-h-[240px] bg-transparent border-[1.5px] border-primary p-6 font-body-md text-primary resize-y focus:outline-none focus:bg-surface-container-lowest transition-colors placeholder:font-label-mono placeholder:text-on-surface-variant" placeholder="&gt; PASTE URL OR RAW TEXT STRING HERE FOR ANALYSIS..."></textarea>
+<!-- Action Button Row -->
+<div class="flex border-[1.5px] border-t-0 border-primary bg-background">
+<div class="p-3 border-r-[1.5px] border-primary flex items-center justify-center w-14">
+<span class="material-symbols-outlined text-primary">link</span>
+</div>
+<button class="flex-1 bg-background text-primary hover:bg-primary hover:text-on-primary transition-colors font-nav-link text-nav-link uppercase tracking-wide py-3 px-6 text-left flex justify-between items-center group/btn">
+<span>Initiate Deep Scan</span>
+<span class="material-symbols-outlined group-hover/btn:translate-x-2 transition-transform">arrow_forward</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Results Panel -->
+<section class="flex flex-col flex-1 mt-4 border-[1.5px] border-primary bg-surface-container-lowest relative overflow-hidden">
+<!-- Decorative top bar -->
+<div class="h-2 w-full bg-secondary-container absolute top-0 left-0"></div>
+<div class="p-6 md:p-8 flex flex-col md:flex-row gap-8 items-start h-full pt-10">
+<!-- Left: Verdict & Metrics -->
+<div class="flex flex-col gap-6 min-w-[200px]">
+<div>
+<div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-1">VERDICT</div>
+<div class="font-nav-link text-nav-link font-bold text-4xl text-secondary-container uppercase leading-none tracking-tight">DETECTED:<br/>FALSE</div>
+</div>
+<div class="w-full h-[1.5px] bg-primary my-2"></div>
+<div>
+<div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-[-10px]">CONFIDENCE</div>
+<div class="font-stat-number text-stat-number text-primary">94<span class="text-4xl">%</span></div>
+</div>
+<div class="flex gap-2">
+<span class="px-2 py-1 bg-primary text-on-primary font-label-mono text-[10px] uppercase">SYNTACTIC</span>
+<span class="px-2 py-1 border-[1.5px] border-primary text-primary font-label-mono text-[10px] uppercase">SEMANTIC</span>
+</div>
+</div>
+<!-- Right: Detailed Analysis text -->
+<div class="flex-1 border-l-0 md:border-l-[1.5px] border-primary md:pl-8 pt-4 md:pt-0">
+<div class="flex justify-between items-center border-b-[1.5px] border-primary pb-2 mb-4">
+<span class="font-label-mono text-label-mono uppercase font-bold">ANALYSIS_LOG</span>
+<span class="font-label-mono text-label-mono uppercase text-on-surface-variant">T_STAMP: 14:02:55Z</span>
+</div>
+<div class="font-body-md text-primary leading-relaxed space-y-4">
+<p><span class="font-label-mono bg-surface-container-high px-1 mr-2">SYS.OUT</span> The core proposition conflicts with verified temporal data regarding the referenced event. Cross-referencing 4 primary Tier-1 node sources indicates a timeline divergence of approximately 48 hours.</p>
+<p><span class="font-label-mono bg-surface-container-high px-1 mr-2">IMG.CHK</span> Embedded media hashes flag against known manipulated databases (Ref: DB-77A). Artifacts detected near structural edges suggest generative fill intervention.</p>
+<p class="font-label-mono text-sm border-l-4 border-secondary-container pl-3 py-1 bg-surface-container-high">RECOMMENDATION: Flag for human review &amp; suppress algorithmic boosting.</p>
+</div>
+</div>
+</div>
+</section>
+</div>
+<!-- Right Sidebar: System Status / Credibility Index -->
+<div class="xl:col-span-4 bg-surface flex flex-col border-t-[1.5px] xl:border-t-0 border-primary min-h-[500px]">
+<!-- Header -->
+<div class="p-6 border-b-[1.5px] border-primary bg-primary text-on-primary">
+<h3 class="font-nav-link text-nav-link uppercase tracking-wide flex justify-between items-center">
+<span>Source Credibility Index</span>
+<span class="material-symbols-outlined text-[18px]">verified_user</span>
+</h3>
+<div class="font-label-mono text-label-mono mt-2 opacity-80">LIVE VOLUME METRICS</div>
+</div>
+<!-- Tier List -->
+<div class="flex-1 overflow-y-auto">
+<!-- T1 Row -->
+<div class="p-6 border-b-[1.5px] border-primary group hover:bg-surface-container-high transition-colors cursor-default">
+<div class="flex justify-between items-end mb-2">
+<span class="font-headline-lg-mobile text-3xl text-primary leading-none">T1</span>
+<span class="font-label-mono text-label-mono uppercase text-bg-sage font-bold">VERIFIED_AGENCY</span>
+</div>
+<div class="font-body-md text-on-surface-variant text-sm mb-4">Institutional grade sources, government feeds, primary databanks.</div>
+<div class="flex justify-between items-center bg-background border-[1.5px] border-primary p-2">
+<span class="font-label-mono text-label-mono uppercase">Vol_Processed</span>
+<span class="font-nav-link text-nav-link">1.2M</span>
+</div>
+</div>
+<!-- T2 Row -->
+<div class="p-6 border-b-[1.5px] border-primary group hover:bg-surface-container-high transition-colors cursor-default">
+<div class="flex justify-between items-end mb-2">
+<span class="font-headline-lg-mobile text-3xl text-primary leading-none">T2</span>
+<span class="font-label-mono text-label-mono uppercase text-primary font-bold">EST_MEDIA</span>
+</div>
+<div class="font-body-md text-on-surface-variant text-sm mb-4">Secondary reporting, established editorial boards, vetted syndicates.</div>
+<div class="flex justify-between items-center bg-background border-[1.5px] border-primary p-2">
+<span class="font-label-mono text-label-mono uppercase">Vol_Processed</span>
+<span class="font-nav-link text-nav-link">845K</span>
+</div>
+</div>
+<!-- T3 Row -->
+<div class="p-6 border-b-[1.5px] border-primary group hover:bg-surface-container-high transition-colors cursor-default bg-surface-container-highest">
+<div class="flex justify-between items-end mb-2">
+<span class="font-headline-lg-mobile text-3xl text-secondary-container leading-none">T3</span>
+<span class="font-label-mono text-label-mono uppercase text-secondary-container font-bold">UGC_HIGH_RISK</span>
+</div>
+<div class="font-body-md text-on-surface-variant text-sm mb-4">Social feeds, unverified blogs, anonymous aggregators. Highest manipulation risk.</div>
+<div class="flex justify-between items-center bg-background border-[1.5px] border-secondary-container p-2">
+<span class="font-label-mono text-label-mono uppercase text-secondary-container">Vol_Processed</span>
+<span class="font-nav-link text-nav-link text-secondary-container">3.4M</span>
+</div>
+</div>
+<!-- Mini Sys Code Row at bottom of sidebar -->
+<div class="flex justify-between border-y-[1.5px] border-primary py-2 px-6 bg-surface-container-lowest mt-auto">
+<span class="font-label-mono text-label-mono uppercase text-on-surface-variant">IDX_REF: 99.4A</span>
+<span class="font-label-mono text-label-mono uppercase text-on-surface-variant">SYNC_OK</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>
