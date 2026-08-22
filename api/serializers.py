@@ -9,6 +9,9 @@ Rules enforced here (never bypass):
     the weak-language honesty rule made visible to the outside world.
   - sources expose name + tier only, never internal source keys.
   - debug=True adds score_breakdown for evaluator/internal use.
+  - tgnn_score/virality_score are deterministic heuristic signals from
+    ml/temporal/inference.py (B-1b honesty contract) — NOT the trained TGN.
+    Consumers should display them as "Temporal Risk", not "TGNN Score".
 """
 
 from __future__ import annotations

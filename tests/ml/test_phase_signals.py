@@ -46,6 +46,19 @@ async def test_temporal_inference_zero_spread_is_valid() -> None:
     assert 0.0 <= signals.temporal_score <= 1.0
 
 
+@pytest.mark.asyncio
+async def test_temporal_inference_is_deterministic_heuristic() -> None:
+    """B-1b honesty contract: the live temporal score is a deterministic
+    heuristic (not the trained TGN), so the same cluster always yields the
+    same score and temporal_score is a stable alias of tgnn_score."""
+    inference = TemporalInference()
+    cluster = _cluster_with_spread(5)
+    first = await inference.score_cluster(cluster)
+    second = await inference.score_cluster(cluster)
+    assert first.tgnn_score == second.tgnn_score == first.temporal_score
+    assert first.virality_score == second.virality_score
+
+
 def test_graph_adapter_to_records_split_types() -> None:
     ts = datetime.now(timezone.utc)
     graph = {

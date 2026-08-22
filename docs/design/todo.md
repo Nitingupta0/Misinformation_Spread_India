@@ -1,0 +1,25 @@
+# Redesign Todo List
+
+- [ ] **Phase 1: Cleanup (Single Frontend Mandate)**
+  - [ ] Delete `dashboard/` completely.
+  - [ ] Delete `frontend/` completely.
+  - [ ] Clear legacy files in `web/` (`index.html`, `styles.css`, `app.js`).
+- [ ] **Phase 2: HTML/CSS Integration**
+  - [ ] Port `design/public_site.html` to `web/index.html`.
+  - [ ] Port `design/evaluator_view.html` to `web/evaluator.html`.
+  - [ ] Port `design/monitoring_dashboard.html` to `web/monitoring.html`.
+  - [ ] Extract shared inline CSS and `<style>` blocks into `web/assets/css/style.css`.
+  - [ ] Ensure HTML files correctly link to the new CSS and JS files.
+- [ ] **Phase 3: API Integration (JavaScript)**
+  - [ ] Create `web/assets/js/main.js`.
+  - [ ] Implement `POST /v1/check` logic for the claim checker in `index.html`.
+  - [ ] Implement `GET /v1/stats` logic for the evaluator view.
+  - [ ] Implement `GET /v1/stories/top` feed fetching logic for the monitoring dashboard.
+  - [ ] Add error handling: Gracefully show "API Unreachable" and validation errors.
+  - [ ] Success Criteria: All API calls successfully return and populate the UI dynamically without console errors.
+- [ ] **Phase 4: Backend Wiring & Verification**
+  - [ ] Ensure FastAPI is configured to serve the static `web/` directory for `/`, `/evaluator`, and `/monitoring`.
+  - [ ] Run manual UI tests on all 3 pages.
+  - [ ] Verify that the FAKE/REAL/UNVERIFIED semantic colors and behaviors are strictly followed as per `project.md`.
+  - [ ] Confirm "reduced motion" and responsive layout rules are met.
+  - [ ] Success Criteria: The UI perfectly matches the Stitch reference, connects to the live backend, and there are no leftover frontend frameworks.
