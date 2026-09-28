@@ -28,12 +28,9 @@ import sys
 from datetime import datetime, timezone
 from html import unescape
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import aiohttp
-from sentence_transformers import SentenceTransformer
-from qdrant_client import AsyncQdrantClient
-
 from rag.ingester import (
     COLLECTION_NAME,
     EMBEDDING_MODEL,
@@ -47,6 +44,12 @@ from rag.ingester import (
     extract_verdict,
     upsert_items,
 )
+
+# See rag/ingester.py: keep heavy ML/vector-store deps out of module scope so the
+# pure WP-category/verdict helpers in this module import without a torch install.
+if TYPE_CHECKING:
+    from qdrant_client import AsyncQdrantClient
+    from sentence_transformers import SentenceTransformer
 
 logger = logging.getLogger(__name__)
 
@@ -344,8 +347,8 @@ async def fetch_rss_page(
 
 async def backfill_source(
     session: aiohttp.ClientSession,
-    qdrant: AsyncQdrantClient,
-    model: SentenceTransformer,
+    qdrant: "AsyncQdrantClient",
+    model: "SentenceTransformer",
     src: BackfillSource,
     checkpoint: dict,
     max_pages: int,
@@ -422,12 +425,16 @@ async def run_backfill(max_pages: int = 999, delay: float = 2.0) -> None:
     logger.info("Max pages per source: %d, delay: %.1fs", max_pages, delay)
 
     try:
+        from sentence_transformers import SentenceTransformer
+
         model = SentenceTransformer(EMBEDDING_MODEL)
     except Exception as exc:
         logger.error("Could not load embedding model: %s", exc)
         return
 
     try:
+        from qdrant_client import AsyncQdrantClient
+
         qdrant = AsyncQdrantClient(url=QDRANT_URL)
         await ensure_collection(qdrant)
     except Exception as exc:
@@ -435,7 +442,7 @@ async def run_backfill(max_pages: int = 999, delay: float = 2.0) -> None:
         return
 
     checkpoint = load_checkpoint()
-    connector = aiohttp.TCPConnector(limit=5, ssl=False)
+    connector = aiohttp.TCPConnector(limit=5)
     grand_total = 0
 
     async with aiohttp.ClientSession(connector=connector, headers=HEADERS) as session:

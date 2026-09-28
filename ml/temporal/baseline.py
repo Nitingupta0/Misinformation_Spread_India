@@ -17,7 +17,7 @@ LOGGER = logging.getLogger(__name__)
 
 DEFAULT_CACHE_PATH = Path("data/processed/pheme_cache.pkl")
 DEFAULT_OUTPUT_PATH = Path("data/processed/baseline_metrics.json")
-DEFAULT_CONFIG_PATH = Path("configs/default.yaml")
+DEFAULT_CONFIG_PATH = Path("config/ml_default.yaml")
 DEFAULT_TIME_WINDOWS = [30, 60, 120]
 DEFAULT_COUNT_WINDOWS = [10, 25, 50]
 

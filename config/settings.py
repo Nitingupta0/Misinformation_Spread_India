@@ -29,6 +29,7 @@ NEO4J_PASSWORD: Final[str] = os.getenv("NEO4J_PASSWORD", "")
 
 GROQ_API_KEY: Final[str | None] = os.getenv("GROQ_API_KEY")   # None = skip LLM step gracefully
 GROQ_MODEL: Final[str] = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+RAG_ENABLED: Final[bool] = os.getenv("RAG_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
 TWITTER_BEARER_TOKEN: Final[str | None] = os.getenv("TWITTER_BEARER_TOKEN")
 TELEGRAM_API_ID: Final[int | None] = int(os.getenv("TELEGRAM_API_ID", "0")) or None
 TELEGRAM_API_HASH: Final[str | None] = os.getenv("TELEGRAM_API_HASH")

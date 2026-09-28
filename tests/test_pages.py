@@ -39,3 +39,16 @@ class TestStaticPages:
     def test_unknown_page_404(self):
         resp = client.get("/definitely-not-a-page")
         assert resp.status_code == 404
+
+    def test_frontend_assets_are_served(self):
+        assets = {
+            "/assets/js/main.js": "javascript",
+            "/assets/js/tailwind-config.js": "javascript",
+            "/assets/css/style.css": "css",
+            "/assets/images/logo-mark.svg": "svg",
+        }
+        for path, expected_kind in assets.items():
+            response = client.get(path)
+            assert response.status_code == 200, path
+            assert expected_kind in response.headers["content-type"], path
+            assert response.content, path

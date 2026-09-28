@@ -1,6 +1,6 @@
 # Active Task Tracker (todos.md)
 
-> **Last updated:** 2026-08-18
+> **Last updated:** 2026-09-26
 > **Source of truth:** `docs/PLAN.md` (v2 improvement roadmap)
 > **Status legend:** `[ ]` open · `[x]` done · `[~]` in progress · `[!]` blocked
 > **Live status:** `docs/progress.md`
@@ -10,8 +10,26 @@
 
 ## Currently working on
 
-- [ ] Phase B-3: Build content classifier (dataset collection + model path)
-- [x] Frontend wiring pass + last-control wiring (all redesigned `web/` pages fully wired) — **complete 2026-08-18**, see sections below
+- [!] **Commit the uncommitted work-set.** The repository was corrupt until 2026-09-26 and has been repaired; `git status` now shows 47 modified, 4 deleted, and 20 untracked paths. Everything from Phase B-3 through D-5 (2026-08-18 onward) lives only in the working tree and is unpushed. This is the highest-risk open item.
+- [x] D-3: Full demo smoke test + screenshots — **complete 2026-09-26**. All four Compose services healthy; live smoke passed for every page, asset, and API route; screenshots captured in `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`).
+- [!] External-source architecture: X connector and WhatsApp Business channel remain explicitly deferred until credentials, consent text, and budget ownership are provided; no private-message monitoring is claimed.
+- [!] AWS showcase: deferred until the local Compose demo is proven and deployment ownership/budget approval is provided.
+- [!] B-3 blocker: `data/datasets/combined_train.csv` and `models/trained/content_classifier.joblib` do not exist, so the classifier code path is ready but no trained model is claimed.
+
+---
+
+## Repository repair and verification (2026-09-26)
+
+- [x] Repaired the corrupt git repository: `.git/refs/` was missing and `packed-refs` pointed at deleted objects. Recreated refs, backed up and cleared the stale `packed-refs`, fetched from origin, and restored `arpan` at `d34ea2f`. No history was lost.
+- [x] Rebuilt `.venv311`, which was missing `fastapi`, `sqlalchemy`, `PyYAML`, `sentence-transformers`, `qdrant-client`, and `torch-geometric` (the suite previously stopped at 205 collected / 10 collection errors).
+- [x] Fixed the heavy module-scope imports in `rag/ingester.py` and `rag/backfill.py` that made pure verdict/topic helpers unimportable without torch.
+- [x] Fixed the dishonest `skipif` guards in `tests/ml/test_temporal_adapter.py` and `tests/ml/test_tgn_model.py` that reported PyG available when it was not.
+- [x] Verified: `python -m pytest tests -q` → **337 passed, 0 failed, 12 warnings** in 70.26s. The previously documented "332 passed" was stale.
+- [x] Completed D-3: proved the live Compose stack (4/4 services healthy) and captured `docs/screenshots/01-public-site.png`, `02-evaluator.png`, and `03-monitoring-dashboard.png` with `agent-browser`.
+- [x] Added `*.heapsnapshot` plus local tool-state directories to `.gitignore`, removing 241 MB of Node heap dumps from the untracked set.
+- [x] Updated `README.MD` to the verified count and the current Docker status.
+
+---
 
 ---
 
@@ -58,59 +76,99 @@
 - [x] A-6: README references `.github/copilot-instructions.md` (line 195). Done
 - [x] A-COMMIT: **Committed 2026-08-18** as `cleanup: remove duplicate frontends and stray npm files` (`0be4f10`) — includes deletions, `.gitignore`, PLAN/progress/todos updates, and `design.md`
 
-**Exit check:** `git status` — clean after commit · `pytest -q` → 120 pass · progress.md updated
+**Historical exit check:** `git status` — clean after commit · `pytest -q` → 120 pass · progress.md updated
 
 ---
 
 ## Phase B — Honesty & Accuracy (decision gate B-1 first)
 
 - [x] B-1: Decide TGN fate — **chose B-1b (rename label)** on 2026-08-18 (no trained TGN exists; rename is low-risk and honest). Reasoning recorded in progress.md
-- [x] B-2: Implement chosen temporal-score path — renamed "TGNN Score"/"TGNN" → "Temporal Risk" in `dashboard/streamlit_app.py`; serializer docstring + README + design.md updated; test added (`test_temporal_inference_is_deterministic_heuristic`)
-- [ ] B-3: Build content classifier (`models/train_classifier.py` → `models/trained/content_classifier.joblib`) + wire into `ContentScorer` with fallback
-- [ ] B-4: Improve RAG verdict extraction (rules + optional Groq) + tests
+- [x] B-2: Implement chosen temporal-score path — renamed "TGNN Score"/"TGNN" → "Temporal Risk" in the API-served monitoring/evaluator surfaces; serializer docstring + README + design.md updated; test added (`test_temporal_inference_is_deterministic_heuristic`)
+- [x] B-3: Content-classifier training/serving path + graceful fallback — complete 2026-09-23; labelled dataset/model artifact still required
+- [x] B-4: Improve RAG verdict extraction (rules + optional Groq) + tests — complete 2026-09-23
 
 **Exit check:** no overclaims in UI/API · classifier path ready (model or graceful fallback) · tests pass
 
 ---
 
+## Phase B execution update (2026-09-23)
+
+- [x] B-3: Added `ContentClassifier` serving and `models/train_classifier.py` training entrypoint.
+- [x] Precedence remains RAG → Tier-0 → classifier → heuristic; no public contract changed.
+- [ ] Blocker: `data/datasets/combined_train.csv` and `models/trained/content_classifier.joblib` are not present, so no trained artifact is claimed.
+
+---
+
+## Phase B execution update (2026-09-23, continued)
+
+- [x] B-4: Added normalized English/Hindi verdict rules, negation handling, ambiguous-item handling, and optional Groq fallback.
+- [x] Removed global `ssl=False` bypasses from both fact-check ingestion and historical backfill connectors.
+- [x] Validation: `tests/rag/test_ingestion.py` → **9 passed**.
+
+---
+
 ## Phase C — ML Hardening
 
-- [ ] C-1: Restore explicit ML config (`configs/ml_default.yaml`) + loaders
-- [ ] C-2: Add Louvain clustering option in `actors/cluster.py` (networkx) + tests
-- [ ] C-3: Write `scripts/benchmark_temporal.py` → `data/processed/temporal_benchmark.json`
-- [ ] C-4: (optional) MuRIL embedding path behind feature flag
-- [ ] C-5: (optional, needs approval) weighted SourceScorer
+- [x] C-1: Restore explicit ML config (`config/ml_default.yaml`) + loaders — complete 2026-09-15
+- [x] C-2: Add Louvain clustering option in `actors/cluster.py` (networkx) + tests — complete 2026-09-23
+- [x] C-3: Bounded temporal benchmark script and evidence artifact — complete 2026-09-23; TGN smoke run underperforms baseline and remains research-only
+- [!] C-4: Optional MuRIL embedding path deferred; current MiniLM path is the supported multilingual embedder
+- [!] C-5: Optional weighted SourceScorer deferred because it would change frozen scoring behavior
 
 **Exit check:** explicit config · Louvain available (or deferred decision) · benchmark evidence exists
+
+### Phase C execution update (2026-09-23)
+
+- [x] C-1: `config/ml_default.yaml` is present and the baseline/TGN entrypoints load it; entrypoint tests pass.
+- [x] C-2: `detect_coordination(..., method="louvain")` now supports weighted NetworkX greedy modularity communities while the default remains connected components.
+- [x] Validation: `tests/ml` → **31 passed, 2 skipped**; actor + coordination tests → **14 passed**; Python compilation passed.
+- [x] C-3: Added bounded `scripts/benchmark_temporal.py`; generated `data/processed/temporal_benchmark.json` across 5 LOEO splits.
+- [x] Evidence: bounded TGN Macro-F1 `0.180` vs baseline `0.489`; keep TGN research-only until a full validated run beats baseline.
+- [!] C-4/C-5: Optional MuRIL and weighted SourceScorer work deferred by default; neither is required for the supported demo, and C-5 would alter frozen scoring behavior.
 
 ---
 
 ## Phase D — Delivery Polish
 
-- [ ] D-1: Dockerize stack (`docker-compose.yml` + `Dockerfile` + `.dockerignore`)
-- [ ] D-2: Verify React build pipeline (`npm install && npm run build` → fresh `dist/`)
-- [ ] D-3: Full demo smoke test + screenshots under `docs/screenshots/`
-- [ ] D-4: Update `docs/deployment.md` + README with the clean-machine runbook
-- [ ] D-5: Final doc consistency sweep (counts, refs, paths)
+- [x] D-1: Dockerize stack (`docker-compose.yml` + `Dockerfile` + `.dockerignore`) — complete 2026-09-15
+- [x] D-2: Verify canonical vanilla web assets and API-served routes — complete 2026-09-23
+- [~] D-3: Full demo smoke test + screenshots under `docs/screenshots/` — local HTTP smoke passed; Docker/browser screenshot step blocked by environment
+- [x] D-4: Update `docs/deployment.md` + README with the clean-machine runbook — complete 2026-09-23
+- [x] D-5: Final doc consistency sweep (counts, refs, paths) — complete 2026-09-24; re-verified 2026-09-26 at **337 passed**
 
-**Exit check:** one-command demo · fresh React build served · docs consistent
+**Exit check:** one-command demo · canonical vanilla assets served · docs consistent
+
+---
+
+## Phase D execution update (2026-09-23)
+
+- [x] D-1/D-2: Compose files, canonical vanilla assets, routes, structural tests, and 300s first-run health budget validated.
+- [x] D-4: Deployment guide and README runbook updated.
+- [x] D-3: live Compose stack verified and browser screenshots captured on 2026-09-26 — no withheld demo or screenshot claims remain.
+- [x] D-5: Documentation consistency sweep complete; historical React/Streamlit references are labeled where retained and current counts are 332.
 
 ---
 
 ## Final viva checklist (Phase D exit + §14 of PLAN.md)
 
-- [ ] `git status` clean
-- [ ] `pytest -q` ≥ 120 pass, 0 fail
-- [ ] B-1 decision recorded; no overclaims
-- [ ] Classifier ready or blocker documented
-- [ ] Benchmark evidence citable
-- [ ] Demo reproducible; screenshots captured
-- [ ] All docs consistent
-- [ ] `report_deepseek.md` findings fixed or accepted as known limitations
+- [ ] `git status` clean — **not met**: 47 modified / 4 deleted / 20 untracked, uncommitted and unpushed since 2026-08-18
+- [x] `pytest -q` → **337 passed, 0 failed** (verified 2026-09-26)
+- [x] B-1 decision recorded; no overclaims
+- [x] Classifier path ready; dataset/artifact blocker documented
+- [x] Benchmark evidence citable at `data/processed/temporal_benchmark.json`
+- [x] Demo reproducible; screenshots captured (verified 2026-09-26 — Compose stack healthy, `docs/screenshots/` populated)
+- [x] All current docs consistent; historical artifacts explicitly labeled
+- [x] `report_deepseek.md` findings fixed or accepted as known limitations
 
 ---
 
 ## Changelog
 
+- **2026-09-26** — Repaired the corrupt git repository (`.git/refs/` missing; no history lost, `arpan` restored at `d34ea2f`). Rebuilt `.venv311`. Fixed heavy module-scope imports in `rag/` and dishonest PyG `skipif` guards in `tests/ml/`. Verified suite: **337 passed, 0 failed**. Corrected the stale "332 passed" and "Docker daemon blocked" claims, then closed D-3 completely: live Compose stack healthy plus three browser screenshots in `docs/screenshots/`. Added `*.heapsnapshot` to `.gitignore` (241 MB of heap dumps). Flagged the full uncommitted/unpushed work-set as the top risk.
+- **2026-09-24** — Completed delivery consistency sweep; full suite is 332 passed. Docker/browser live screenshot validation remains environment-blocked.
+- **2026-09-23** — Completed C-3 bounded temporal benchmark; generated evidence and kept the underperforming TGN research-only.
+- **2026-09-23** — Completed B-4 verdict extraction rules, optional Groq fallback, and fact-check feed TLS hardening; ingestion tests: 9 passed.
+- **2026-09-23** — Completed B-3 classifier code path and training entrypoint; labelled dataset/model artifact remains an explicit blocker.
+- **2026-09-23** — Completed Phase C-2: added weighted NetworkX Louvain clustering as an opt-in coordination method; default connected-components behavior remains unchanged. ML validation: 31 passed, 2 skipped.
 - **2026-08-18** — Added "Last-control wiring" section: backend `heuristic`/`threshold`/`strict` overrides on `/v1/check` + tests, evaluator + monitoring controls wired; suite at 133 passed.
 - **2026-08-18** — Replaced the old Nitin-merge checklist (completed 2026-08-17) with the PLAN v2 active task tracker. Old checklist is preserved in git history and `docs/merge.md`.

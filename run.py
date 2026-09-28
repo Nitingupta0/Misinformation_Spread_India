@@ -184,7 +184,7 @@ def main():
     print(f"\n  India Fake News Detection Platform")
     print(f"  API:       http://localhost:{args.port}")
     print(f"  Docs:      http://localhost:{args.port}/docs")
-    print(f"  Dashboard: streamlit run dashboard/streamlit_app.py")
+    print(f"  Dashboard: http://localhost:{args.port}/monitoring")
     print(f"  API Key:   {os.environ.get('API_MASTER_KEY', 'not set')}")
     print()
 

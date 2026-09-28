@@ -29,6 +29,7 @@ from config.settings import (
     COVERAGE_MULTIPLIER,
     GROQ_API_KEY,
     GROQ_MODEL,
+    RAG_ENABLED,
     RAG_HIGH_SIM,
     RAG_LOW_SIM,
 )
@@ -75,6 +76,9 @@ class RAGScorer:
         Returns None when RAG has no usable signal (heuristic takes over).
         Never raises.
         """
+        if not RAG_ENABLED:
+            return None
+
         # 1. Language + coverage
         language, coverage = annotate_language(f"{title} {content[:200]}")
         coverage_mult = COVERAGE_MULTIPLIER.get(coverage, 0.60)

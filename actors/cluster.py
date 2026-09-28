@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, cast
 
 from actors.traces import build_user_traces
 
@@ -94,22 +94,28 @@ def detect_coordination(
     min_similarity: float = 0.5,
     top_frac: float | None = None,
     min_cluster_size: int = 2,
+    method: str = "components",
 ) -> list[dict]:
-    """Build a similarity graph and return connected user clusters.
+    """Build a similarity graph and return user clusters.
 
-    This is the Phase 0 clustering baseline. Louvain can replace the connected
-    components step later without changing the trace and edge contracts.
+    The default connected-components method preserves the Phase 0 behavior.
+    The optional Louvain method uses weighted greedy modularity communities.
     """
+    if method not in {"components", "louvain"}:
+        raise ValueError("method must be 'components' or 'louvain'")
     if traces_or_events is None:
         return []
 
     if isinstance(traces_or_events, dict):
-        traces = traces_or_events
+        traces = cast(dict[str, dict], traces_or_events)
     else:
         traces = build_user_traces(traces_or_events)
 
     edges = build_similarity_edges(traces, min_similarity=min_similarity, top_frac=top_frac)
-    components = _connected_components(edges)
+    if method == "components":
+        components = _connected_components(edges)
+    else:
+        components = _louvain_components(edges)
     clusters: list[dict] = []
 
     for component in components:
@@ -138,6 +144,31 @@ def detect_coordination(
 
     clusters.sort(key=lambda cluster: (-cluster["suspicion_score"], -cluster["size"], cluster["members"]))
     return clusters
+
+
+def _louvain_components(edges: list[dict]) -> list[set[str]]:
+    if not edges:
+        return []
+    try:
+        import networkx as nx
+    except ImportError:
+        return _connected_components(edges)
+
+    graph = nx.Graph()
+    for edge in edges:
+        graph.add_edge(
+            edge["src_user_id"],
+            edge["dst_user_id"],
+            weight=edge["similarity"],
+        )
+    communities = nx.community.greedy_modularity_communities(
+        graph,
+        weight="weight",
+    )
+    return sorted(
+        (set(community) for community in communities),
+        key=lambda community: tuple(sorted(community)),
+    )
 
 
 def _connected_components(edges: list[dict]) -> list[set[str]]:

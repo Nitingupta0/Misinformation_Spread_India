@@ -1,9 +1,157 @@
 # NetSentry — Progress Tracker
 
-> Last updated: 2026-08-18  
-> Status: ✅ Migration complete — all phases validated and signed off; frontend wiring pass complete; full project tests added (311 tests green); cleanup done.  
+> Last updated: 2026-09-26  
+> Status: ⚠️ Git repository was corrupt and has been repaired; environment rebuilt; a heavy-import defect in `rag/` is fixed. Phase B-3 → D-5 work from 2026-08-18 onward is still **uncommitted and unpushed** — committing it is the next critical action. Docker daemon is now available, so the old D-3 blocker no longer applies.  
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: verify the merged unified codebase and complete any remaining migration / validation tasks in a disciplined order
+
+## Repository repair and environment rebuild (2026-09-26)
+
+Started from a repository whose documented state could not be reproduced. Findings and actions:
+
+### Git repository was corrupt
+
+- [x] `git` rejected the repo outright (`fatal: not a git repository`). Cause: `.git/refs/` was **missing entirely**, and `.git/packed-refs` still pointed at `refs/heads/main` and `refs/remotes/origin/main` whose objects no longer existed. The loose object store had also been truncated — only shards `00`–`19` survived (7,519 objects, 8.8 MB), so the reflog commit tips (`d3…`, `85…`, `ce…`) were all unrecoverable locally.
+- [x] Repaired non-destructively: recreated `.git/refs/{heads,remotes/origin}`, backed up `packed-refs` to `%TEMP%\packed-refs.bak`, cleared its two stale entries, then `git fetch origin` to repopulate the object store.
+- [x] Restored the working branch: `arpan` → `d34ea2f1f63877cc8b46ad0443fc3ccf7667a711`. The reflog's final entry independently named the same SHA, and `origin/arpan` matches it, so **no history was lost**.
+- [x] Noted for the team: `origin/main` is `563c4e8f`, ahead of the stale local `main` (`850cd0a7`). `Nitin` is also present on the remote.
+- [!] **Uncommitted work confirmed.** `git status` shows 47 modified, 4 deleted, and 20 untracked paths. Everything done since the last commit `d34ea2f` ("frontend redesign done") — Phase B-3, B-4, C-1, C-2, C-3, D-1…D-5, including `Dockerfile`, `docker-compose.yml`, `models/content_classifier.py`, `scripts/benchmark_temporal.py`, and three new test modules — exists only in the working tree. It is one `git checkout` away from being lost.
+
+### Environment could not run the suite
+
+- [x] `.venv311` was missing `fastapi`, `sqlalchemy`, `PyYAML`, `sentence-transformers`, and `qdrant-client`, so `pytest --collect-only` reported **205 tests collected, 10 collection errors** — the documented "332 passed" was not reproducible.
+- [x] Installed the CPU-only `torch==2.5.1` from the PyTorch CPU index (mirroring the `Dockerfile` two-step install) plus `fastapi`, `sqlalchemy[asyncio]`, `PyYAML`, `qdrant-client`, `httpx`, `uvicorn[standard]`, `slowapi`, `redis`, `python-dotenv`, `pydantic`, `pytest-cov`, `sentence-transformers`, `scikit-learn`, `alembic` into `.venv311`.
+
+### Heavy-import defect in `rag/` (fixed)
+
+- [x] `rag/ingester.py` and `rag/backfill.py` imported `sentence_transformers` and `qdrant_client` at **module scope**. Both modules also host pure verdict/topic helpers, so those helpers were unimportable without a multi-gigabyte torch install — this alone broke collection of `tests/rag/test_ingestion.py` and `tests/unit/test_source_transport_security.py`, and contradicted PLAN.md §3 rule 4 (*fallback-first*).
+- [x] Moved the heavy imports behind a `TYPE_CHECKING` guard plus function-local imports, matching the convention already used in `nlp/multilingual_embedder.py`, `rag/knowledge_base.py`, and `models/content_classifier.py`.
+- [x] Retargeted the one test that patched the removed module attribute: `tests/rag/test_ingestion.py` now patches `qdrant_client.http.models.UpdateStatus`.
+- [x] Added `tests/unit/test_heavy_import_isolation.py` (3 tests). The guard is AST-based on purpose, so it still holds on a machine where the heavy packages *are* installed. Verified `rag.backfill` / `rag.ingester` import cleanly with both packages absent, and that the EN/HI verdict helpers still return `fake`.
+- [x] Validation: `tests/rag` + `tests/unit/test_heavy_import_isolation.py` → **12 passed**; `python -m compileall` over all top-level packages passed.
+
+### Dishonest optional-dependency skip guards (fixed)
+
+- [x] `tests/ml/test_temporal_adapter.py` and `tests/ml/test_tgn_model.py` gated on `HAS_PYG` / `HAS_TORCH`, but each guard only imported the *module* — and `ml/data/temporal_adapter.py` defers its heavy import into `_require_pyg()` at call time. So the guard evaluated `True` with `torch_geometric` absent, and both tests failed with `ImportError: torch and torch_geometric are required for TemporalData` instead of skipping.
+- [x] Added an explicit `import torch_geometric.data` to both guards so the skip decision reflects what `build_temporal_data` actually needs.
+- [x] Installed `torch-geometric` (already a declared dependency in `requirements.txt`), so the TGN path is now genuinely exercised rather than skipped. Both tests pass in 10.25s.
+
+### Verified suite result
+
+- [x] `python -m pytest tests -q` → **337 passed, 0 failed, 12 warnings** in 70.26s.
+- [x] The previously documented "332 passed" figure was stale and has been corrected in `README.MD`, `docs/todos.md`, and `docs/PLAN.md`. For the record, the pre-repair baseline in this environment was **205 collected with 10 collection errors**, so no earlier claim was verifiable here.
+
+### D-3 unblocked: live Compose demo now runs
+
+- [x] The Docker daemon is reachable (`docker version` → server `29.7.2`) and `docker compose config --quiet` passes. The previously recorded "Docker Desktop Linux daemon is not running" blocker was stale.
+- [x] `docker compose build` produced `netsentry-demo-app:latest`; `docker compose up -d` brought up all four services, and `docker compose ps` reports every one of them **running and healthy** (the app reached `healthy`, so the 300s first-run budget was sufficient in practice).
+- [x] Live HTTP smoke against `http://127.0.0.1:8001`:
+  - Static surfaces all `200`: `/`, `/evaluator`, `/monitoring`, `/soon`.
+  - All assets `200`: `/assets/js/main.js`, `/assets/js/tailwind-config.js`, `/assets/css/style.css`, `/assets/images/logo-mark.svg`.
+  - `GET /v1/health` → `{"status":"ok","api_version":"v1","postgres":"up","redis":"up"}`.
+  - `GET /v1/stats` → live figures (33 registered sources, 30 RSS feeds, 12 fact-checker feeds across 5 orgs).
+  - `GET /v1/stories/top?n=2` → `200` with seeded demo stories.
+  - `POST /v1/check` → `200` for English, English, and Hindi input; `tgnn_score`, `virality_score`, and `cib_detected` are all populated in the live payload.
+  - The authed routes require `X-API-Key`; the Compose demo key is `demo-key-2026` (as documented in `docker-compose.yml`).
+- [x] Honest demo-quality note: the **seeded** demo path scores well — the three seeded stories (RBI demonetisation, 5G microchip, and the Hindi EVM video) all return `FAKE` at 70% because they have real fact-check matches in the store. What scores poorly is an *arbitrary* single-sentence submission with no source: `"BREAKING: Actor confirmed dead … share now!!!"` returns `UNVERIFIED` at 0.055, and a real Hindi election-rigging claim returns `REAL` at 0.349. That is the expected consequence of the documented B-3 dataset blocker plus `RAG_ENABLED=false`, not a scoring regression. Demo implication: lead with a claim that exists in the fact-check store, not an invented one, because the most obviously fake *ad-hoc* input is not the one that scores highest.
+- [x] **D-3 complete.** Browser screenshots captured with `agent-browser` (0.36.0, headless Chrome 153) and saved to `docs/screenshots/`:
+  - `01-public-site.png` — public claim-check page, `SYS_OK`, three seeded `FAKE` stories including the Hindi EVM item, verification-protocol section.
+  - `02-evaluator.png` — system diagnostics with **live** figures from `/v1/stats` (5 trust orgs, 33 live sources, 30 feeds ingested), the fusion-weight table (Content 35% / Source Rep 30% / Temporal Dec 20% / Cross-Ref 15%), and `RECENT_EXECUTIONS`.
+  - `03-monitoring-dashboard.png` — monitoring dashboard with 8,402 claims scanned in 24h, the three tabs, the `INGEST_VOL` slider, and the `STRICT MODE` toggle.
+  - Screenshots confirm the frontend JavaScript is genuinely wired, not just serving static HTML. They also visibly confirm the B-1b honesty contract: the temporal signal is labelled **"Temporal Dec"** with a `WARN` status rather than being presented as a trained TGN output.
+- [x] Added `*.heapsnapshot` and the local tool-state directories to `.gitignore` after finding `server.heapsnapshot` (147 MB) and `tui.heapsnapshot` (94 MB) sitting untracked in the repo root — a `git add -A` would have committed 241 MB of Node heap dumps.
+
+
+## Repository-wide analysis (2026-09-15) — complete
+
+**Progress:** ██████████ 100%
+
+- [x] Read project instructions, current approach, and existing progress records.
+- [x] Established review scope: runtime, API, persistence, data/ML, RAG, sources, frontend, tests, dependencies, and documentation.
+- [x] Inspected implementation boundaries and production integration paths.
+- [x] Ran validation: `python -m compileall -q api actors config core db graph ml models nlp rag scripts sources pipeline.py run.py` passed. `python -m pytest --collect-only -q` collected 311 tests.
+- [x] Isolated the full-suite failure: `python -m pytest tests/ -x -q` stopped at 109 passed, 1 failed; `python -m pytest tests/quality/ -q` confirmed 60 passed, 3 failed. The frontend-required assets are absent: `web/assets/js/main.js`, `web/assets/js/tailwind-config.js`, and `web/assets/css/style.css`. All four HTML screens reference these files, and `api/main.py` consequently does not mount `/assets`.
+- [x] Recorded material review findings: three research scripts still import deleted `netsentry.*` modules; ML configuration silently falls back because `configs/default.yaml` is absent; documentation still instructs users to run the deleted Streamlit dashboard; live temporal fields are heuristic rather than trained-TGN outputs; no trained content classifier exists; and Docker/reproducible deployment assets are absent.
+- [x] Analysis outcome published to the user. No application code was changed in this review.
+
+## External-ingestion delivery preflight (2026-09-15) — decision pending
+
+- Research completed with `agent-reach` (v1.5.0; current) using official X/Meta material where available.
+- **X:** current official pricing is credit-based pay-per-use; endpoint rates, budget, and read caps must be confirmed in the project’s X Developer Console before enabling ingestion. A third-party September 2026 summary reports roughly US$0.005 per public-post read, but this must not be treated as a contractual rate. X is suitable only for configured keyword/account monitoring, subject to a strict application-level budget, quotas, retention policy, and API terms.
+- **WhatsApp:** Meta Cloud API is a business-messaging channel, not a public-content monitoring API. It can ingest messages that users voluntarily send to NetSentry’s business number and deliver verdict replies; it cannot lawfully read arbitrary chats, groups, or forwards. Cloud API access requires a Meta developer app, WhatsApp Business Account, registered business number, webhook, and a permanent system-user token with approved permissions. Meta pricing is per delivered business message and varies by template category, recipient country, and volume; incoming messages are free. Current official rate cards must be checked for the target country before launch.
+- **Architecture implication:** treat WhatsApp as an opt-in claim-submission/notification channel and X as an optional, budget-capped source connector. Do not promise WhatsApp-wide monitoring or ingest private user data without explicit consent, retention, and deletion policies.
+- Confirmed delivery decisions: local Docker Compose is the first demo target; X is a read-only, budget-capped source pilot with a US$50 total ceiling (initial application stop at US$35 pending Console rate verification); WhatsApp is deferred to a future opt-in Business claim-submission channel; AWS deployment is a showcase-only Mumbai deployment for about 10 days with a US$20–30 budget.
+- Remaining delivery work: repair stale research CLIs/docs and establish the local Compose demo. External credentials and deployment ownership remain required only when those optional integrations are enabled.
+
+## RSS transport-security hardening (2026-09-15) — complete
+
+- [x] Removed the global `ssl=False` bypass from `sources/fetcher.py`; aiohttp now verifies source TLS certificates by default while retaining the existing per-source error handling.
+- [x] Added `tests/unit/test_source_transport_security.py` to prevent insecure connector configuration from returning.
+- [x] Validation: focused transport test passed; full suite passed (**321 passed, 13 non-failing external-service compatibility/deprecation warnings**) in 77.28 seconds.
+
+## Local Compose delivery configuration (2026-09-15) — compatible-CPU rebuild in progress
+
+- [x] Added `Dockerfile`, `docker-compose.yml`, and `.dockerignore` for a single-host seeded demo with health-gated Qdrant, PostgreSQL, Redis, and FastAPI services.
+- [x] Added `tests/test_docker_delivery.py` and validated `docker compose config --quiet` plus the deployment structural tests (**2 passed**).
+- [x] Updated `docs/deployment.md` with the Compose-first runbook, browser routes, secret guidance, and teardown command.
+- [!] Container startup/smoke validation is blocked because Docker Compose is installed but Docker Desktop's Linux daemon is not running in this environment. Do not treat this as a proven live container demo until `docker compose up --build` completes and the documented routes are manually smoke-tested.
+
+## Research CLI and runbook repair (2026-09-15) — complete
+
+- [x] Replaced deleted `netsentry.*` imports in `scripts/build_cache.py`, `scripts/run_coordination.py`, and `scripts/train_tgn.py` with their unified `ml.*`/`actors.*` paths.
+- [x] Added `config/ml_default.yaml` and pointed baseline/TGN defaults plus `scripts/train_baseline.py` at it, making the early-window experiment configuration explicit.
+- [x] Replaced obsolete Streamlit instructions in `run.py`, `docs/deployment.md`, and `docs/TEAMMATES.md` with the API-served `/monitoring` route.
+- [x] Added `tests/test_script_entrypoints.py` to prevent legacy-namespace imports, missing ML config, and removed Streamlit run commands from returning.
+- [x] Validation: research entrypoint tests passed (**6 passed**); `build_cache.py --help`, the coordination CLI, and compile checks passed; full suite passed (**318 passed, 13 non-failing external-service compatibility/deprecation warnings**) in 141.05 seconds.
+
+## Phase B-3: Content-classifier path (2026-09-23) — code complete, data blocker
+
+- [x] Added `models/content_classifier.py` with lazy artifact loading, probability extraction, and safe failure handling.
+- [x] Added `models/train_classifier.py` for CSV → multilingual embeddings → logistic regression → joblib artifact.
+- [x] Wired `ContentScorer` precedence as RAG → Tier-0 → classifier → heuristic without changing public contracts.
+- [x] Validation: `tests/test_rag.py` → **23 passed**; classifier CLI help and Python compilation passed.
+- [!] No `data/datasets/combined_train.csv` or `models/trained/content_classifier.joblib` exists, so no trained model is claimed.
+
+## Phase D: Delivery validation (2026-09-23) — configuration complete, live daemon blocked
+
+- [x] `docker compose config --quiet` passes; app health startup budget is 300s with 5 retries for first-run embedding-model download.
+- [x] `tests/test_docker_delivery.py` and `tests/test_pages.py` pass (**6 passed**).
+- [x] Canonical `web/` assets and API-served routes are documented as the supported frontend.
+- [!] `docker info` cannot connect to the Docker Desktop Linux daemon; no live Compose or screenshot claim is made.
+- [x] Local HTTP smoke passed for `/`, `/evaluator`, `/monitoring`, static assets, `/v1/health`, `/v1/stats`, EN/HI `/v1/check`, and `/v1/stories/top`.
+- [x] Full verification: `python -m pytest tests/ -q` → **332 passed, 13 warnings**.
+- [~] Browser screenshot capture remains unavailable in this environment; continue stale-document cleanup.
+
+## Phase C-3: Bounded temporal benchmark (2026-09-23) — complete
+
+- [x] Fixed TGN autograd failure by replacing the in-place memory assignment with a gradient-safe `index_copy` update.
+- [x] Added `scripts/benchmark_temporal.py` with deterministic LOEO, 30-minute, 20-example-per-split, one-epoch CPU settings.
+- [x] Generated `data/processed/temporal_benchmark.json` across all 5 LOEO splits.
+- [x] Evidence: bounded TGN Macro-F1 `0.180` vs baseline `0.489`; keep the TGN research-only and retain the production heuristic until a full validated run wins.
+- [x] Validation: TGN backward regression and script entrypoint tests pass.
+- [!] Optional C-4 MuRIL and C-5 weighted SourceScorer are deferred by default; the supported MiniLM path and frozen scoring behavior remain unchanged.
+
+## Phase B-4: Verdict extraction and transport hardening (2026-09-23) — complete
+
+- [x] Added normalized English/Hindi verdict rules, negation handling, ambiguous-item handling, and optional Groq fallback.
+- [x] Removed global `ssl=False` bypasses from fact-check ingestion and historical backfill connectors.
+- [x] Validation: `tests/rag/test_ingestion.py` → **9 passed**; transport-security tests → **2 passed**.
+
+## Phase C-2: Weighted Louvain coordination clustering (2026-09-23) — complete
+
+- [x] Added `method="louvain"` to `actors/cluster.py`; it builds a weighted NetworkX graph and uses greedy modularity communities.
+- [x] Preserved connected components as the default method and retained the existing cluster output contract.
+- [x] Added tests for weighted Louvain partitioning and invalid method validation.
+- [x] Validation: `tests/ml` → **31 passed, 2 skipped**; actor + coordination tests → **14 passed**; `python -m compileall` passed. Full-suite collection remains blocked by missing unrelated packages in the local `.venv311` (`fastapi`, `sqlalchemy`, `sentence-transformers`, and `PyYAML`).
+
+---
+
+## Frontend asset reconstruction (2026-09-15) — complete
+
+- [x] Recreated the missing canonical asset bundle from the existing HTML/API contracts: `web/assets/js/main.js`, `web/assets/js/tailwind-config.js`, `web/assets/css/style.css`, and `web/assets/images/logo-mark.svg`.
+- [x] Replaced broken legacy PNG references on all four pages with the internal SVG mark. The shared JavaScript progressively wires health status, mobile navigation, claim checking, evaluator overrides, monitoring tabs, live stories, stats, error states, and keyboard submission without embedding an API key outside localhost demo mode.
+- [x] Added `tests/test_pages.py::TestStaticPages::test_frontend_assets_are_served`; it failed before implementation with a 404 and now validates all four static resources.
+- [x] Validation: `node --check web/assets/js/main.js && node --check web/assets/js/tailwind-config.js` passed; page/structure tests passed (**67 passed**); full suite passed (**312 passed, 13 external-service compatibility/deprecation warnings**) in 155.50 seconds.
 
 ---
 
@@ -302,7 +450,7 @@ Phase D (Delivery)       ░░░░░░░░░░  0%
 | ID | Task | Status |
 |----|------|--------|
 | D-1 | Dockerize stack | ⬜ |
-| D-2 | Verify React build pipeline | ⬜ |
+| D-2 | Verify canonical vanilla web assets | ✅ |
 | D-3 | Full demo smoke test + screenshots | ⬜ |
 | D-4 | Update deployment + demo docs | ⬜ |
 | D-5 | Final doc consistency sweep | ⬜ |

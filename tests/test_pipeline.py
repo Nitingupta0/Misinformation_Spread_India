@@ -17,6 +17,7 @@ from config.settings import (
 from core.deduplicator import StoryCluster, deduplicate
 from models.detector import FakeNewsDetector, apply_source_gate, DetectionResult
 from nlp.language_detector import annotate_language, detect_language
+import pipeline as pipeline_module
 from pipeline import process_item, process_batch
 from tests.conftest import make_item
 
@@ -234,6 +235,16 @@ class TestSourceGate:
 # ---------------------------------------------------------------------------
 
 class TestPipeline:
+    @pytest.mark.asyncio
+    async def test_cluster_matching_skips_embedding_when_rag_disabled(self, monkeypatch, sample_item):
+        monkeypatch.setattr(pipeline_module, "RAG_ENABLED", False)
+
+        async def should_not_embed(text):
+            raise AssertionError("embedding should be skipped when RAG is disabled")
+
+        monkeypatch.setattr(pipeline_module, "embed_single", should_not_embed)
+        assert await pipeline_module._find_matching_cluster(sample_item) is None
+
     @pytest.mark.asyncio
     async def test_process_item_returns_result(self, sample_item):
         result = await process_item(sample_item)

@@ -6,8 +6,8 @@ A unified early-warning system for misinformation cascades, combining temporal g
 
 The codebase is fully unified. The legacy research pipeline (`src/netsentry`) has been merged into the production platform and deleted. All code now lives in the project root.
 
-- **Test suite:** 311 passed, 0 failed
-- **Runtime:** API server, vanilla HTML/JS frontend, and ML training entrypoints all validated
+- **Test suite:** 337 passed, 0 failed (12 non-failing external-service compatibility/deprecation warnings)
+- **Runtime:** API server, canonical vanilla frontend assets, and research modules validate locally; the Docker daemon is reachable and the Compose configuration validates
 - **API fields:** `tgnn_score`, `virality_score`, `cib_detected` are populated in live responses
 - **Deep analysis:** see `docs/report_deepseek.md` for a full component-by-component review and recommended next steps
 

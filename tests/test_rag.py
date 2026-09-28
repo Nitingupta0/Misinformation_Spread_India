@@ -6,6 +6,7 @@ coverage multiplier penalties, and verdict mapping. No network access.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -156,6 +157,18 @@ class TestLowSimilarityBand:
 
 class TestDegradation:
     @pytest.mark.asyncio
+    async def test_rag_scorer_can_be_disabled_without_embedding(self, monkeypatch):
+        monkeypatch.setattr("rag.rag_scorer.RAG_ENABLED", False)
+
+        async def should_not_embed(title, content=""):
+            raise AssertionError("embedding should be skipped when RAG is disabled")
+
+        monkeypatch.setattr("rag.rag_scorer.embed_claim", should_not_embed)
+        scorer = make_scorer([make_match(0.95, "fake")])
+
+        assert await scorer.score("Any claim") is None
+
+    @pytest.mark.asyncio
     async def test_qdrant_search_failure_returns_none(self):
         kb = KnowledgeBase()
         kb.search = AsyncMock(return_value=[])   # search() returns [] on failure
@@ -273,6 +286,25 @@ class TestDetectorIntegration:
         score, verdict, confidence, matched_source, matched_url, matched_title = await cs.score(cluster)
         assert verdict is None       # heuristic path
         assert 0.0 <= score <= 1.0
+
+    @pytest.mark.asyncio
+    async def test_content_scorer_uses_classifier_when_rag_has_no_signal(self):
+        from core.deduplicator import StoryCluster
+        from models.detector import ContentScorer
+        from tests.conftest import make_item
+
+        item = make_item(title="A claim without a RAG match")
+        cluster = StoryCluster(cluster_id=item.id, items=[item])
+
+        cs = ContentScorer()
+        cs._rag = AsyncMock()
+        cs._rag.score = AsyncMock(return_value=None)
+        cs._classifier = SimpleNamespace(score=lambda text: 0.87)
+
+        score, verdict, confidence, matched_source, matched_url, matched_title = await cs.score(cluster)
+        assert score == 0.87
+        assert verdict is None
+        assert confidence is None
 
     @pytest.mark.asyncio
     async def test_content_scorer_survives_rag_exception(self):

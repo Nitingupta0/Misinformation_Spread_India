@@ -156,7 +156,7 @@ async def fetch_source(
 
 async def fetch_all_sources() -> list[NewsItem]:
     """Fetch all registered RSS sources concurrently. Returns deduplicated items."""
-    connector = aiohttp.TCPConnector(limit=20, ssl=False)
+    connector = aiohttp.TCPConnector(limit=20)
     async with aiohttp.ClientSession(connector=connector) as session:
         tasks = [fetch_source(session, src) for src in RSS_SOURCES]
         results = await asyncio.gather(*tasks, return_exceptions=True)

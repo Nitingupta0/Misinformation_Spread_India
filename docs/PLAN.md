@@ -1,6 +1,6 @@
 ﻿# NetSentry — Improvement & Viva-Readiness Plan (PLAN v2)
 
-> **Last updated**: 2026-08-18
+> **Last updated**: 2026-09-26
 > **Status**: ACTIVE — supersedes the historical unification plan (PLAN v1, completed 2026-08-17, preserved in git history)
 > **Goal**: Fix all identified issues, close the gap between claims and reality, and make the platform **viva-ready** (report + presentation + live demo + Q&A)
 > **Source of truth**: this file; live status in `docs/progress.md`; task tracking in `docs/todos.md`
@@ -17,18 +17,19 @@
 6. [Phase B — Honesty & Accuracy](#6-phase-b--honesty--accuracy)
 7. [Phase C — ML Hardening](#7-phase-c--ml-hardening)
 8. [Phase D — Delivery Polish](#8-phase-d--delivery-polish)
-9. [Cross-Cutting: Documentation Maintenance Protocol](#9-cross-cutting-documentation-maintenance-protocol)
-10. [CI & Verification Strategy](#10-ci--verification-strategy)
-11. [Risk Register](#11-risk-register)
-12. [Rollback & Failure Handling](#12-rollback--failure-handling)
-13. [Skills & MCP Utilization Map](#13-skills--mcp-utilization-map)
-14. [Final Success Criteria](#14-final-success-criteria)
+9. [Phase E — External Source Connectors](#9-phase-e--external-source-connectors)
+10. [Cross-Cutting: Documentation Maintenance Protocol](#10-cross-cutting-documentation-maintenance-protocol)
+11. [CI & Verification Strategy](#11-ci--verification-strategy)
+12. [Risk Register](#12-risk-register)
+13. [Rollback & Failure Handling](#13-rollback--failure-handling)
+14. [Skills & MCP Utilization Map](#14-skills--mcp-utilization-map)
+15. [Final Success Criteria](#15-final-success-criteria)
 
 ---
 
 ## 1. Executive Summary & Goal
 
-**NetSentry** is a fully-merged capstone: a production fake-news detection platform (FastAPI + RAG + Streamlit + React) with an embedded research ML pipeline (PHEME, LOEO, TGN-style encoder, coordination detection). The migration (PLAN v1) is complete and 120 tests pass. However, a deep analysis (`report_deepseek.md`) found gaps between what the platform *claims* and what it *actually runs*:
+**NetSentry** is a fully-merged capstone: a production fake-news detection platform (FastAPI + RAG + vanilla HTML/JS monitoring surfaces) with an embedded research ML pipeline (PHEME, LOEO, TGN-style encoder, coordination detection). The migration (PLAN v1) is complete and 120 tests pass. However, a deep analysis (`report_deepseek.md`) found gaps between what the platform *claims* and what it *actually runs*:
 
 - Live `tgnn_score`/`virality_score` are **heuristic**, not from the trained TGN.
 - There is **no trained content classifier** — the caps/exclamation heuristic is still used.
@@ -48,7 +49,7 @@
 
 ---
 
-## 2. Verified Current State
+## 2. Historical Verified State (2026-08-18)
 
 All findings below were verified directly in the repo (2026-08-18). See `report_deepseek.md` for the full deep analysis.
 
@@ -124,7 +125,7 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 - [ ] No `frontend/frontend/` or `web/web/` directories
 - [ ] No root `node_modules/` or root `package*.json`
 - [ ] `.coverage` / `coverage.xml` gitignored
-- [ ] `python -m pytest tests/ -q` → 120 passed, 0 failed
+- [ ] `python -m pytest tests/ -q` → 337 passed, 0 failed
 - [ ] `docs/progress.md` updated with Phase A results
 
 ---
@@ -146,9 +147,11 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 
 | ID | Task | How to do it (step-by-step) | Success criteria | If it fails |
 |----|------|------------------------------|------------------|-------------|
-| B-2 | Produce honest temporal score | **B-1a path:** 1. Run `python scripts/train_tgn.py` → write `data/processed/tgn_metrics.json`. 2. Add a `model_path` loader to `ml/temporal/inference.py` that loads trained weights when present. 3. Add tests: `test_inference_uses_model_when_available` + `test_inference_falls_back`. **B-1b path:** 1. Rename `tgnn_score` label in `dashboard/streamlit_app.py` + React `frontend/src/*` to "Temporal Risk". 2. Update serializer docstring + README + `docs/deployment.md`. 3. Add a test asserting the API field name/semantics. | Temporal score demonstrably ML-backed (B-1a) or honestly labelled (B-1b); tests pass; UI reflects reality | If TGN training underperforms or crashes, fall back to B-1b (rename) — do not ship an overclaim |
+| B-2 | Produce honest temporal score | **B-1a path:** 1. Run `python scripts/train_tgn.py` → write `data/processed/tgn_metrics.json`. 2. Add a `model_path` loader to `ml/temporal/inference.py` that loads trained weights when present. 3. Add tests: `test_inference_uses_model_when_available` + `test_inference_falls_back`. **B-1b path:** 1. Rename `tgnn_score` label in `web/monitoring.html` and the evaluator surfaces to "Temporal Risk". 2. Update serializer docstring + README + `docs/deployment.md`. 3. Add a test asserting the API field name/semantics. | Temporal score demonstrably ML-backed (B-1a) or honestly labelled (B-1b); tests pass; UI reflects reality | If TGN training underperforms or crashes, fall back to B-1b (rename) — do not ship an overclaim |
 | B-3 | Train content classifier | 1. Collect data per `TEAMMATES.md` Task 1 into `data/datasets/combined_train.csv` (text,label,language,source_dataset; labels `fake`/`real`). 2. Create `models/train_classifier.py`: load `paraphrase-multilingual-MiniLM-L12-v2`, embed, train `sklearn.linear_model.LogisticRegression`, save to `models/trained/content_classifier.joblib`. 3. Wire into `models/detector.py` `ContentScorer.score()` — use classifier probability of fake when RAG returns no signal and a model exists. 4. Keep the heuristic as last-resort. 5. Add tests: `test_classifier_path`, `test_classifier_missing_model_falls_back`. | `content_classifier.joblib` exists; classifier used when available; all fallbacks intact; tests pass | If no dataset is ready, implement the code path with a `None`-model guard (falls back to heuristic) and mark the data task as a blocker in `progress.md` |
 | B-4 | Improve RAG verdict extraction | Replace `extract_verdict()` keyword matching in `rag/ingester.py` with a small rules+LLM hybrid: keep keyword signals for speed, add a Groq fallback for ambiguous titles when `GROQ_API_KEY` is set. Add tests for EN/HI and ambiguous cases. | Verdict accuracy improved (spot-check 20 recent items); existing ingest tests still pass | If Groq is unavailable, keep keyword path — do not let ingestion fail |
+
+**Execution status (2026-09-23):** B-3 code path and training entrypoint are complete; the labelled dataset and serialized model artifact remain blockers. B-4 rules and optional Groq fallback are complete; ingestion tests pass.
 
 **Exit criteria (all must hold):**
 - [ ] Temporal score is either ML-backed or honestly named (decision recorded)
@@ -167,11 +170,13 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 
 | ID | Task | How to do it (step-by-step) | Success criteria | If it fails |
 |----|------|------------------------------|------------------|-------------|
-| C-1 | Restore explicit ML config | Re-create `configs/ml_default.yaml` (time/count windows, virality quantiles, model dims) and have `ml/temporal/*.py` load it with defaults as fallback. Update `scripts/train_baseline.py` and `scripts/train_tgn.py` to reference it. | Config file exists; scripts load it; no silent default-dropping; tests pass | If YAML load is brittle, hard-code defaults in settings.py and keep the file as documentation |
+| C-1 | Restore explicit ML config | Re-create `config/ml_default.yaml` (time/count windows, virality quantiles, model dims) and have `ml/temporal/*.py` load it with defaults as fallback. Update `scripts/train_baseline.py` and `scripts/train_tgn.py` to reference it. | Config file exists; scripts load it; no silent default-dropping; tests pass | If YAML load is brittle, hard-code defaults in settings.py and keep the file as documentation |
 | C-2 | Louvain clustering upgrade | In `actors/cluster.py`, add a `method="louvain"` path using `networkx` (already a dependency) to replace connected components. Keep `method="components"` as default. Add tests comparing both on a small fixture. | Louvain path works; default behavior unchanged; tests pass | If Louvain degrades on sparse PHEME traces, keep connected components and document the trade-off |
 | C-3 | Benchmark heuristic vs TGN | Write `scripts/benchmark_temporal.py`: run both `TemporalInference` (heuristic) and the trained TGN on a held-out PHEME subset; write Macro-F1/MAE comparison to `data/processed/temporal_benchmark.json`. | Benchmark JSON produced; comparison table presentable in the report | If TGN path unusable, benchmark the heuristic against baseline metrics and document the ceiling |
 | C-4 | (Optional) MuRIL embedding path | Add a config flag + loader for `google/muril-base-cased` embeddings for Hindi/code-mixed, behind a feature flag so the default path is unchanged. | Flag works; Hindi scoring optional path; tests pass | If model too heavy (16GB RAM), keep MiniLM default and note the constraint |
 | C-5 | (Optional) Weighted SourceScorer | Change `SourceScorer.score()` to weight by per-source count and log the before/after on demo data. **Requires explicit approval** (touches frozen weights behaviour). | Behavior change validated; tests updated | If not approved, skip and note in progress.md |
+
+**Execution status (2026-09-23):** C-1 is complete with `config/ml_default.yaml`; C-2 is complete with an opt-in weighted Louvain path while connected components remain the default. C-3 is complete as a bounded benchmark; its TGN smoke run underperforms the baseline and is not wired into production. Optional C-4/C-5 work is deferred: MiniLM remains supported, and frozen SourceScorer behavior is unchanged.
 
 **Exit criteria (all must hold):**
 - [ ] ML config explicit; no silent fallbacks
@@ -189,21 +194,36 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 
 | ID | Task | How to do it (step-by-step) | Success criteria | If it fails |
 |----|------|------------------------------|------------------|-------------|
-| D-1 | Dockerize the stack | Create `docker-compose.yml` with: `qdrant` (vector DB), `postgres` (optional), `redis` (optional), and `app` (FastAPI + pipeline, built from a `Dockerfile`). Use multi-stage build for the React `dist/`. Add `.dockerignore`. | `docker compose up` starts the API with seeded demo data; `/v1/health` → ok; dashboard reachable | If Docker unavailable, document the manual startup path in `docs/deployment.md` and provide a `scripts/demo.bat`/`.sh` |
-| D-2 | Verify React build pipeline | Run `npm install && npm run build` inside `frontend/`; confirm `dist/` regenerates and API serves `/` and `/evaluator`. | Fresh build served; no stale assets; frontend tests (if any) pass | If build breaks, fix frontend config (`vite.config.js`) or fall back to committed `dist/` |
-| D-3 | Smoke the full demo | Fresh env: start services, `python run.py --seed-demo`, POST 3 claims to `/v1/check` (EN fake, EN real, HI fake), GET `/v1/stories/top`, open Streamlit + React. Capture screenshots for the report. | All 5 steps succeed; screenshots saved under `docs/screenshots/` | Log each failure with repro steps; fix or document known-broken item |
+| D-1 | Dockerize the stack | Create `docker-compose.yml` with `qdrant`, `postgres`, `redis`, and `app` (FastAPI + optional polling pipeline, built from a `Dockerfile`). Add `.dockerignore`; the app serves the canonical vanilla `web/` frontend directly. | `docker compose up` starts seeded demo data; `/v1/health` is healthy; `/`, `/evaluator`, and `/monitoring` load with their assets. | If Docker is unavailable, document the manual startup path in `docs/deployment.md` and provide a `scripts/demo.bat`/`.sh`. |
+| D-2 | Restore and verify canonical web assets | Restore or deliberately recreate `web/assets/js/main.js`, `web/assets/js/tailwind-config.js`, and `web/assets/css/style.css`; run the page, quality, and API-flow tests. | `/assets/*` is mounted, all four pages load their assets, and all documented controls call the API. | If original assets cannot be recovered, obtain approval before rebuilding replacements from the current HTML and API contracts. |
+| D-3 | Smoke the full demo | Fresh environment: `docker compose up`, POST EN fake/real and HI claims to `/v1/check`, GET `/v1/stories/top`, and open all three vanilla web routes. Capture screenshots for the report. | All flows succeed; screenshots saved under `docs/screenshots/`. | Log each failure with repro steps; fix or document the known-broken item. |
 | D-4 | Update deployment + demo docs | Update `docs/deployment.md` with the Docker path and a "clean machine → live demo" runbook. Update README commands. | Runbook tested end-to-end by a fresh clone; README consistent | If runbook step fails, fix the step, not the doc |
 | D-5 | Final doc consistency sweep | Grep all docs for stale numbers (test count, field names, dir paths). Run `git grep` for removed references (`configs/default.yaml` usage, `docs/TEAMMATES.md`, `.github` mentions). | No stale references; all counts match `pytest --co` and `git ls-files` | Fix each mismatch individually; re-run sweep until clean |
 
+**Execution status (2026-09-26):** D-1 through D-5 are complete. The previously recorded Docker-daemon blocker was **stale** — the daemon is reachable, and `docker compose up -d` brings up all four services healthy. Live smoke passed for `/`, `/evaluator`, `/monitoring`, `/soon`, all four static assets, `/v1/health`, `/v1/stats`, `/v1/stories/top`, and EN/HI `/v1/check`, with the ML fields populated. Browser screenshots are captured under `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`). The full suite is 337 passed, 0 failed.
+
 **Exit criteria (all must hold):**
-- [ ] Single-command demo works (Docker or documented script)
-- [ ] React frontend rebuilt and served
-- [ ] Demo smoke test passes; screenshots captured
-- [ ] Docs consistent (no stale counts/refs)
+- [x] Single-command demo works (Docker or documented script) — `docker compose up -d`, 4/4 services healthy
+- [x] Canonical vanilla frontend assets restored and served
+- [x] Demo smoke test passes; screenshots captured in `docs/screenshots/`
+- [x] Docs consistent (no stale counts/refs)
 
 ---
 
-## 9. Cross-Cutting: Documentation Maintenance Protocol
+## 9. Phase E — External Source Connectors
+
+**Goal:** expand timely public-signal coverage without misrepresenting platform access, exceeding the US$50 X-data budget, or collecting private messages without consent.
+
+| ID | Task | How to do it | Success criteria | Guardrail |
+|----|------|--------------|------------------|-----------|
+| E-1 | Implement X monitoring connector | Add a disabled-by-default, read-only X client for allowlisted recent-search rules and accounts. Normalize matching posts into `NewsItem`, deduplicate through the existing pipeline, and mock all external calls in tests. | The connector is independently testable and cannot start without a bearer token plus explicit enablement. | No stream/firehose, archive, or uncontrolled account crawling. |
+| E-2 | Enforce X budget controls | Require `X_MONTHLY_BUDGET_USD`, `X_MONTHLY_READ_LIMIT`, and persisted usage counters. Start with US$35 and 7,000 reads/month until Console rates are verified; hard-stop before the US$50 total cap. | Requests stop before the configured limit and show an actionable status. | Developer Console pricing is the source of truth; no unverified endpoint rate is embedded as fact. |
+| E-3 | Establish WhatsApp scope | Design only an opt-in Cloud API claim-submission webhook: a user messages NetSentry’s business number and receives a result. | No code or copy claims that private chats, groups, or forwards are monitored. | Production implementation requires Meta app/WABA/number/webhook/token, consent text, retention policy, and credential ownership. |
+| E-4 | AWS showcase deployment plan | After the local Compose demo passes, deploy the same image for up to 10 days to a 4 GB Lightsail instance in Mumbai, using an environment file and an explicit teardown date. | Health and smoke checks pass remotely; resources are deleted after the showcase. | Lightsail's US$24/month 4 GB bundle is about US$8 for ten days before transfer/storage. Set AWS Budget alerts at US$15 and US$25. |
+
+---
+
+## 10. Cross-Cutting: Documentation Maintenance Protocol
 
 **Rule: no task is "done" until its doc updates are done.** Follow this protocol every iteration.
 
@@ -227,7 +247,7 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 
 ---
 
-## 10. CI & Verification Strategy
+## 11. CI & Verification Strategy
 
 Current workflow (`.github/workflows/ci.yml`): runs on push to `main`/`arpan` and on PRs to `main`; executes smoke tests then the full suite with coverage on `ubuntu-latest`.
 
@@ -242,20 +262,20 @@ Current workflow (`.github/workflows/ci.yml`): runs on push to `main`/`arpan` an
 
 ---
 
-## 11. Risk Register
+## 12. Risk Register
 
 | Risk | Impact | Likelihood | Mitigation |
 |------|--------|------------|------------|
 | TGN training underperforms baseline | HIGH (B-1a invalid) | MEDIUM | Pre-commit to B-1b fallback; benchmark before wiring in |
 | No dataset ready for classifier (Task 1) | HIGH (B-3 blocked) | MEDIUM | Implement code with `None`-model guard; mark blocker |
-| Docker not available on the machine | MEDIUM (D-1) | MEDIUM | Provide scripted manual startup; keep Streamlit/API commands in run.md |
+| Docker not available on the machine | MEDIUM (D-1) | MEDIUM | Provide a scripted manual startup path; keep API and vanilla-web commands current in deployment docs. |
 | CI breaks due to new deps (torch/PyG) | MEDIUM | LOW | Keep tests torch-independent via `@pytest.mark.skipif` on `HAS_TORCH` |
 | A task exceeds the 95% confidence rule | LOW | MEDIUM | Stop and ask; do not guess |
 | Scope creep (C-4/C-5 optional tasks) | MEDIUM | HIGH | Optional tasks are strictly time-boxed; defer with sign-off |
 
 ---
 
-## 12. Rollback & Failure Handling
+## 13. Rollback & Failure Handling
 
 ### 12.1 Per-task failure handling
 Every task in this plan has an explicit **"If it fails"** action (see each table). The general rule: **never leave the tree more broken than you found it** — revert the file(s) with `git checkout -- <file>` (or `git restore`), keep the progress note, and try the fallback path.
@@ -272,7 +292,7 @@ Every task in this plan has an explicit **"If it fails"** action (see each table
 
 ---
 
-## 13. Skills & MCP Utilization Map
+## 14. Skills & MCP Utilization Map
 
 Mapped from `skills2use.md` to this plan's phases:
 
@@ -283,28 +303,29 @@ Mapped from `skills2use.md` to this plan's phases:
 | Phase B-3 (classifier) | Context7 (sentence-transformers, scikit-learn) | Correct `SentenceTransformer.encode` / `LogisticRegression` usage |
 | Phase B-4 / C-1 (RAG, config) | Context7 (feedparser, yaml) | Feed-parsing + config-loading API correctness |
 | Phase C-2 (Louvain) | Context7 (networkx) | `community_louvain` / `greedy_modularity_communities` API |
-| Phase D-1 (Docker) | Context7 (docker-compose) | Correct compose schema, multi-stage build |
+| Phase D-1 (Docker) | deployment-pipeline-design, Context7 (docker-compose) | Compose architecture, health gates, and reproducible image build |
 | Phase D-3 (demo) | `gsd-code-review`, `gsd-progress` | Pre-demo audit and status check |
-| Dashboard/React polish | design-taste-frontend, impeccable, ui-ux-pro-max, Refero, StitchMCP | UI critique + inspiration (only if time allows; Phase D) |
+| Phase E (X/WhatsApp research) | agent-reach | Current platform-access and pricing research; no credential exposure |
+| Vanilla-web polish | frontend-design, impeccable | UI critique and implementation after the missing asset bundle is restored |
 | Full-stack implementation | DeepSeek V4 Flash (generation) + reasoning model (refactors) | Cost-effective split for high-volume work vs hard refactors |
 
 ---
 
-## 14. Final Success Criteria
+## 15. Final Success Criteria
 
 Checklist to validate before the viva:
 
-- [ ] **Repo clean**: `git status` clean; no duplicates; no stray artifacts; `.gitignore` correct.
-- [ ] **Tests**: 120+ pass with 0 failures (`python -m pytest tests/ -q`).
+- [ ] **Repo clean**: `git status` clean; no duplicates; no stray artifacts; `.gitignore` correct. **Not met as of 2026-09-26** — the repository was corrupt until that date; after repair, 47 modified / 4 deleted / 20 untracked paths remain uncommitted and unpushed.
+- [ ] **Tests**: 120+ pass with 0 failures (`python -m pytest tests/ -q`) — verified **337 passed, 0 failed** on 2026-09-26.
 - [ ] **Honesty**: every public field/UI label reflects what actually runs; decision B-1 recorded.
 - [ ] **Classifier**: `models/trained/content_classifier.joblib` exists (or code path ready with fallback + blocker noted).
 - [ ] **Evidence**: `data/processed/temporal_benchmark.json` (or equivalent) exists and is citable in the report.
-- [ ] **Reproducible demo**: single command starts API+dashboard+frontend; smoke test passes; screenshots captured.
+- [x] **Reproducible demo**: a single Compose command starts API, dependencies, and the vanilla frontend; smoke test passes; screenshots captured in `docs/screenshots/`.
 - [ ] **Docs consistent**: README, PLAN.md, progress.md, todos.md, deployment.md all match the codebase; no stale references.
 - [ ] **Report ready**: `report_deepseek.md` findings either fixed or explicitly accepted as known limitations.
 
 ---
 
-> **TOTAL TASKS: ~22 across 4 phases** (A: 6, B: 4, C: 5, D: 5; optional items marked).
-> **Estimated effort: 6–10 focused sessions**.
-> **First action:** execute Phase A-1 (inspect duplicates) and Phase A-4 (commit the change-set), then update `docs/todos.md` + `docs/progress.md`.
+> **TOTAL TASKS: ~26 across 5 phases** (A–D plus E; optional items marked).
+> **Estimated effort: 8–12 focused sessions**, excluding external account approval and dataset collection.
+> **First action:** restore or approve reconstruction of the missing asset bundle; then repair stale CLIs/docs and prove the local Compose demo before enabling any external connector.

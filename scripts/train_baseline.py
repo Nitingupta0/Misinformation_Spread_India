@@ -15,7 +15,7 @@ def main() -> None:
     train_baseline(
         cache_path=repo_root / "data" / "processed" / "pheme_cache.pkl",
         output_path=repo_root / "data" / "processed" / "baseline_metrics.json",
-        config_path=repo_root / "configs" / "default.yaml",
+        config_path=repo_root / "config" / "ml_default.yaml",
     )
 
 

@@ -20,6 +20,7 @@ from typing import Optional
 
 from config.settings import (
     POLL_INTERVAL_SECONDS,
+    RAG_ENABLED,
     SOURCE_GATE_MAX_WAIT_SECONDS,
     SOURCE_GATE_RECHECK_SECONDS,
 )
@@ -64,7 +65,7 @@ async def _find_matching_cluster(item: NewsItem) -> Optional[str]:
     Tier-0 debunk, and a paraphrase of an already-scored story can land on a
     different verdict than the original.
     """
-    if not _cluster_centroids:
+    if not RAG_ENABLED or not _cluster_centroids:
         return None
     vec = await embed_single(f"{item.title} {item.content[:200]}")
     if vec is None:
@@ -96,11 +97,12 @@ async def process_item(item: NewsItem) -> DetectionResult:
     result = await detector.detect(cluster)
     _cluster_items[result.cluster_id] = cluster.items
 
-    centroid_vec = await embed_single(
-        f"{cluster.representative.title} {cluster.representative.content[:200]}"
-    )
-    if centroid_vec is not None:
-        _cluster_centroids[result.cluster_id] = centroid_vec
+    if RAG_ENABLED:
+        centroid_vec = await embed_single(
+            f"{cluster.representative.title} {cluster.representative.content[:200]}"
+        )
+        if centroid_vec is not None:
+            _cluster_centroids[result.cluster_id] = centroid_vec
 
     await store.save_result(result, cluster.items)
     return result

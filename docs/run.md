@@ -55,13 +55,14 @@ python run.py --seed-demo
 - `--with-pipeline`: Starts a background asynchronous polling pipeline that automatically scores incoming stories.
 - `--host` / `--port`: Defaults to `0.0.0.0:8000`.
 
-### Step 2.4: Start the Dashboard (Streamlit)
+### Step 2.4: Open the API-served frontend
 
-In a **separate terminal**, you must first activate the virtual environment again, then run the dashboard:
-```powershell
-# In the NEW terminal:
-.\.venv\Scripts\Activate.ps1
-python -m streamlit run dashboard/streamlit_app.py
+The frontend is served by FastAPI from `web/`; no second frontend server or build step is required:
+```text
+http://localhost:8000/
+http://localhost:8000/evaluator
+http://localhost:8000/monitoring
+http://localhost:8000/docs
 ```
 
 ---
@@ -78,10 +79,10 @@ When you execute `python run.py --seed-demo`, the following happens:
    - `/v1/check`: Live claim verification endpoint.
    - `/v1/stories/top`: Retrieves the most recent scored stories.
 
-### The Frontend (`dashboard/streamlit_app.py`)
-1. **Pure Client Architecture**: The Streamlit dashboard contains **zero business logic** and imports nothing from the ML or database directories.
-2. **Data Fetching**: It communicates exclusively with the backend via REST API (`http://localhost:8000`) using the `X-API-Key` header.
-3. **Visualization**: It renders Plotly gauges for ML confidence scores (Fake, Unverified, Real), a timeline of the latest ingested stories, and highlights coordination traces (if `cib_detected` is true).
+### The Frontend (`web/`)
+1. **Pure Client Architecture**: The static pages contain no business logic and call the same `/v1/*` endpoints as any external client.
+2. **Data Fetching**: `web/assets/js/main.js` handles health, claim checks, evaluator overrides, monitoring tabs, stories, stats, and error states.
+3. **Visualization**: The pages render verdict states, score breakdowns, temporal risk, virality, and coordination signals using the API contract.
 
 ### The Machine Learning & RAG Engine (Under the Hood)
 When a story is processed by the API:

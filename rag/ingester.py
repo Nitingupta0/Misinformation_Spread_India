@@ -15,23 +15,27 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import os
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 import sys
 
 import aiohttp
 import feedparser
-from sentence_transformers import SentenceTransformer
-from qdrant_client import AsyncQdrantClient
-from qdrant_client.http.models import (
-    Distance,
-    PointStruct,
-    VectorParams,
-    UpdateStatus,
-)
+
+from config.settings import GROQ_API_KEY, GROQ_MODEL
+
+# Heavy ML/vector-store deps stay out of module scope: this module also holds pure
+# helpers (verdict/topic extraction) that must import without a torch install, so
+# any caller that actually needs embeddings pays the import cost at call time.
+if TYPE_CHECKING:
+    from qdrant_client import AsyncQdrantClient
+    from sentence_transformers import SentenceTransformer
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +48,7 @@ EMBEDDING_MODEL = "paraphrase-multilingual-MiniLM-L12-v2"
 VECTOR_SIZE = 384
 
 QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 # Language → coverage tier (drives confidence multiplier in rag_scorer.py)
 LANG_COVERAGE: dict[str, str] = {
@@ -113,24 +118,84 @@ class FactCheckItem:
     ingested_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
-# ---------------------------------------------------------------------------
-# Verdict extraction (heuristic; extend per source)
-# ---------------------------------------------------------------------------
+_FAKE_SIGNAL_PATTERNS = (
+    re.compile(r"\bfact\s*check\s*[:\-]\s*(?:false|fake|misleading)\b"),
+    re.compile(r"\b(?:false|fake|misinformation|hoax|fabricated)\b"),
+    re.compile(r"झूठ|फर्जी|भ्रामक|गलत"),
+)
+_REAL_SIGNAL_PATTERNS = (
+    re.compile(r"\bfact\s*check\s*[:\-]\s*(?:true|real|verified)\b"),
+    re.compile(r"\b(?:true|real|verified|confirmed|factual|correct)\b"),
+    re.compile(r"सच|सत्य|पुष्टि"),
+)
+_NEGATED_FAKE_PATTERN = re.compile(
+    r"\b(?:not|never|no)\s+(?:an?\s+)?(?:false|fake|misinformation|hoax|fabricated)\b"
+)
 
-_FAKE_SIGNALS = {"fake", "false", "misleading", "misinformation", "hoax", "fabricated",
-                 "झूठ", "फर्जी", "भ्रामक", "गलत"}
-_REAL_SIGNALS = {"true", "real", "verified", "confirmed", "factual", "सच", "सत्य"}
+
+def _normalize_verdict_text(title: str, summary: str) -> str:
+    text = unicodedata.normalize("NFKC", f"{title} {summary}").casefold()
+    return re.sub(r"<[^>]+>", " ", text)
+
+
+def _extract_explicit_verdict(title: str, summary: str) -> str | None:
+    text = _normalize_verdict_text(title, summary)
+    if _NEGATED_FAKE_PATTERN.search(text):
+        return "real"
+    if any(pattern.search(text) for pattern in _FAKE_SIGNAL_PATTERNS):
+        return "fake"
+    if any(pattern.search(text) for pattern in _REAL_SIGNAL_PATTERNS):
+        return "real"
+    return None
 
 
 def extract_verdict(title: str, summary: str) -> str:
-    text = (title + " " + summary).lower()
-    for sig in _FAKE_SIGNALS:
-        if sig in text:
-            return "fake"
-    for sig in _REAL_SIGNALS:
-        if sig in text:
-            return "real"
-    return "misleading"   # default for fact-checker content
+    return _extract_explicit_verdict(title, summary) or "misleading"
+
+
+async def _ask_groq_verdict(title: str, summary: str) -> str | None:
+    if not GROQ_API_KEY:
+        return None
+    prompt = (
+        "Classify the fact-check verdict for this Indian news item. "
+        "Return strict JSON with verdict set to FAKE, REAL, or UNVERIFIED.\n\n"
+        f"TITLE: {title}\nSUMMARY: {summary[:1000]}"
+    )
+    payload = {
+        "model": GROQ_MODEL,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.0,
+        "max_tokens": 40,
+    }
+    headers = {
+        "Authorization": f"Bearer {GROQ_API_KEY}",
+        "Content-Type": "application/json",
+    }
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.post(
+                GROQ_API_URL,
+                json=payload,
+                headers=headers,
+                timeout=aiohttp.ClientTimeout(total=20),
+            ) as response:
+                if response.status != 200:
+                    return None
+                data = await response.json()
+        text = data["choices"][0]["message"]["content"]
+        start, end = text.find("{"), text.rfind("}") + 1
+        parsed = json.loads(text[start:end])
+        verdict = str(parsed["verdict"]).strip().lower()
+    except (aiohttp.ClientError, KeyError, TypeError, ValueError, json.JSONDecodeError):
+        return None
+    return verdict if verdict in {"fake", "real", "unverified"} else None
+
+
+async def extract_verdict_with_groq(title: str, summary: str) -> str:
+    explicit = _extract_explicit_verdict(title, summary)
+    if explicit is not None:
+        return explicit
+    return await _ask_groq_verdict(title, summary) or "misleading"
 
 
 def extract_topic_tags(text: str) -> list[str]:
@@ -186,7 +251,7 @@ async def fetch_feed(session: aiohttp.ClientSession, feed: FeedSource) -> list[F
             continue
 
         content = summary or title
-        verdict = extract_verdict(title, summary)
+        verdict = await extract_verdict_with_groq(title, summary)
 
         # Lazy import of HIGH_RISK_TOPICS; skip tagging if config not yet built
         try:
@@ -218,8 +283,10 @@ async def fetch_feed(session: aiohttp.ClientSession, feed: FeedSource) -> list[F
 # Qdrant upsert
 # ---------------------------------------------------------------------------
 
-async def ensure_collection(client: AsyncQdrantClient) -> None:
+async def ensure_collection(client: "AsyncQdrantClient") -> None:
     """Create Qdrant collection if it does not exist."""
+    from qdrant_client.http.models import Distance, VectorParams
+
     try:
         collections = await client.get_collections()
         names = [c.name for c in collections.collections]
@@ -235,13 +302,15 @@ async def ensure_collection(client: AsyncQdrantClient) -> None:
 
 
 async def upsert_items(
-    client: AsyncQdrantClient,
-    model: SentenceTransformer,
+    client: "AsyncQdrantClient",
+    model: "SentenceTransformer",
     items: list[FactCheckItem],
 ) -> int:
     """Embed and upsert items into Qdrant. Returns count successfully upserted."""
     if not items:
         return 0
+
+    from qdrant_client.http.models import PointStruct, UpdateStatus
 
     texts = [f"{it.title} {it.content[:200]}" for it in items]
     try:
@@ -297,6 +366,8 @@ async def run_ingestion() -> None:
 
     # Load embedding model once
     try:
+        from sentence_transformers import SentenceTransformer
+
         model = SentenceTransformer(EMBEDDING_MODEL)
     except Exception as exc:
         logger.error("Could not load embedding model: %s", exc)
@@ -304,6 +375,8 @@ async def run_ingestion() -> None:
 
     # Connect to Qdrant
     try:
+        from qdrant_client import AsyncQdrantClient
+
         qdrant = AsyncQdrantClient(url=QDRANT_URL)
         await ensure_collection(qdrant)
     except Exception as exc:
@@ -318,7 +391,7 @@ async def run_ingestion() -> None:
             "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
         )
     }
-    connector = aiohttp.TCPConnector(limit=10, ssl=False)
+    connector = aiohttp.TCPConnector(limit=10)
     async with aiohttp.ClientSession(connector=connector, headers=headers) as session:
         tasks = [fetch_feed(session, feed) for feed in FACT_CHECKER_FEEDS]
         results = await asyncio.gather(*tasks, return_exceptions=True)

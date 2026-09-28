@@ -1,0 +1,42 @@
+"""Regression checks for directly executable research scripts."""
+from __future__ import annotations
+
+import runpy
+import sys
+from pathlib import Path
+
+import pytest
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = PROJECT_ROOT / "scripts"
+
+
+@pytest.mark.parametrize(
+    "script_name",
+    ["build_cache.py", "run_coordination.py", "train_baseline.py", "train_tgn.py", "benchmark_temporal.py"],
+)
+def test_research_cli_imports_without_legacy_namespace(monkeypatch, script_name: str) -> None:
+    """Loading a CLI must not require the deleted ``netsentry`` package."""
+    monkeypatch.syspath_prepend(str(SCRIPTS_DIR))
+    monkeypatch.syspath_prepend(str(PROJECT_ROOT))
+    sys.modules.pop("_bootstrap", None)
+
+    namespace = runpy.run_path(str(SCRIPTS_DIR / script_name), run_name="research_cli_test")
+
+    assert callable(namespace["main"])
+
+
+def test_temporal_training_uses_a_committed_ml_config() -> None:
+    from ml.temporal import baseline, tgn
+
+    expected = PROJECT_ROOT / "config" / "ml_default.yaml"
+    assert expected.exists()
+    assert baseline.DEFAULT_CONFIG_PATH == Path("config/ml_default.yaml")
+    assert tgn.DEFAULT_CONFIG_PATH == Path("config/ml_default.yaml")
+
+
+def test_active_run_documents_do_not_reference_removed_streamlit_dashboard() -> None:
+    for relative_path in ("run.py", "docs/deployment.md", "docs/TEAMMATES.md"):
+        content = (PROJECT_ROOT / relative_path).read_text(encoding="utf-8")
+        assert "dashboard/streamlit_app.py" not in content

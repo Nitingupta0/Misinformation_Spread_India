@@ -29,7 +29,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Optional
 
 from config.settings import (
     COVERAGE_MULTIPLIER,
@@ -101,9 +101,10 @@ class ContentScorer:
     """
 
     def __init__(self) -> None:
-        self._rag = None   # lazily constructed so tests can run without qdrant-client
+        self._rag: Any = None   # lazily constructed so tests can run without qdrant-client
+        self._classifier: Any = None
 
-    def _get_rag(self):
+    def _get_rag(self) -> Any | None:
         if self._rag is None:
             try:
                 from rag.rag_scorer import RAGScorer
@@ -112,6 +113,16 @@ class ContentScorer:
                 logger.warning("RAGScorer unavailable (%s); heuristic only", exc)
                 self._rag = False   # sentinel: tried and failed, don't retry every call
         return self._rag or None
+
+    def _get_classifier(self) -> Any | None:
+        if self._classifier is None:
+            try:
+                from models.content_classifier import ContentClassifier
+                self._classifier = ContentClassifier()
+            except Exception as exc:
+                logger.warning("ContentClassifier unavailable (%s); heuristic only", exc)
+                self._classifier = False
+        return self._classifier or None
 
     async def score(
         self, cluster: StoryCluster
@@ -152,6 +163,16 @@ class ContentScorer:
             fake_sig = 1.0 - avg_cred    # high credibility → low fake signal
             return fake_sig, None, None, None, None, None
 
+        classifier = self._get_classifier()
+        if classifier is not None:
+            try:
+                classifier_score = classifier.score(text)
+                if classifier_score is not None:
+                    score = max(0.0, min(float(classifier_score), 1.0))
+                    return score, None, None, None, None, None
+            except Exception as exc:
+                logger.warning("ContentClassifier scoring failed (%s); using heuristic", exc)
+
         # Heuristic: excessive caps, exclamation marks, all-caps words
         caps_ratio = sum(1 for c in text if c.isupper()) / max(len(text), 1)
         exclamation_count = text.count("!") + text.count("?")
@@ -167,9 +188,9 @@ class TemporalScorer:
     """
 
     def __init__(self) -> None:
-        self._inference = None
+        self._inference: Any = None
 
-    def _get_inference(self):
+    def _get_inference(self) -> Any | None:
         if self._inference is None:
             try:
                 from ml.temporal.inference import TemporalInference

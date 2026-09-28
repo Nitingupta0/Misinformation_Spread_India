@@ -1,496 +1,366 @@
-/* NetSentry — Unified Client API */
-const API_KEY = "demo-key-2026";
+(() => {
+  "use strict";
 
-const VERDICT_COPY = {
-  FAKE: { label: "Likely False", icon: "🚫", class: "bg-error/10 text-error border-error group-hover:bg-error group-hover:text-on-error" },
-  REAL: { label: "Likely True", icon: "✅", class: "bg-bg-sage/20 text-bg-sage border-bg-sage group-hover:bg-bg-sage group-hover:text-on-primary" },
-  UNVERIFIED: { label: "Not Enough Evidence", icon: "❔", class: "bg-outline/10 text-outline border-outline group-hover:bg-surface group-hover:text-primary" },
-};
+  const DEMO_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+  const DEFAULT_DEMO_KEY = "demo-key-2026";
 
-async function apiGet(path, params) {
-  const url = new URL(path, window.location.origin);
-  if (params) Object.entries(params).forEach(([k, v]) => v !== undefined && v !== "" && url.searchParams.set(k, v));
-  try {
-    const r = await fetch(url, { headers: { "X-API-Key": API_KEY } });
-    if (!r.ok) return null;
-    return await r.json();
-  } catch {
-    return null;
-  }
-}
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
-async function apiPost(path, body, params) {
-  const url = new URL(path, window.location.origin);
-  if (params) Object.entries(params).forEach(([k, v]) => v !== undefined && v !== "" && url.searchParams.set(k, v));
-  try {
-    const r = await fetch(url, {
-      method: "POST",
-      headers: { "X-API-Key": API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!r.ok) return { error: (await r.json().catch(() => null))?.detail || "Something went wrong." };
-    return { data: await r.json() };
-  } catch {
-    return { error: "Could not reach the server. Is the API running?" };
-  }
-}
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>'"]/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", "\"": "&quot;"
+  }[character]));
 
-function escapeHtml(s) {
-  const div = document.createElement("div");
-  div.textContent = s ?? "";
-  return div.innerHTML;
-}
-
-/* ---------------- Global: API Status ---------------- */
-async function refreshApiStatus() {
-  const pillText = document.getElementById("api-status-text");
-  if (!pillText) return;
-  const health = await apiGet("/v1/health");
-  if (health && health.status === "ok") {
-    pillText.textContent = "ONLINE";
-    pillText.parentElement.classList.add("border-bg-sage", "text-bg-sage");
-    pillText.parentElement.classList.remove("border-error", "text-error");
-  } else {
-    pillText.textContent = "OFFLINE";
-    pillText.parentElement.classList.add("border-error", "text-error");
-    pillText.parentElement.classList.remove("border-bg-sage", "text-bg-sage");
-  }
-}
-
-/* ---------------- Global: Mobile Nav Toggle ---------------- */
-function initMobileNav() {
-  const btn = document.getElementById("menu-btn");
-  const nav = document.getElementById("mobile-nav");
-  if (!btn || !nav) return;
-  btn.addEventListener("click", () => {
-    const open = !nav.classList.contains("flex");
-    nav.classList.toggle("flex", open);
-    nav.classList.toggle("hidden", !open);
-  });
-  nav.querySelectorAll("a").forEach(a => {
-    a.addEventListener("click", () => {
-      nav.classList.remove("flex");
-      nav.classList.add("hidden");
-    });
-  });
-}
-
-/* ---------------- Global: FAB focuses claim input ---------------- */
-function initFabSearch() {
-  const fab = document.getElementById("fab-search");
-  const input = document.getElementById("claim-input");
-  if (!fab || !input) return;
-  fab.addEventListener("click", () => {
-    input.focus();
-    input.scrollIntoView({ behavior: "smooth", block: "center" });
-  });
-}
-
-/* ---------------- Evaluator: LIVE_STATUS + stats grid ---------------- */
-async function initEvaluatorStatus() {
-  const liveBtn = document.getElementById("live-status-btn");
-  const sysOk = document.getElementById("sys-ok");
-  if (liveBtn) {
-    liveBtn.addEventListener("click", refreshEvaluatorHealth);
-    refreshEvaluatorHealth();
-  }
-  await loadEvaluatorStats();
-}
-
-async function refreshEvaluatorHealth() {
-  const sysOk = document.getElementById("sys-ok");
-  const liveBtn = document.getElementById("live-status-btn");
-  const health = await apiGet("/v1/health");
-  if (health && health.status === "ok") {
-    if (sysOk) sysOk.textContent = "SYS_OK";
-    if (liveBtn) liveBtn.textContent = "LIVE_STATUS";
-  } else {
-    if (sysOk) sysOk.textContent = "SYS_ERR";
-    if (liveBtn) liveBtn.textContent = "STATUS_ERR";
-  }
-}
-
-async function loadEvaluatorStats() {
-  const data = await apiGet("/v1/stats");
-  if (!data) return;
-  const fmt = n => n == null ? "—" : Number(n).toLocaleString("en-US");
-  const set = (id, v) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = v;
-  };
-  set("stat-total-facts", fmt(data.kb_fact_check_count));
-  set("stat-trust-orgs", data.fact_checker_orgs ? String(data.fact_checker_orgs.length) : "—");
-  set("stat-live-sources", fmt(data.total_registered_sources));
-  set("stat-ingest-stream", fmt(data.total_rss_feeds));
-}
-
-/* ---------------- Evaluator: Manual Injection (debug check) ---------------- */
-function initInjection() {
-  const form = document.getElementById("injection-form");
-  const btn = document.getElementById("inject-btn");
-  if (!form || !btn) return;
-
-  btn.addEventListener("click", async () => {
-    const target = (document.getElementById("inject-target") || {}).value || "";
-    const thresholdEl = document.getElementById("inject-threshold");
-    const threshold = thresholdEl && thresholdEl.value ? parseFloat(thresholdEl.value) : null;
-    const heuristicEl = document.getElementById("inject-heuristic");
-    const heuristic = heuristicEl ? heuristicEl.value : "DEFAULT_FUSION";
-
-    if (!target.trim()) {
-      alert("Enter a target URI or claim text first.");
-      return;
-    }
-    const btnText = document.getElementById("inject-btn-text");
-    btn.disabled = true;
-    btnText.textContent = "RUNNING...";
-    const params = { debug: true };
-    if (heuristic && heuristic !== "DEFAULT_FUSION") params.heuristic = heuristic;
-    if (threshold != null && !Number.isNaN(threshold)) params.threshold = threshold;
-    const result = await apiPost("/v1/check?debug=true", { text: target.trim() }, params);
-    btn.disabled = false;
-    btnText.textContent = "EXECUTE_INJECTION";
-    if (result.error) {
-      alert(result.error);
-      return;
-    }
-    const v = result.data;
-    const breakdown = v.score_breakdown || {};
-    const lines = [
-      `VERDICT: ${v.label} (${Math.round((v.confidence || 0) * 100)}%)`,
-      `FINAL: ${breakdown.final_score ?? "—"}  CONTENT: ${breakdown.content_score ?? "—"}`,
-      `SOURCE: ${breakdown.source_score ?? "—"}  TEMPORAL: ${breakdown.temporal_score ?? "—"}`,
-      `CROSS: ${breakdown.cross_source_score ?? "—"}  RAG: ${breakdown.rag_verdict ?? "—"}`,
-    ];
-    alert(lines.join("\n"));
-  });
-}
-
-/* ---------------- Evaluator: Execution logs from /v1/stories/top ---------------- */
-async function loadExecutionLogs() {
-  const list = document.getElementById("execution-log-list");
-  if (!list) return;
-  const data = await apiGet("/v1/stories/top", { n: 5 });
-  if (!data || !data.stories || !data.stories.length) return;
-
-  const statusFor = label => {
-    if (label === "REAL") return { cls: "border-bg-sage text-bg-sage", icon: "check_circle", txt: "VERIFIED" };
-    if (label === "FAKE") return { cls: "border-error text-error", icon: "warning", txt: "FLAGGED" };
-    return { cls: "border-secondary-container text-secondary-container", icon: "pending_actions", txt: "REVIEW" };
+  const apiKey = () => {
+    const configuredKey = window.localStorage.getItem("netsentry-api-key");
+    if (configuredKey) return configuredKey;
+    return DEMO_HOSTS.has(window.location.hostname) ? DEFAULT_DEMO_KEY : null;
   };
 
-  list.innerHTML = data.stories.slice(0, 5).map((s, i) => {
-    const st = statusFor(s.label);
-    const score = (s.score_breakdown && s.score_breakdown.final_score != null)
-      ? Number(s.score_breakdown.final_score).toFixed(2)
-      : (s.confidence != null ? Number(s.confidence).toFixed(2) : "0.00");
-    return `
-      <div class="list-row group flex flex-col md:flex-row md:items-center justify-between p-4 md:px-8 border-b-[1.5px] border-primary relative overflow-hidden bg-background">
-        <div class="flex flex-col md:flex-row md:items-center gap-2 md:gap-8 z-10">
-          <span class="font-label-mono text-label-mono w-24">EX_${(9000 + 1 - i)}</span>
-          <span class="font-body-md text-body-md truncate max-w-xs md:max-w-md">${escapeHtml(s.headline || "")}</span>
-        </div>
-        <div class="flex items-center justify-between md:justify-end gap-6 mt-4 md:mt-0 z-10 w-full md:w-auto">
-          <span class="font-stat-number text-[24px] leading-none">${score}</span>
-          <div class="border-[1.5px] ${st.cls} group-hover:border-on-primary group-hover:text-on-primary px-2 py-1 font-label-mono text-label-mono uppercase flex items-center gap-1 transition-colors">
-            <span class="material-symbols-outlined text-[14px]">${st.icon}</span>
-            ${st.txt}
-          </div>
-          <a href="/soon" class="border-[1.5px] border-primary group-hover:border-on-primary group-hover:text-on-primary px-3 py-1 font-label-mono text-label-mono hover:bg-secondary-container hover:text-on-secondary-container hover:border-secondary-container transition-colors ml-4 z-20 hidden md:block">VIEW</a>
-        </div>
-        <div class="list-row-indicator absolute right-4 top-1/2 -translate-y-1/2 w-3 h-3 bg-secondary-container rounded-full scale-0 transition-transform duration-300 ease-[cubic-bezier(0.85,0,0.15,1)] hidden md:block"></div>
-      </div>`;
-  }).join("");
-}
+  async function request(path, options = {}) {
+    const headers = new Headers(options.headers || {});
+    const key = apiKey();
+    if (key) headers.set("X-API-Key", key);
+    if (options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
 
-/* ---------------- Monitoring Dashboard ---------------- */
-async function refreshMonitoringHeader() {
-  const feed = document.getElementById("feed-status");
-  const stat = document.getElementById("claims-scanned");
-  const label = document.getElementById("claims-scanned-label");
-  const health = await apiGet("/v1/health");
-  if (feed) {
-    const ok = health && health.status === "ok";
-    feed.textContent = ok ? "LIVE FEED ACTIVE" : "FEED STATUS: DOWN";
-    feed.classList.toggle("text-error", !ok);
-  }
-  const data = await apiGet("/v1/stats");
-  if (data && stat && label) {
-    stat.textContent = Number(data.kb_fact_check_count ?? 0).toLocaleString("en-US");
-    label.textContent = "FACT CHECKS IN KB";
-  }
-}
-
-function initMonitoringDashboard() {
-  const deepBtn = document.getElementById("deep-scan-btn");
-  const monInput = document.getElementById("mon-input");
-  const monResults = document.getElementById("mon-results");
-
-  // Tabs
-  document.querySelectorAll(".mon-tab").forEach(tab => {
-    tab.addEventListener("click", () => {
-      document.querySelectorAll(".mon-tab").forEach(t => {
-        t.classList.remove("bg-primary", "text-on-primary");
-        t.classList.add("text-primary");
-      });
-      tab.classList.add("bg-primary", "text-on-primary");
-      tab.classList.remove("text-primary");
-      document.querySelectorAll(".mon-panel").forEach(p => p.classList.add("hidden"));
-      const panel = document.getElementById(`tab-${tab.dataset.tab}`);
-      if (panel) panel.classList.remove("hidden");
-      if (tab.dataset.tab === "checker") {
-        const results = document.getElementById("mon-results");
-        if (results) results.classList.remove("hidden");
+    const response = await fetch(path, { ...options, headers });
+    const isJson = response.headers.get("content-type")?.includes("application/json");
+    const payload = isJson ? await response.json() : null;
+    if (!response.ok) {
+      const detail = payload?.detail || `Request failed (${response.status}).`;
+      if (response.status === 401 && !key) {
+        throw new Error("API authentication is required. Set a localStorage netsentry-api-key before using this hosted demo.");
       }
-      if (tab.dataset.tab === "flagged") loadFlaggedStories();
-      if (tab.dataset.tab === "overview") loadSystemOverview();
-    });
-  });
+      throw new Error(detail);
+    }
+    return payload;
+  }
 
-  // Deep scan
-  if (deepBtn && monInput) {
-    deepBtn.addEventListener("click", async () => {
-      const text = monInput.value.trim();
+  function setBusy(button, busy, idleText, busyText = "ANALYZING...") {
+    if (!button) return;
+    button.disabled = busy;
+    const label = $("span[id$='btn-text']", button) || $("#check-btn-text, #deep-scan-btn-text, #inject-btn-text", button) || button;
+    label.textContent = busy ? busyText : idleText;
+  }
+
+  function verdictClass(label) {
+    return ["FAKE", "REAL", "UNVERIFIED"].includes(label) ? label : "UNVERIFIED";
+  }
+
+  function renderVerdict(result) {
+    const label = verdictClass(result.label);
+    const confidence = Math.round(Number(result.confidence || 0) * 100);
+    const warning = result.coverage_warning
+      ? `<p class="font-label-mono text-label-mono mt-4 border-l-4 border-secondary-container pl-3">${escapeHtml(result.coverage_warning)}</p>`
+      : "";
+    const source = result.fact_check_source ? escapeHtml(result.fact_check_source) : "No direct fact-check match";
+    return `<article class="netsentry-result" data-verdict="${label}">
+      <span class="netsentry-result__label">${label}</span>
+      <h2 class="netsentry-result__headline">${escapeHtml(result.headline)}</h2>
+      <p class="font-body-md text-body-md">${escapeHtml(result.explanation)}</p>
+      ${warning}
+      <dl class="netsentry-result__meta">
+        <div><dt>CONFIDENCE</dt><dd>${confidence}%</dd></div>
+        <div><dt>LANGUAGE</dt><dd>${escapeHtml(result.language || "—")}</dd></div>
+        <div><dt>FACT_CHECK</dt><dd>${source}</dd></div>
+      </dl>
+    </article>`;
+  }
+
+  function renderError(message) {
+    return `<p class="netsentry-error" role="alert">${escapeHtml(message)}</p>`;
+  }
+
+  function initMobileNav() {
+    const button = $("#menu-btn");
+    const nav = $("#mobile-nav");
+    if (!button || !nav) return;
+    button.setAttribute("aria-expanded", "false");
+    button.addEventListener("click", () => {
+      const open = nav.classList.toggle("hidden") === false;
+      nav.classList.toggle("flex", open);
+      button.setAttribute("aria-expanded", String(open));
+    });
+  }
+
+  async function updateHealthStatus() {
+    const statusText = $("#api-status-text") || $("#sys-ok");
+    if (!statusText) return;
+    try {
+      const health = await request("/v1/health");
+      statusText.textContent = health.status === "ok" ? "SYS_OK" : "DEGRADED";
+    } catch {
+      statusText.textContent = "OFFLINE";
+    }
+  }
+
+  function initHome() {
+    const input = $("#claim-input");
+    const language = $("#claim-lang");
+    const button = $("#check-btn");
+    const resultSection = $("#result-section");
+    const resultContainer = $("#result-container");
+    if (!input || !button || !resultSection || !resultContainer) return;
+
+    const submit = async () => {
+      const text = input.value.trim();
       if (text.length < 10) {
-        alert("Please enter at least 10 characters.");
+        resultSection.classList.remove("hidden");
+        resultContainer.innerHTML = renderError("Enter at least 10 characters before verification.");
         return;
       }
-      const langEl = document.getElementById("mon-lang");
-      const lang = langEl ? langEl.value : undefined;
-      const strictBtnEl = document.getElementById("strict-toggle");
-      const strict = strictBtnEl ? strictBtnEl.classList.contains("bg-bg-sage") : false;
-      const btnText = document.getElementById("deep-scan-btn-text");
-      deepBtn.disabled = true;
-      btnText.textContent = "SCANNING...";
-      const result = await apiPost("/v1/check", { text, lang }, strict ? { strict: "true" } : undefined);
-      deepBtn.disabled = false;
-      btnText.textContent = "Initiate Deep Scan";
-      if (result.error) {
-        if (monResults) monResults.innerHTML = `<div class="text-error font-label-mono uppercase p-4 border border-error">${escapeHtml(result.error)}</div>`;
-        return;
+      setBusy(button, true, "VERIFY NOW");
+      resultSection.classList.remove("hidden");
+      resultContainer.innerHTML = "<p class='font-label-mono text-label-mono uppercase'>VERIFYING_CLAIM...</p>";
+      try {
+        const result = await request("/v1/check", {
+          method: "POST",
+          body: JSON.stringify({ text, lang: language?.value || "en" })
+        });
+        resultContainer.innerHTML = renderVerdict(result);
+        resultSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (error) {
+        resultContainer.innerHTML = renderError(error.message);
+      } finally {
+        setBusy(button, false, "VERIFY NOW");
       }
-      renderMonitorVerdict(result.data);
+    };
+
+    button.addEventListener("click", submit);
+    input.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") submit();
     });
+
+    $("#fab-search")?.addEventListener("click", () => input.focus());
+    void loadRecentStories();
   }
 
-  // Strict Mode toggle
-  const strictBtn = document.getElementById("strict-toggle");
-  if (strictBtn) {
-    strictBtn.addEventListener("click", () => {
-      const dot = strictBtn.querySelector("div");
-      const on = !strictBtn.classList.contains("bg-bg-sage");
-      strictBtn.classList.toggle("bg-bg-sage", !on);
-      strictBtn.classList.toggle("bg-secondary-container", on);
-      if (dot) dot.style.right = on ? "3px" : "auto";
-    });
-  }
-
-  // Ingest_Vol slider → flagged-stories count (live reload on the flagged tab)
-  const volEl = document.getElementById("ingest-vol");
-  if (volEl) {
-    volEl.addEventListener("change", () => {
-      const flaggedPanel = document.getElementById("tab-flagged");
-      if (flaggedPanel && !flaggedPanel.classList.contains("hidden")) loadFlaggedStories();
-    });
-  }
-}
-
-function renderMonitorVerdict(v) {
-  const verdict = document.getElementById("mon-verdict");
-  const conf = document.getElementById("mon-confidence");
-  const stamp = document.getElementById("mon-timestamp");
-  const analysis = document.getElementById("mon-analysis");
-  if (verdict) verdict.innerHTML = `${escapeHtml(v.label)}<br/>`;
-  if (conf) conf.innerHTML = `${Math.round((v.confidence || 0) * 100)}<span class="text-4xl">%</span>`;
-  if (stamp) stamp.textContent = `T_STAMP: ${new Date().toISOString().slice(11, 19)}Z`;
-  if (analysis) {
-    analysis.innerHTML = `<p><span class="font-label-mono bg-surface-container-high px-1 mr-2">SYS.OUT</span> ${escapeHtml(v.explanation || "")}</p>`;
-    if (v.coverage_warning) {
-      analysis.innerHTML += `<p class="font-label-mono text-sm border-l-4 border-secondary-container pl-3 py-1 bg-surface-container-high">WARNING: ${escapeHtml(v.coverage_warning)}</p>`;
+  async function loadRecentStories() {
+    const container = $("#recent-list");
+    if (!container) return;
+    try {
+      const data = await request("/v1/stories/top?n=3");
+      if (!data.stories?.length) return;
+      container.innerHTML = data.stories.map((story) => `<a href="/evaluator" class="group hover:bg-primary hover:text-on-primary transition-colors duration-300 flex flex-col min-h-56 p-6 border-primary">
+        <div class="flex justify-between gap-4 mb-6"><span class="font-label-mono text-label-mono border border-primary px-2 py-1" data-verdict="${verdictClass(story.label)}">${escapeHtml(story.label)}</span><span class="font-label-mono text-label-mono">${Math.round(Number(story.confidence || 0) * 100)}%</span></div>
+        <h3 class="font-headline-lg-mobile text-headline-lg-mobile md:text-[32px] leading-tight uppercase">${escapeHtml(story.headline)}</h3>
+      </a>`).join("");
+    } catch {
+      // The static cards are a useful offline fallback.
     }
   }
-}
 
-async function loadFlaggedStories() {
-  const list = document.getElementById("flagged-list");
-  if (!list) return;
-  const volEl = document.getElementById("ingest-vol");
-  const n = volEl ? Math.max(1, Math.min(100, parseInt(volEl.value, 10) || 10)) : 10;
-  const data = await apiGet("/v1/stories/top", { n });
-  if (!data || !data.stories || !data.stories.length) {
-    list.innerHTML = `<p class="font-label-mono text-label-mono uppercase text-on-surface-variant p-8 text-center">NO_STORIES_FOUND</p>`;
-    return;
-  }
-  list.innerHTML = data.stories.map(s => {
-    const copy = VERDICT_COPY[s.label] || VERDICT_COPY.UNVERIFIED;
-    return `
-      <a href="/evaluator" class="group flex items-center justify-between gap-4 p-4 border-b-[1.5px] border-primary last:border-b-0 hover:bg-primary hover:text-on-primary transition-colors duration-300">
-        <div class="flex items-center gap-3 min-w-0">
-          <span class="font-label-mono text-label-mono uppercase px-2 py-1 border-[1.5px] whitespace-nowrap ${copy.class}">${copy.label}</span>
-          <span class="font-body-md text-body-md truncate">${escapeHtml(s.headline || "")}</span>
-        </div>
-        <span class="material-symbols-outlined text-sm shrink-0">arrow_forward</span>
-      </a>`;
-  }).join("");
-}
-
-async function loadSystemOverview() {
-  const data = await apiGet("/v1/stats");
-  if (!data) return;
-  const fmt = n => n == null ? "—" : Number(n).toLocaleString("en-US");
-  const set = (id, v) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = v;
-  };
-  set("ov-kb", fmt(data.kb_fact_check_count));
-  set("ov-orgs", data.fact_checker_orgs ? String(data.fact_checker_orgs.length) : "—");
-  set("ov-sources", fmt(data.total_registered_sources));
-  set("ov-feeds", fmt(data.total_rss_feeds));
-  if (data.fusion_weights) {
-    const w = data.fusion_weights;
-    set("ov-weights", `CONTENT ${w.content} · SOURCE ${w.source_credibility} · TEMPORAL ${w.temporal} · CROSS ${w.cross_source_disagreement}`);
-  }
-}
-
-/* ---------------- Public Site: Check Claim ---------------- */
-function initClaimChecker() {
-  const btn = document.getElementById("check-btn");
-  const input = document.getElementById("claim-input");
-  if (!btn || !input) return;
-
-  btn.addEventListener("click", async () => {
-    const text = input.value.trim();
-    if (text.length < 10) {
-      alert("Please enter at least 10 characters.");
-      return;
-    }
-    
-    const langSelect = document.getElementById("claim-lang");
-    const lang = langSelect ? langSelect.value : "en";
-    
-    const btnText = document.getElementById("check-btn-text");
-    btn.disabled = true;
-    btnText.textContent = "PROCESSING...";
-
-    const result = await apiPost("/v1/check", { text, lang });
-    
-    btn.disabled = false;
-    btnText.textContent = "CHECK THIS CLAIM";
-
-    const resSection = document.getElementById("result-section");
-    const resContainer = document.getElementById("result-container");
-    
-    if (result.error) {
-      resContainer.innerHTML = `<div class="text-error font-label-mono uppercase p-4 border border-error">${escapeHtml(result.error)}</div>`;
-      resSection.classList.remove("hidden");
-      return;
-    }
-
-    const v = result.data;
-    const copy = VERDICT_COPY[v.label] || VERDICT_COPY.UNVERIFIED;
-    
-    let html = `
-      <div class="mb-6 flex gap-4 items-center">
-        <span class="font-label-mono uppercase px-3 py-1 border-[1.5px] ${copy.class}">${copy.icon} ${copy.label}</span>
-      </div>
-      <h3 class="font-headline-lg-mobile md:text-[40px] text-primary uppercase mb-4 leading-tight">${escapeHtml(v.headline)}</h3>
-      <p class="font-body-md text-on-surface-variant max-w-3xl mb-6">${escapeHtml(v.explanation)}</p>
-    `;
-    
-    if (v.sources && v.sources.length) {
-      html += `<div class="mt-4 border-t-[1.5px] border-primary pt-4"><p class="font-label-mono uppercase text-sm text-on-surface-variant">Sources:</p><ul class="list-disc pl-5 mt-2">`;
-      v.sources.forEach(s => {
-        html += `<li class="font-body-md text-sm">${escapeHtml(s.name)} (Tier ${s.tier})</li>`;
+  function initEvaluator() {
+    const button = $("#inject-btn");
+    const target = $("#inject-target");
+    const heuristic = $("#inject-heuristic");
+    const threshold = $("#inject-threshold");
+    if (button && target) {
+      button.addEventListener("click", async () => {
+        const text = target.value.trim();
+        if (text.length < 10) {
+          target.setCustomValidity("Enter a claim with at least 10 characters.");
+          target.reportValidity();
+          target.setCustomValidity("");
+          return;
+        }
+        const params = new URLSearchParams({ debug: "true" });
+        if (heuristic?.value && heuristic.value !== "DEFAULT_FUSION") params.set("heuristic", heuristic.value);
+        if (threshold?.value) params.set("threshold", threshold.value);
+        setBusy(button, true, "EXECUTE_INJECTION");
+        try {
+          const result = await request(`/v1/check?${params}`, { method: "POST", body: JSON.stringify({ text }) });
+          appendExecution(result);
+        } catch (error) {
+          appendExecution(null, error.message);
+        } finally {
+          setBusy(button, false, "EXECUTE_INJECTION");
+        }
       });
-      html += `</ul></div>`;
     }
-
-    resContainer.innerHTML = html;
-    resSection.classList.remove("hidden");
-    resSection.scrollIntoView({ behavior: "smooth" });
-  });
-}
-
-/* ---------------- Public Site: Recent Feed ---------------- */
-async function loadRecentPublic() {
-  const list = document.getElementById("recent-list");
-  if (!list) return;
-
-  const data = await apiGet("/v1/stories/top", { n: 6 });
-  if (!data || !data.stories) return;
-
-  list.innerHTML = "";
-  data.stories.forEach(story => {
-    const copy = VERDICT_COPY[story.label] || VERDICT_COPY.UNVERIFIED;
-    const timeAgo = story.checked_at ? "RECENTLY" : "JUST NOW";
-    
-    const article = document.createElement("a");
-    article.href = "/evaluator";
-    article.className = "group hover:bg-primary hover:text-on-primary transition-colors duration-300 flex flex-col h-full relative overflow-hidden cursor-pointer " + (story.label === 'REAL' ? 'bg-bg-sage/10' : '');
-    article.innerHTML = `
-      <div class="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-secondary-container opacity-0 scale-0 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300 ease-[cubic-bezier(0.85,0,0.15,1)] flex items-center justify-center">
-        <span class="material-symbols-outlined text-on-secondary-container text-sm" data-icon="arrow_forward">arrow_forward</span>
-      </div>
-      <div class="p-6 flex-grow border-b-[1.5px] border-primary group-hover:border-surface transition-colors">
-        <div class="flex justify-between items-start mb-6">
-          <span class="font-label-mono text-label-mono uppercase px-2 py-1 border-[1.5px] ${copy.class}">${copy.label}</span>
-          <span class="font-label-mono text-label-mono text-on-surface-variant group-hover:text-surface-variant">${timeAgo}</span>
-        </div>
-        <h3 class="font-headline-lg-mobile text-headline-lg-mobile md:text-[32px] md:leading-tight text-primary uppercase group-hover:text-on-primary mb-4">
-            ${escapeHtml(story.headline)}
-        </h3>
-      </div>
-      <div class="px-6 py-3 flex justify-between items-center bg-surface-variant/50 group-hover:bg-surface/10 transition-colors">
-        <span class="font-label-mono text-label-mono text-on-surface-variant group-hover:text-surface-variant">SYS_ID: #${Math.floor(Math.random()*90000)+10000}</span>
-      </div>
-    `;
-    list.appendChild(article);
-  });
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-  refreshApiStatus();
-  initClaimChecker();
-  loadRecentPublic();
-  initMobileNav();
-  initFabSearch();
-  initAnimeBackground();
-  initEvaluatorStatus();
-  initInjection();
-  loadExecutionLogs();
-  initMonitoringDashboard();
-  refreshMonitoringHeader();
-});
-
-/* ---------------- Background Animation (Weaverine) ---------------- */
-function initAnimeBackground() {
-  if (typeof anime === 'undefined') return;
-
-  const grid = document.getElementById("hero-grid");
-  if (!grid) return;
-
-  // Clear and populate grid with 72 nodes (12x6)
-  grid.innerHTML = "";
-  for (let i = 0; i < 72; i++) {
-    const square = document.createElement("div");
-    square.className = "border-[1px] border-black/20 bg-black/5 w-full h-full origin-center opacity-0 rounded-sm";
-    grid.appendChild(square);
+    $("#live-status-btn")?.addEventListener("click", () => void updateHealthStatus());
+    void loadEvaluatorStats();
+    void loadExecutionLog();
   }
 
-  // Staggered matrix scan effect
-  anime({
-    targets: '#hero-grid div',
-    scale: [
-      {value: 0.85, easing: 'easeOutSine', duration: 500},
-      {value: 1, easing: 'easeInOutQuad', duration: 1500}
-    ],
-    opacity: [
-      {value: 0, duration: 500},
-      {value: 0.8, duration: 1500}
-    ],
-    delay: anime.stagger(150, {grid: [12, 6], from: 'center'}),
-    loop: true,
-    direction: 'alternate',
-    easing: 'easeInOutQuad'
+  async function loadEvaluatorStats() {
+    try {
+      const data = await request("/v1/stats");
+      const values = {
+        "#stat-total-facts": data.kb_fact_check_count ?? "—",
+        "#stat-trust-orgs": data.fact_checker_orgs?.length ?? "—",
+        "#stat-live-sources": data.total_registered_sources ?? "—",
+        "#stat-ingest-stream": data.total_rss_feeds ?? "—"
+      };
+      Object.entries(values).forEach(([selector, value]) => {
+        const element = $(selector);
+        if (element) element.textContent = String(value);
+      });
+    } catch {
+      // Existing static values remain usable in offline/demo-degraded mode.
+    }
+  }
+
+  async function loadExecutionLog() {
+    const container = $("#execution-log-list");
+    if (!container) return;
+    try {
+      const data = await request("/v1/stories/top?n=5");
+      if (!data.stories?.length) {
+        container.innerHTML = "<p class='p-8 text-center font-label-mono text-label-mono'>NO_EXECUTIONS_RECORDED</p>";
+        return;
+      }
+      container.innerHTML = data.stories.map((story) => executionRow(story)).join("");
+    } catch (error) {
+      container.innerHTML = renderError(error.message);
+    }
+  }
+
+  function executionRow(result) {
+    return `<article class="grid grid-cols-1 md:grid-cols-[10rem_1fr_auto] gap-3 border-b-[1.5px] border-primary p-4 font-label-mono text-label-mono">
+      <span data-verdict="${verdictClass(result.label)}">${escapeHtml(result.label)}</span>
+      <span>${escapeHtml(result.headline)}</span>
+      <span>${Math.round(Number(result.confidence || 0) * 100)}%</span>
+    </article>`;
+  }
+
+  function appendExecution(result, errorMessage) {
+    const container = $("#execution-log-list");
+    if (!container) return;
+    if (errorMessage) {
+      container.insertAdjacentHTML("afterbegin", renderError(errorMessage));
+      return;
+    }
+    const empty = $("p", container);
+    if (empty?.textContent.includes("LOADING") || empty?.textContent.includes("NO_EXECUTIONS")) empty.remove();
+    container.insertAdjacentHTML("afterbegin", executionRow(result));
+  }
+
+  function initMonitoring() {
+    const strictToggle = $("#strict-toggle");
+    let strict = false;
+    strictToggle?.setAttribute("aria-pressed", "false");
+    strictToggle?.addEventListener("click", () => {
+      strict = !strict;
+      strictToggle.setAttribute("aria-pressed", String(strict));
+      strictToggle.classList.toggle("bg-bg-sage", strict);
+      strictToggle.classList.toggle("bg-background", !strict);
+      const knob = $("div", strictToggle);
+      knob?.classList.toggle("right-[3px]", strict);
+      knob?.classList.toggle("left-[3px]", !strict);
+    });
+
+    $$(".mon-tab").forEach((tab) => tab.addEventListener("click", () => {
+      const selected = tab.dataset.tab;
+      $$(".mon-tab").forEach((item) => item.classList.toggle("bg-bg-sage", item === tab));
+      $$(".mon-panel").forEach((panel) => {
+        const active = panel.id === `tab-${selected}`;
+        panel.classList.toggle("hidden", !active);
+        panel.classList.toggle("flex", active);
+      });
+      if (selected === "flagged") void loadFlaggedStories();
+      if (selected === "overview") void loadOverview();
+    }));
+
+    const input = $("#mon-input");
+    const scan = $("#deep-scan-btn");
+    scan?.addEventListener("click", async () => {
+      const text = input?.value.trim() || "";
+      if (text.length < 10) {
+        renderMonitoringError("Enter at least 10 characters before running a deep scan.");
+        return;
+      }
+      setBusy(scan, true, "Initiate Deep Scan");
+      try {
+        const language = $("#mon-lang")?.value || "en";
+        const result = await request(`/v1/check${strict ? "?strict=true" : ""}`, {
+          method: "POST",
+          body: JSON.stringify({ text, lang: language })
+        });
+        renderMonitoringVerdict(result);
+      } catch (error) {
+        renderMonitoringError(error.message);
+      } finally {
+        setBusy(scan, false, "Initiate Deep Scan");
+      }
+    });
+
+    $("#ingest-vol")?.addEventListener("change", () => void loadFlaggedStories());
+  }
+
+  function renderMonitoringVerdict(result) {
+    const label = verdictClass(result.label);
+    const verdict = $("#mon-verdict");
+    const confidence = $("#mon-confidence");
+    const analysis = $("#mon-analysis");
+    const timestamp = $("#mon-timestamp");
+    if (verdict) {
+      verdict.dataset.verdict = label;
+      verdict.textContent = `DETECTED: ${label}`;
+    }
+    if (confidence) confidence.innerHTML = `${Math.round(Number(result.confidence || 0) * 100)}<span class="text-4xl">%</span>`;
+    if (analysis) analysis.innerHTML = `<p>${escapeHtml(result.explanation)}</p>${result.coverage_warning ? `<p class="font-label-mono text-sm border-l-4 border-secondary-container pl-3 py-1">${escapeHtml(result.coverage_warning)}</p>` : ""}`;
+    if (timestamp) timestamp.textContent = `T_STAMP: ${new Date().toISOString().slice(11, 19)}Z`;
+  }
+
+  function renderMonitoringError(message) {
+    const analysis = $("#mon-analysis");
+    if (analysis) analysis.innerHTML = renderError(message);
+  }
+
+  async function loadFlaggedStories() {
+    const container = $("#flagged-list");
+    if (!container) return;
+    const range = Number($("#ingest-vol")?.value || 20);
+    const n = Math.max(1, Math.min(100, range));
+    try {
+      const data = await request(`/v1/stories/top?n=${n}`);
+      container.innerHTML = data.stories?.length
+        ? data.stories.map((story) => executionRow(story)).join("")
+        : "<p class='font-label-mono text-label-mono uppercase text-on-surface-variant p-8 text-center'>NO_FLAGGED_STORIES</p>";
+    } catch (error) {
+      container.innerHTML = renderError(error.message);
+    }
+  }
+
+  async function loadOverview() {
+    try {
+      const data = await request("/v1/stats");
+      const fields = {
+        "#ov-kb": data.kb_fact_check_count,
+        "#ov-orgs": data.fact_checker_orgs?.length,
+        "#ov-sources": data.total_registered_sources,
+        "#ov-feeds": data.total_rss_feeds,
+        "#ov-weights": Object.entries(data.fusion_weights || {}).map(([name, value]) => `${name}: ${Math.round(value * 100)}%`).join(" // ")
+      };
+      Object.entries(fields).forEach(([selector, value]) => {
+        const element = $(selector);
+        if (element) element.textContent = value ?? "—";
+      });
+    } catch (error) {
+      const grid = $("#overview-grid");
+      if (grid) grid.insertAdjacentHTML("beforeend", renderError(error.message));
+    }
+  }
+
+  function populateHeroGrid() {
+    const grid = $("#hero-grid");
+    if (!grid || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (let index = 0; index < 18; index += 1) {
+      const cell = document.createElement("div");
+      cell.className = "border border-primary/20";
+      cell.style.gridColumn = String((index * 7) % 12 + 1);
+      cell.style.gridRow = String((index * 5) % 6 + 1);
+      grid.appendChild(cell);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    initMobileNav();
+    void updateHealthStatus();
+    initHome();
+    initEvaluator();
+    initMonitoring();
+    populateHeroGrid();
   });
-}
+})();

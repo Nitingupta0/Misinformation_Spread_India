@@ -1,5 +1,7 @@
 # Team Task Assignments
 
+> **Historical task sheet (June 2026):** Current implementation status is in `docs/progress.md`. The supported frontend is the API-served vanilla `web/` implementation; the classifier training path now exists but still needs the labelled dataset/artifact.
+
 ## Project: India Fake News Detection Platform
 **Deadline:** End of July 2026
 **Eval:** Report + Presentation + Live Demo + Viva
@@ -164,8 +166,8 @@ docker run -d --name qdrant -p 6333:6333 qdrant/qdrant
 # 5. Run platform with demo data
 python run.py --seed-demo
 
-# 6. Open dashboard (separate terminal)
-streamlit run dashboard/streamlit_app.py
+# 6. Open the monitoring dashboard in a browser
+# http://localhost:8000/monitoring
 ```
 
 ---

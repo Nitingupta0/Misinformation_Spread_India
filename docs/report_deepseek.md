@@ -1,5 +1,7 @@
 # NetSentry — Deep Analysis Report & Recommended Next Steps
 
+> **Historical analysis (2026-08-18):** The current supported frontend is the API-served vanilla `web/` implementation. Findings and recommendations are retained for traceability; live status is in `docs/progress.md`.
+
 > **Generated:** 2026-08-18
 > **Author:** DeepSeek V4 Flash (analysis agent)
 > **Scope:** Full-codebase deep analysis of the India Fake News Detection Platform

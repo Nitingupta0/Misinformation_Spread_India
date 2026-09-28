@@ -1,5 +1,7 @@
 # Design System: Sach Check / NetSentry — India Fake News Detection Platform
 
+> **Historical design brief (2026-08-18):** The current supported UI is the API-served vanilla `web/` implementation. React and Streamlit references below describe the earlier design target and are not runtime requirements.
+
 > **Purpose**: Single source of truth for redesigning every screen of the platform. Feed this file (plus the reference image) to the design agent/Stitch so it understands the full product surface — every page, route, section, header, bar, card, state, and data field — and can produce a coherent, premium, on-brand redesign.
 >
 > **Audience of the product**: Indian general public who receive WhatsApp forwards / viral headlines; plus the capstone evaluators and technical reviewers who open the Evaluator view and the monitoring dashboard.

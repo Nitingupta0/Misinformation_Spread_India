@@ -6,6 +6,7 @@ import pytest
 
 try:
     import torch
+    import torch_geometric.data  # noqa: F401
     from ml.data.temporal_adapter import build_temporal_data
     from ml.temporal.heads import MultiTaskHead
     from ml.temporal.tgn import TGNEncoder
@@ -38,3 +39,6 @@ def test_tgn_forward_and_heads_shapes() -> None:
     logits, reg = head(embedding.unsqueeze(0))
     assert logits.shape == (1, 3)
     assert reg.shape == (1, 1)
+
+    embedding.sum().backward()
+    assert any(parameter.grad is not None for parameter in encoder.parameters())

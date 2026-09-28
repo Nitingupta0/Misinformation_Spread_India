@@ -18,7 +18,7 @@ LOGGER = logging.getLogger(__name__)
 
 DEFAULT_CACHE_PATH = Path("data/processed/pheme_cache.pkl")
 DEFAULT_OUTPUT_PATH = Path("data/processed/tgn_metrics.json")
-DEFAULT_CONFIG_PATH = Path("configs/default.yaml")
+DEFAULT_CONFIG_PATH = Path("config/ml_default.yaml")
 DEFAULT_TIME_WINDOWS = [30, 60, 120]
 DEFAULT_COUNT_WINDOWS = [10, 25, 50]
 
@@ -92,7 +92,11 @@ class TGNEncoder:
             message_input = torch.cat([src_mem, dst_mem, msg, time_emb], dim=-1)
             message = self.message_mlp(message_input)
             updated = self.gru(message, dst_mem)
-            memory[dst] = updated.view(-1)
+            memory = memory.index_copy(
+                0,
+                torch.tensor([dst], device=memory.device, dtype=torch.long),
+                updated.view(1, -1),
+            )
 
         graph_embedding = memory.mean(dim=0)
         return self.readout(graph_embedding)
