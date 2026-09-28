@@ -1,9 +1,16 @@
 # NetSentry — Progress Tracker
 
-> Last updated: 2026-09-26  
-> Status: ⚠️ Git repository was corrupt and has been repaired; environment rebuilt; a heavy-import defect in `rag/` is fixed. Phase B-3 → D-5 work from 2026-08-18 onward is still **uncommitted and unpushed** — committing it is the next critical action. Docker daemon is now available, so the old D-3 blocker no longer applies.  
+> Last updated: 2026-09-28  
+> Status: ✅ Phases B-3 → D-5 committed as `d88b408` and tagged `phase-d-complete`; working tree clean; full suite 337 passed (verified 2026-09-28). Still unpushed to origin.  
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: verify the merged unified codebase and complete any remaining migration / validation tasks in a disciplined order
+
+## Commit checkpoint (2026-09-28)
+
+- [x] Committed ~5 weeks of uncommitted work (Phases B-3 → D-5) as `d88b408` — 66 files changed, +3280/−818. Includes the content-classifier serving/training path, RAG verdict-extraction rules + TLS hardening, explicit ML config, opt-in weighted Louvain clustering, bounded temporal benchmark, Dockerfile + Compose demo, canonical vanilla web assets, browser screenshots, and the repo-repair fixes (heavy-import isolation, honest PyG skip guards, heap-snapshot ignore rule).
+- [x] Added `!data/processed/temporal_benchmark.json` to `.gitignore` so the C-3 benchmark evidence is actually tracked (it was previously gitignored despite being cited as committed).
+- [x] Tagged `phase-d-complete`.
+- [x] Verified: `git status` clean; `python -m pytest tests -q` → **337 passed, 0 failed**.
 
 ## Repository repair and environment rebuild (2026-09-26)
 
