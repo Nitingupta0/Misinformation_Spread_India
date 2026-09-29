@@ -252,7 +252,7 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 `.github/workflows/ci.yml` (upgraded 2026-09-29) runs three jobs on push to `main`/`arpan`, on PRs to `main`, and on `workflow_dispatch`:
 
 - **lint** — `ruff check` over the whole repo against the pinned `[tool.ruff]` rule set (`E4`/`E7`/`E9`/`F`, `E402` ignored because lazy heavy imports are intentional).
-- **test** — matrix over Python 3.11 and 3.12 (`fail-fast: false`): installs CPU-only torch (skips the ~2.5 GB CUDA wheel), runs smoke tests fail-fast, then the full suite with scoped coverage and a `--cov-fail-under=55` gate (measured baseline 59%), uploading `coverage.xml` to Codecov (non-blocking).
+- **test** — matrix over Python 3.11 and 3.12 (`fail-fast: false`): installs CPU-only torch (skips the ~2.5 GB CUDA wheel), runs smoke tests fail-fast, then the full suite with scoped coverage and a `--cov-fail-under=60` gate (measured 64%), uploading `coverage.xml` to Codecov (non-blocking).
 - **docker** — `docker compose config --quiet` validates the delivery path.
 - `concurrency: cancel-in-progress` prevents stacked redundant runs; `permissions: contents: read` is minimal.
 
@@ -319,7 +319,7 @@ Mapped from `skills.md` to this plan's phases:
 Checklist to validate before the viva:
 
 - [x] **Repo clean**: `git status` clean; no duplicates; no stray artifacts; `.gitignore` correct. **Met 2026-09-29** — committed (`d88b408`, tagged `phase-d-complete`) and pushed to `origin/arpan`.
-- [x] **Tests**: `python -m pytest tests/ -q` → **373 passed, 0 failed** (verified 2026-09-29).
+- [x] **Tests**: `python -m pytest tests/ -q` → **384 passed, 0 failed** (verified 2026-09-29).
 - [ ] **Honesty**: every public field/UI label reflects what actually runs; decision B-1 recorded.
 - [x] **Classifier**: `models/trained/content_classifier.joblib` trained (English, 40,383 rows) and wired into `ContentScorer`; multilingual training deferred pending a clean claim→label corpus.
 - [x] **Evidence**: `data/processed/temporal_benchmark.json` and `data/processed/baseline_metrics.json` exist and are citable.

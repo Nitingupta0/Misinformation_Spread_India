@@ -1,7 +1,7 @@
 # NetSentry — Progress Tracker
 
 > Last updated: 2026-09-29  
-> Status: ✅ Phases B-3 → D-5 committed (`d88b408`) and tagged `phase-d-complete`; content classifier trained (English, 94% held-out accuracy); CI upgraded (lint + matrix + coverage gate + docker validation); coverage raised to 62%; working tree clean; full suite 373 passed. Pushed to `origin/arpan`.  
+> Status: ✅ Phases B-3 → D-5 committed (`d88b408`) and tagged `phase-d-complete`; content classifier trained (English, 94% held-out accuracy); CI upgraded (lint + matrix + coverage gate + docker validation); coverage raised to 64%; working tree clean; full suite 384 passed. Pushed to `origin/arpan`.  
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: verify the merged unified codebase and complete any remaining migration / validation tasks in a disciplined order
 
@@ -50,6 +50,7 @@
 - [x] Added `tests/ml/test_baseline_model.py` (15 tests) covering the baseline's centroid classifier, predictor, mean regressor, window resolution, config/cache loading, and result summarization.
 - [x] Added `tests/unit/test_fetcher.py` (9 tests) covering the RSS fetcher's item id, date parsing (RFC 2822 / ISO 8601 / fallback), and `NewsItem` construction (language normalization, content fallback/capping).
 - [x] Coverage raised **59% → 62%** (3668 statements, 1386 missing). `sources/twitter_stream.py` and `telegram_monitor.py` remain 0% by design (parked/blocked, not shipped). Full suite now **373 passed, 0 failed**.
+- [x] Added `tests/rag/test_backfill.py` (11 tests) covering `strip_html`, `verdict_from_wp_categories`, checkpoint load/save, the WP page fetcher (mock session), and `backfill_source` orchestration (skip-completed, WP upsert+checkpoint, RSS 3-empty-stop). `rag/backfill.py` **23% → 57%**; total coverage **62% → 64%**. Full suite now **384 passed, 0 failed**.
 
 ## Repository repair and environment rebuild (2026-09-26)
 

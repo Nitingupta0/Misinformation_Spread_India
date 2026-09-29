@@ -52,7 +52,7 @@ jobs:
           --cov=api --cov=config --cov=core --cov=db --cov=graph
           --cov=ml --cov=models --cov=nlp --cov=rag --cov=actors
           --cov=pipeline --cov=sources
-          --cov-fail-under=55 --cov-report=xml --cov-report=term
+          --cov-fail-under=60 --cov-report=xml --cov-report=term
           tests/
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4

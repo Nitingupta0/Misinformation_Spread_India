@@ -17,7 +17,7 @@
 - [x] B-3: Content classifier trained on English (`models/trained/content_classifier.joblib`, 40,383 rows — real 21,724 / fake 18,659) and verified (fake 0.97 / real 0.07; Hindi cross-lingual transfer works via the multilingual MiniLM embedder). Multilingual training deferred: BharatFakeNewsKosh's `Statement` field is fact-check titles with no claim-level signal, so full multilingual training awaits a clean claim→label corpus.
 - [x] Classifier evaluation: held-out **accuracy 0.940 / macro-F1 0.940** (`data/processed/content_classifier_metrics.json`); suite 349 passed.
 - [x] CI upgrade: `.github/workflows/ci.yml` now has lint (ruff) + test (Python 3.11/3.12 matrix, CPU torch, coverage gate 55%) + docker validation; pinned by `tests/test_ci_workflow.py`.
-- [x] Coverage: raised **59% → 62%** via `tests/ml/test_baseline_model.py` (15) and `tests/unit/test_fetcher.py` (9); parked Twitter/Telegram modules remain untested by design.
+- [x] Coverage: raised **59% → 64%** via `tests/ml/test_baseline_model.py` (15), `tests/unit/test_fetcher.py` (9), and `tests/rag/test_backfill.py` (11); parked Twitter/Telegram modules remain untested by design.
 
 ---
 
@@ -155,7 +155,7 @@
 ## Final viva checklist (Phase D exit + §14 of PLAN.md)
 
 - [x] `git status` clean — committed as `d88b408` (tag `phase-d-complete`) and pushed to `origin/arpan`
-- [x] `pytest -q` → **373 passed, 0 failed** (verified 2026-09-29)
+- [x] `pytest -q` → **384 passed, 0 failed** (verified 2026-09-29)
 - [x] B-1 decision recorded; no overclaims
 - [x] Classifier trained (English, 40,383 rows) and wired into `ContentScorer`; Hindi data is the remaining multilingual gap
 - [x] Benchmark evidence citable at `data/processed/temporal_benchmark.json`
