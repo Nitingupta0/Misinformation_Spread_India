@@ -45,7 +45,7 @@
 - The temporal score field is either genuinely ML-backed or honestly labelled.
 - A trained content classifier improves real-world scoring (with metrics).
 - The full stack runs from a single command (Docker or documented steps).
-- All docs (`README`, `PLAN.md`, `progress.md`, `todos.md`, `deployment.md`, `skills2use.md`) are consistent with the codebase.
+- All docs (`README`, `PLAN.md`, `progress.md`, `todos.md`, `deployment.md`, `skills.md`) are consistent with the codebase.
 
 ---
 
@@ -81,7 +81,7 @@ All findings below were verified directly in the repo (2026-08-18). See `report_
 
 ## 3. Guiding Principles & Operating Rules
 
-Every iteration on this repo MUST follow these rules (re-stated from `AGENTS.md` and `skills2use.md`):
+Every iteration on this repo MUST follow these rules (re-stated from `AGENTS.md` and `skills.md`):
 
 1. **Plan first.** Read `AGENTS.md`, `.github/copilot-instructions.md`, `docs/approach.md`, `docs/progress.md`, and this file before starting any task.
 2. **Test-first.** Write/update tests in `tests/` that capture the expected behavior BEFORE implementing. Confirm they fail, then implement, then confirm they pass.
@@ -294,7 +294,7 @@ Every task in this plan has an explicit **"If it fails"** action (see each table
 
 ## 14. Skills & MCP Utilization Map
 
-Mapped from `skills2use.md` to this plan's phases:
+Mapped from `skills.md` to this plan's phases:
 
 | Plan element | Skill / MCP | Usage |
 |--------------|-------------|-------|
@@ -315,11 +315,11 @@ Mapped from `skills2use.md` to this plan's phases:
 
 Checklist to validate before the viva:
 
-- [ ] **Repo clean**: `git status` clean; no duplicates; no stray artifacts; `.gitignore` correct. **Not met as of 2026-09-26** — the repository was corrupt until that date; after repair, 47 modified / 4 deleted / 20 untracked paths remain uncommitted and unpushed.
-- [ ] **Tests**: 120+ pass with 0 failures (`python -m pytest tests/ -q`) — verified **337 passed, 0 failed** on 2026-09-26.
+- [x] **Repo clean**: `git status` clean; no duplicates; no stray artifacts; `.gitignore` correct. **Met 2026-09-29** — committed (`d88b408`, tagged `phase-d-complete`) and pushed to `origin/arpan`.
+- [x] **Tests**: `python -m pytest tests/ -q` → **340 passed, 0 failed** (verified 2026-09-29).
 - [ ] **Honesty**: every public field/UI label reflects what actually runs; decision B-1 recorded.
-- [ ] **Classifier**: `models/trained/content_classifier.joblib` exists (or code path ready with fallback + blocker noted).
-- [ ] **Evidence**: `data/processed/temporal_benchmark.json` (or equivalent) exists and is citable in the report.
+- [x] **Classifier**: `models/trained/content_classifier.joblib` trained (English, 40,383 rows) and wired into `ContentScorer`; multilingual training deferred pending a clean claim→label corpus.
+- [x] **Evidence**: `data/processed/temporal_benchmark.json` and `data/processed/baseline_metrics.json` exist and are citable.
 - [x] **Reproducible demo**: a single Compose command starts API, dependencies, and the vanilla frontend; smoke test passes; screenshots captured in `docs/screenshots/`.
 - [ ] **Docs consistent**: README, PLAN.md, progress.md, todos.md, deployment.md all match the codebase; no stale references.
 - [ ] **Report ready**: `report_deepseek.md` findings either fixed or explicitly accepted as known limitations.

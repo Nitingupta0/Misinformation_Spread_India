@@ -1,6 +1,6 @@
 # Active Task Tracker (todos.md)
 
-> **Last updated:** 2026-09-28
+> **Last updated:** 2026-09-29
 > **Source of truth:** `docs/PLAN.md` (v2 improvement roadmap)
 > **Status legend:** `[ ]` open · `[x]` done · `[~]` in progress · `[!]` blocked
 > **Live status:** `docs/progress.md`
@@ -10,11 +10,12 @@
 
 ## Currently working on
 
-- [x] **Commit the uncommitted work-set** — **done 2026-09-28**. Everything from Phase B-3 through D-5 is committed as `d88b408` and tagged `phase-d-complete`; working tree clean; suite 337 passed. The commit is still **unpushed** to origin, so the remaining action is a push (needs approval).
+- [x] **Commit the uncommitted work-set** — **done 2026-09-28, pushed 2026-09-29**. Everything from Phase B-3 through D-5 is committed as `d88b408` and tagged `phase-d-complete`; working tree clean; suite 340 passed. Pushed to `origin/arpan`.
 - [x] D-3: Full demo smoke test + screenshots — **complete 2026-09-26**. All four Compose services healthy; live smoke passed for every page, asset, and API route; screenshots captured in `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`).
 - [!] External-source architecture: X connector and WhatsApp Business channel remain explicitly deferred until credentials, consent text, and budget ownership are provided; no private-message monitoring is claimed.
 - [!] AWS showcase: deferred until the local Compose demo is proven and deployment ownership/budget approval is provided.
 - [x] B-3: Content classifier trained on English (`models/trained/content_classifier.joblib`, 40,383 rows — real 21,724 / fake 18,659) and verified (fake 0.97 / real 0.07; Hindi cross-lingual transfer works via the multilingual MiniLM embedder). Multilingual training deferred: BharatFakeNewsKosh's `Statement` field is fact-check titles with no claim-level signal, so full multilingual training awaits a clean claim→label corpus.
+- [x] Classifier evaluation: held-out **accuracy 0.940 / macro-F1 0.940** (`data/processed/content_classifier_metrics.json`); suite 340 passed.
 
 ---
 
@@ -151,8 +152,8 @@
 
 ## Final viva checklist (Phase D exit + §14 of PLAN.md)
 
-- [x] `git status` clean — **met locally 2026-09-28**: committed as `d88b408` (tag `phase-d-complete`); still unpushed to origin
-- [x] `pytest -q` → **337 passed, 0 failed** (verified 2026-09-26)
+- [x] `git status` clean — committed as `d88b408` (tag `phase-d-complete`) and pushed to `origin/arpan`
+- [x] `pytest -q` → **340 passed, 0 failed** (verified 2026-09-29)
 - [x] B-1 decision recorded; no overclaims
 - [x] Classifier trained (English, 40,383 rows) and wired into `ContentScorer`; Hindi data is the remaining multilingual gap
 - [x] Benchmark evidence citable at `data/processed/temporal_benchmark.json`
@@ -164,7 +165,7 @@
 
 ## Changelog
 
-- **2026-09-28** — Committed the full uncommitted work-set (Phases B-3 → D-5) as `d88b408` and tagged `phase-d-complete`; added a `.gitignore` exception so `data/processed/temporal_benchmark.json` (C-3 evidence) is tracked; working tree clean; suite re-verified at **337 passed, 0 failed**. The commit is still unpushed to origin.
+- **2026-09-28** — Committed the full uncommitted work-set (Phases B-3 → D-5) as `d88b408` and tagged `phase-d-complete`; added a `.gitignore` exception so `data/processed/temporal_benchmark.json` (C-3 evidence) is tracked; working tree clean; suite re-verified at **337 passed, 0 failed**. Pushed to `origin/arpan` on 2026-09-29.
 - **2026-09-26** — Repaired the corrupt git repository (`.git/refs/` missing; no history lost, `arpan` restored at `d34ea2f`). Rebuilt `.venv311`. Fixed heavy module-scope imports in `rag/` and dishonest PyG `skipif` guards in `tests/ml/`. Verified suite: **337 passed, 0 failed**. Corrected the stale "332 passed" and "Docker daemon blocked" claims, then closed D-3 completely: live Compose stack healthy plus three browser screenshots in `docs/screenshots/`. Added `*.heapsnapshot` to `.gitignore` (241 MB of heap dumps). Flagged the full uncommitted/unpushed work-set as the top risk.
 - **2026-09-24** — Completed delivery consistency sweep; full suite is 332 passed. Docker/browser live screenshot validation remains environment-blocked.
 - **2026-09-23** — Completed C-3 bounded temporal benchmark; generated evidence and kept the underperforming TGN research-only.

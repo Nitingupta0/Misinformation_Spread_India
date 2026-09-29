@@ -1,7 +1,7 @@
 # NetSentry — Progress Tracker
 
-> Last updated: 2026-09-28  
-> Status: ✅ Phases B-3 → D-5 committed as `d88b408` and tagged `phase-d-complete`; working tree clean; full suite 337 passed (verified 2026-09-28). Still unpushed to origin.  
+> Last updated: 2026-09-29  
+> Status: ✅ Phases B-3 → D-5 committed (`d88b408`) and tagged `phase-d-complete`; content classifier trained (English, 94% held-out accuracy); working tree clean; full suite 340 passed. Pushed to `origin/arpan`.  
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: verify the merged unified codebase and complete any remaining migration / validation tasks in a disciplined order
 
@@ -12,25 +12,31 @@
 - [x] Tagged `phase-d-complete`.
 - [x] Verified: `git status` clean; `python -m pytest tests -q` → **337 passed, 0 failed**.
 
-## Content-classifier dataset download (2026-09-28)
+## Content-classifier dataset download (2026-09-29)
 
 - [x] Downloaded and normalized `GonzaloA/fake_news` (HuggingFace, English) into `data/datasets/combined_train.csv` — **40,383 rows** (real 21,724 / fake 18,659) with the `text,label,language,source_dataset` schema from `TEAMMATES.md` Task 1. Label mapping confirmed against the dataset card: `0 = fake`, `1 = real`.
 - [x] Verified the CSV loads cleanly through the `train_classifier.py` loader logic (correct header, both labels present, no empty rows).
 - [x] Installed `pyarrow` into `.venv311` to read HF parquet-format datasets.
 - [!] **Hindi still blocked.** `BharatFakeNewsKosh` (the Hindi source in Task 1) is Kaggle-only and requires Kaggle API credentials, which are not present. No usable Hindi fake-news dataset exists on HuggingFace (the `fake_news_english` dataset is URL-only with no article text). The classifier can train English-only now, or Hindi can be added once Kaggle credentials are supplied.
 
-## Content-classifier training (2026-09-28)
+## Content-classifier training (2026-09-29)
 
 - [x] Trained the content classifier on `data/datasets/combined_train.csv` (English, 40,383 rows) via `models/train_classifier.py` → `models/trained/content_classifier.joblib` (LogisticRegression on `paraphrase-multilingual-MiniLM-L12-v2` embeddings).
 - [x] Verified `ContentClassifier.available` is true and sanity scores are correct: English fake `0.97` / real `0.07`. Cross-lingual transfer confirmed — a Hindi fake claim scores `0.99` and a Hindi real claim `0.01` — so the multilingual embedder carries English training to other scripts; full multilingual accuracy still awaits Hindi training data.
 - [x] Confirmed `ContentScorer.score()` precedence (RAG → Tier-0 → classifier → heuristic) now exercises the real classifier; the artifact's presence caused no regressions — full suite **337 passed, 0 failed**.
 - [!] Remaining: Hindi training data (`BharatFakeNewsKosh`, Kaggle-only) to raise non-English accuracy from "transferred" to "trained".
 
-## Multilingual data investigation (2026-09-28) — reverted to English-only
+## Multilingual data investigation (2026-09-29) — reverted to English-only
 
 - [x] Downloaded `BharatFakeNewsKosh` from its GitHub mirror (`DeepakThakur10/Fake-News-Detection`, 26,232 rows, 9 languages) and merged it, then trained a candidate multilingual classifier.
 - [x] **Finding: the data is unsuitable for claim classification.** The `Statement` field is the *fact-check title* (e.g. "Fact Check: is X true?"), not the raw claim — and both labels contain verdict words at the same ~55% rate. Diagnostic: the multilingual model scored BharatFakeNewsKosh English `FALSE` mean 0.392 vs `TRUE` mean 0.453 (≈ random), while still classifying clean English articles correctly (0.87 / 0.14).
 - [x] **Decision: revert to the English-only classifier** (`GonzaloA/fake_news`, 40,383 rows), which scores clean text correctly and transfers cross-lingually via the multilingual embedder (verified Hindi fake 0.99 / real 0.01). The 25K fact-check-title rows added noise, not signal. Full multilingual *training* awaits a clean claim→label corpus, not fact-check titles.
+
+## Classifier evaluation (2026-09-29)
+
+- [x] Added held-out evaluation to `models/train_classifier.py` — stratified 80/20 split, `classification_report`, and a metrics artifact at `data/processed/content_classifier_metrics.json` (tracked via a `.gitignore` exception).
+- [x] Evaluated the English classifier on held-out data: **accuracy 0.940, macro-F1 0.940** (fake F1 0.935 / real F1 0.945).
+- [x] Added `tests/test_classifier_training.py` (3 tests) covering dataset loading, label mapping, and validation. Full suite now **340 passed, 0 failed** (was 337).
 
 ## Repository repair and environment rebuild (2026-09-26)
 
