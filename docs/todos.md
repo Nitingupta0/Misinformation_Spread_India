@@ -14,7 +14,7 @@
 - [x] D-3: Full demo smoke test + screenshots — **complete 2026-09-26**. All four Compose services healthy; live smoke passed for every page, asset, and API route; screenshots captured in `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`).
 - [!] External-source architecture: X connector and WhatsApp Business channel remain explicitly deferred until credentials, consent text, and budget ownership are provided; no private-message monitoring is claimed.
 - [!] AWS showcase: deferred until the local Compose demo is proven and deployment ownership/budget approval is provided.
-- [!] B-3 blocker: `data/datasets/combined_train.csv` and `models/trained/content_classifier.joblib` do not exist, so the classifier code path is ready but no trained model is claimed.
+- [~] B-3: English dataset downloaded (`data/datasets/combined_train.csv`, 40,383 rows — real 21,724 / fake 18,659). Remaining blockers: Hindi data (BharatFakeNewsKosh is Kaggle-only — no credentials) and the trained artifact (`models/trained/content_classifier.joblib`).
 
 ---
 
@@ -95,7 +95,7 @@
 
 - [x] B-3: Added `ContentClassifier` serving and `models/train_classifier.py` training entrypoint.
 - [x] Precedence remains RAG → Tier-0 → classifier → heuristic; no public contract changed.
-- [ ] Blocker: `data/datasets/combined_train.csv` and `models/trained/content_classifier.joblib` are not present, so no trained artifact is claimed.
+- [~] Data: `data/datasets/combined_train.csv` now exists (English, 40,383 rows from `GonzaloA/fake_news`). Hindi (`BharatFakeNewsKosh`, Kaggle-only) and the trained artifact remain blockers.
 
 ---
 

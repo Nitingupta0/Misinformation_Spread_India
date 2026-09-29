@@ -12,6 +12,13 @@
 - [x] Tagged `phase-d-complete`.
 - [x] Verified: `git status` clean; `python -m pytest tests -q` → **337 passed, 0 failed**.
 
+## Content-classifier dataset download (2026-09-28)
+
+- [x] Downloaded and normalized `GonzaloA/fake_news` (HuggingFace, English) into `data/datasets/combined_train.csv` — **40,383 rows** (real 21,724 / fake 18,659) with the `text,label,language,source_dataset` schema from `TEAMMATES.md` Task 1. Label mapping confirmed against the dataset card: `0 = fake`, `1 = real`.
+- [x] Verified the CSV loads cleanly through the `train_classifier.py` loader logic (correct header, both labels present, no empty rows).
+- [x] Installed `pyarrow` into `.venv311` to read HF parquet-format datasets.
+- [!] **Hindi still blocked.** `BharatFakeNewsKosh` (the Hindi source in Task 1) is Kaggle-only and requires Kaggle API credentials, which are not present. No usable Hindi fake-news dataset exists on HuggingFace (the `fake_news_english` dataset is URL-only with no article text). The classifier can train English-only now, or Hindi can be added once Kaggle credentials are supplied.
+
 ## Repository repair and environment rebuild (2026-09-26)
 
 Started from a repository whose documented state could not be reproduced. Findings and actions:
