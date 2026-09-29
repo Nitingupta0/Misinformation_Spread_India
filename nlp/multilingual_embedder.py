@@ -13,12 +13,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from functools import lru_cache
 from typing import Optional
 
 import numpy as np
 
-from config.settings import EMBEDDING_MODEL, VECTOR_SIZE
+from config.settings import EMBEDDING_MODEL
 
 logger = logging.getLogger(__name__)
 

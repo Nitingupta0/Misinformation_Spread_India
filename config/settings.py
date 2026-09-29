@@ -9,7 +9,6 @@ Never hardcode API keys, DB URLs, or score thresholds anywhere else in the codeb
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
 from typing import Final
 
 

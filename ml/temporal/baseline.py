@@ -232,7 +232,7 @@ def _fit_mean_regressor(examples: Iterable[dict]) -> float:
 def _euclidean_distance(left: list[float], right: list[float]) -> float:
     if len(left) != len(right):
         raise ValueError("Feature vector length mismatch")
-    return math.sqrt(sum((l - r) ** 2 for l, r in zip(left, right)))
+    return math.sqrt(sum((a - r) ** 2 for a, r in zip(left, right)))
 
 
 def _summarize_results(results: Iterable[dict]) -> list[dict]:

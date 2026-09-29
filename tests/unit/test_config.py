@@ -8,9 +8,6 @@ import pytest
 from config import settings
 from config.sources import (
     TIER0_SOURCES,
-    TIER1_SOURCES,
-    TIER2_SOURCES,
-    TIER3_SOURCES,
     ALL_SOURCES,
     SOURCE_REGISTRY,
     get_source,

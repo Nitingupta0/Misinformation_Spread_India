@@ -1,7 +1,7 @@
 # NetSentry — Progress Tracker
 
 > Last updated: 2026-09-29  
-> Status: ✅ Phases B-3 → D-5 committed (`d88b408`) and tagged `phase-d-complete`; content classifier trained (English, 94% held-out accuracy); working tree clean; full suite 340 passed. Pushed to `origin/arpan`.  
+> Status: ✅ Phases B-3 → D-5 committed (`d88b408`) and tagged `phase-d-complete`; content classifier trained (English, 94% held-out accuracy); CI upgraded (lint + matrix + coverage gate + docker validation); working tree clean; full suite 349 passed. Pushed to `origin/arpan`.  
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: verify the merged unified codebase and complete any remaining migration / validation tasks in a disciplined order
 
@@ -37,6 +37,13 @@
 - [x] Added held-out evaluation to `models/train_classifier.py` — stratified 80/20 split, `classification_report`, and a metrics artifact at `data/processed/content_classifier_metrics.json` (tracked via a `.gitignore` exception).
 - [x] Evaluated the English classifier on held-out data: **accuracy 0.940, macro-F1 0.940** (fake F1 0.935 / real F1 0.945).
 - [x] Added `tests/test_classifier_training.py` (3 tests) covering dataset loading, label mapping, and validation. Full suite now **340 passed, 0 failed** (was 337).
+
+## CI upgrade (2026-09-29)
+
+- [x] Rewrote `.github/workflows/ci.yml` into three jobs — **lint** (`ruff check`), **test** (Python 3.11 + 3.12 matrix, CPU-only torch to skip the ~2.5 GB CUDA wheel, smoke tests fail-fast, scoped coverage with `--cov-fail-under=55` and Codecov upload), and **docker** (`docker compose config --quiet`). Added `concurrency: cancel-in-progress` and `permissions: contents: read`; removed the stale `Nitin` branch.
+- [x] Added a pinned `[tool.ruff]` config (`E4`/`E7`/`E9`/`F`, `E402` ignored for intentional lazy heavy imports) and linted the whole repo clean — fixed 2 string-annotation forward-refs, 1 ambiguous variable, 1 unused variable, 1 stray f-string, and auto-removed 40 unused imports.
+- [x] Added `tests/test_ci_workflow.py` (9 structural tests) that pin the CI properties so they cannot silently regress.
+- [x] Measured coverage baseline: **59%** over the app packages (3668 statements). Full suite now **349 passed, 0 failed**.
 
 ## Repository repair and environment rebuild (2026-09-26)
 

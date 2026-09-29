@@ -16,7 +16,7 @@ from ml.data.truncate import truncate_by_time
 from ml.eval.loeo import build_loeo_splits
 from ml.eval.virality import assign_virality_bins
 from ml.temporal.inference import infer_temporal_graph
-from ml.temporal.tgn import TGNEncoder, _evaluate, _require_torch, _to_device, _train_loop
+from ml.temporal.tgn import TGNEncoder, _evaluate, _require_torch, _train_loop
 from ml.temporal.heads import MultiTaskHead
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]

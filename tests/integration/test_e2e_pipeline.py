@@ -1,9 +1,8 @@
 import pytest
 from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
-from pipeline import get_result, get_top_n, recheck_pending, store, _cluster_items
+from pipeline import get_result, get_top_n, recheck_pending, store
 from models.detector import DetectionResult
-from sources.fetcher import NewsItem
 
 @pytest.mark.asyncio
 async def test_get_result_and_top_n():

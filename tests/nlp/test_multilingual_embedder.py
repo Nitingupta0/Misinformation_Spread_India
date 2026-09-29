@@ -1,7 +1,6 @@
 import pytest
-import asyncio
 from unittest.mock import patch, MagicMock
-from nlp.multilingual_embedder import embed_texts, get_model, _model_instance
+from nlp.multilingual_embedder import embed_texts, get_model
 
 @pytest.fixture(autouse=True)
 def reset_model_state():

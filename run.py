@@ -16,7 +16,6 @@ import argparse
 import asyncio
 import logging
 import os
-import sys
 from datetime import datetime, timezone
 
 from dotenv import load_dotenv
@@ -174,14 +173,14 @@ def main():
 
             if args.with_pipeline:
                 from pipeline import run_pipeline
-                pipeline_task = asyncio.create_task(run_pipeline())
+                _pipeline_task = asyncio.create_task(run_pipeline())
                 logger.info("Background pipeline started")
 
             yield
 
     app.router.lifespan_context = extended_lifespan
 
-    print(f"\n  India Fake News Detection Platform")
+    print("\n  India Fake News Detection Platform")
     print(f"  API:       http://localhost:{args.port}")
     print(f"  Docs:      http://localhost:{args.port}/docs")
     print(f"  Dashboard: http://localhost:{args.port}/monitoring")

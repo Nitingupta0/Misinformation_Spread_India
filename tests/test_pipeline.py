@@ -9,7 +9,6 @@ from __future__ import annotations
 import pytest
 
 from config.settings import (
-    FAKE_THRESHOLD,
     REAL_THRESHOLD,
     TIER0_FAKE_FLOOR,
     TIER0_REAL_CEILING,
@@ -264,7 +263,7 @@ class TestPipeline:
     @pytest.mark.asyncio
     async def test_language_annotation_applied_in_pipeline(self, hindi_item):
         hindi_item.language = "und"    # simulate undetermined from feed
-        result = await process_item(hindi_item)
+        await process_item(hindi_item)
         # Language should be corrected to "hi" by pipeline
         assert hindi_item.language == "hi"
         assert hindi_item.rag_language_coverage == "strong"

@@ -31,7 +31,7 @@ EDGE_TYPE_INDEX = {
 }
 
 
-def build_temporal_data(graph: dict) -> "TemporalData":
+def build_temporal_data(graph: dict) -> "TemporalData":  # noqa: F821 - imported via _require_pyg()
     """Convert a temporal graph dict into a PyG TemporalData object."""
     torch, TemporalData = _require_pyg()
 

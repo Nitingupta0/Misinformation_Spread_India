@@ -2,7 +2,6 @@
 Unit tests for api.serializers — PublicVerdict construction and safety rules.
 """
 
-import pytest
 from api.serializers import PublicVerdict, to_public, to_public_dict, API_VERSION
 from models.detector import DetectionResult
 

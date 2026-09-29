@@ -17,7 +17,7 @@ from typing import Optional
 
 from fastapi import Header, HTTPException
 
-from config.settings import API_KEY_HEADER, DEFAULT_RATE_LIMIT_PER_MINUTE
+from config.settings import API_KEY_HEADER
 
 logger = logging.getLogger(__name__)
 

@@ -3,7 +3,6 @@ Unit tests for the NLP language detector and annotator.
 Validates script detection, Hinglish detection, coverage lookup, and edge cases.
 """
 
-import pytest
 from nlp.language_detector import (
     detect_language,
     get_coverage,

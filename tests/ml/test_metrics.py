@@ -1,4 +1,3 @@
-import pytest
 from ml.eval.metrics import compute_metrics, _accuracy, _macro_f1, _mae, _expected_calibration_error
 
 def test_compute_metrics():

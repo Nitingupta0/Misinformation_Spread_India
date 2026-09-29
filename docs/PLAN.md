@@ -249,16 +249,19 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 
 ## 11. CI & Verification Strategy
 
-Current workflow (`.github/workflows/ci.yml`): runs on push to `main`/`arpan` and on PRs to `main`; executes smoke tests then the full suite with coverage on `ubuntu-latest`.
+`.github/workflows/ci.yml` (upgraded 2026-09-29) runs three jobs on push to `main`/`arpan`, on PRs to `main`, and on `workflow_dispatch`:
 
-| Gap | Fix |
-|-----|-----|
-| Runner has no Postgres/Qdrant/Groq | Tests must remain self-contained (they are — `conftest.py` mocks services). Verify after each change that no new test requires live services. |
-| CI only covers `main`/`arpan` | Add `pull_request` to the `push` branches list if you want branch-push CI: change `branches: ["main","arpan"]` → `branches: ["**"]` (or remove the filter). |
-| No frontend checks | Optionally add a `frontend` job: `npm ci && npm run build` on Node 20. |
+- **lint** — `ruff check` over the whole repo against the pinned `[tool.ruff]` rule set (`E4`/`E7`/`E9`/`F`, `E402` ignored because lazy heavy imports are intentional).
+- **test** — matrix over Python 3.11 and 3.12 (`fail-fast: false`): installs CPU-only torch (skips the ~2.5 GB CUDA wheel), runs smoke tests fail-fast, then the full suite with scoped coverage and a `--cov-fail-under=55` gate (measured baseline 59%), uploading `coverage.xml` to Codecov (non-blocking).
+- **docker** — `docker compose config --quiet` validates the delivery path.
+- `concurrency: cancel-in-progress` prevents stacked redundant runs; `permissions: contents: read` is minimal.
+
+The workflow's properties are pinned by `tests/test_ci_workflow.py` (9 structural tests), so a regression that drops the CPU-torch step, coverage gate, matrix, or lint job fails the suite.
+
+Tests remain self-contained (`conftest.py` mocks Postgres/Qdrant/Groq) so the runner needs no live services. The stale `Nitin` branch was removed from the push triggers.
 
 **Verification loop for every task in this plan:**
-1. Write/adjust tests → 2. confirm they fail → 3. implement → 4. run `python -m pytest tests/ -q` → 5. run lint if configured → 6. record result in `progress.md`.
+1. Write/adjust tests → 2. confirm they fail → 3. implement → 4. run `python -m pytest tests/ -q` → 5. run `ruff check .` → 6. record result in `progress.md`.
 
 ---
 
@@ -316,7 +319,7 @@ Mapped from `skills.md` to this plan's phases:
 Checklist to validate before the viva:
 
 - [x] **Repo clean**: `git status` clean; no duplicates; no stray artifacts; `.gitignore` correct. **Met 2026-09-29** — committed (`d88b408`, tagged `phase-d-complete`) and pushed to `origin/arpan`.
-- [x] **Tests**: `python -m pytest tests/ -q` → **340 passed, 0 failed** (verified 2026-09-29).
+- [x] **Tests**: `python -m pytest tests/ -q` → **349 passed, 0 failed** (verified 2026-09-29).
 - [ ] **Honesty**: every public field/UI label reflects what actually runs; decision B-1 recorded.
 - [x] **Classifier**: `models/trained/content_classifier.joblib` trained (English, 40,383 rows) and wired into `ContentScorer`; multilingual training deferred pending a clean claim→label corpus.
 - [x] **Evidence**: `data/processed/temporal_benchmark.json` and `data/processed/baseline_metrics.json` exist and are citable.

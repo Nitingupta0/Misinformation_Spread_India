@@ -22,7 +22,6 @@ import argparse
 import asyncio
 import json
 import logging
-import os
 import re
 import sys
 from datetime import datetime, timezone
@@ -32,11 +31,9 @@ from typing import TYPE_CHECKING, Optional
 
 import aiohttp
 from rag.ingester import (
-    COLLECTION_NAME,
     EMBEDDING_MODEL,
     LANG_COVERAGE,
     QDRANT_URL,
-    VECTOR_SIZE,
     FactCheckItem,
     _item_id,
     ensure_collection,

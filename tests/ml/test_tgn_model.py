@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 import pytest
 
 try:
-    import torch
     import torch_geometric.data  # noqa: F401
     from ml.data.temporal_adapter import build_temporal_data
     from ml.temporal.heads import MultiTaskHead

@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+
+WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
+
+
+def _content() -> str:
+    return WORKFLOW.read_text(encoding="utf-8")
+
+
+def _parsed() -> dict:
+    return yaml.safe_load(_content())
+
+
+def test_ci_workflow_exists_and_is_valid_yaml():
+    assert WORKFLOW.is_file()
+    doc = _parsed()
+    assert set(doc["jobs"]) >= {"lint", "test", "docker"}
+
+
+def test_ci_has_concurrency_control():
+    content = _content()
+    assert "concurrency:" in content
+    assert "cancel-in-progress: true" in content
+
+
+def test_ci_lints_with_ruff():
+    assert "ruff check" in _content()
+
+
+def test_ci_installs_cpu_torch_to_skip_cuda_wheel():
+    assert "download.pytorch.org/whl/cpu" in _content()
+
+
+def test_ci_tests_multiple_python_versions():
+    content = _content()
+    assert "python-version" in content
+    assert '"3.11"' in content and '"3.12"' in content
+
+
+def test_ci_enforces_coverage():
+    content = _content()
+    assert "--cov=" in content
+    assert "--cov-fail-under=" in content
+    assert "--cov-report=xml" in content
+
+
+def test_ci_validates_docker_compose():
+    assert "docker compose config" in _content()
+
+
+def test_ci_uses_pinned_action_versions():
+    content = _content()
+    assert "actions/checkout@v4" in content
+    assert "astral-sh/setup-uv@v5" in content
+
+
+def test_ci_does_not_reference_stale_branches():
+    assert "Nitin" not in _content()
