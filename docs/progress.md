@@ -1,7 +1,7 @@
 # NetSentry — Progress Tracker
 
 > Last updated: 2026-09-29  
-> Status: ✅ Phases B-3 → D-5 committed (`d88b408`) and tagged `phase-d-complete`; content classifier trained (English, 94% held-out accuracy); CI upgraded (lint + matrix + coverage gate + docker validation); working tree clean; full suite 349 passed. Pushed to `origin/arpan`.  
+> Status: ✅ Phases B-3 → D-5 committed (`d88b408`) and tagged `phase-d-complete`; content classifier trained (English, 94% held-out accuracy); CI upgraded (lint + matrix + coverage gate + docker validation); coverage raised to 62%; working tree clean; full suite 373 passed. Pushed to `origin/arpan`.  
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: verify the merged unified codebase and complete any remaining migration / validation tasks in a disciplined order
 
@@ -44,6 +44,12 @@
 - [x] Added a pinned `[tool.ruff]` config (`E4`/`E7`/`E9`/`F`, `E402` ignored for intentional lazy heavy imports) and linted the whole repo clean — fixed 2 string-annotation forward-refs, 1 ambiguous variable, 1 unused variable, 1 stray f-string, and auto-removed 40 unused imports.
 - [x] Added `tests/test_ci_workflow.py` (9 structural tests) that pin the CI properties so they cannot silently regress.
 - [x] Measured coverage baseline: **59%** over the app packages (3668 statements). Full suite now **349 passed, 0 failed**.
+
+## Test coverage improvement (2026-09-29)
+
+- [x] Added `tests/ml/test_baseline_model.py` (15 tests) covering the baseline's centroid classifier, predictor, mean regressor, window resolution, config/cache loading, and result summarization.
+- [x] Added `tests/unit/test_fetcher.py` (9 tests) covering the RSS fetcher's item id, date parsing (RFC 2822 / ISO 8601 / fallback), and `NewsItem` construction (language normalization, content fallback/capping).
+- [x] Coverage raised **59% → 62%** (3668 statements, 1386 missing). `sources/twitter_stream.py` and `telegram_monitor.py` remain 0% by design (parked/blocked, not shipped). Full suite now **373 passed, 0 failed**.
 
 ## Repository repair and environment rebuild (2026-09-26)
 

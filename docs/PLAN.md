@@ -319,7 +319,7 @@ Mapped from `skills.md` to this plan's phases:
 Checklist to validate before the viva:
 
 - [x] **Repo clean**: `git status` clean; no duplicates; no stray artifacts; `.gitignore` correct. **Met 2026-09-29** — committed (`d88b408`, tagged `phase-d-complete`) and pushed to `origin/arpan`.
-- [x] **Tests**: `python -m pytest tests/ -q` → **349 passed, 0 failed** (verified 2026-09-29).
+- [x] **Tests**: `python -m pytest tests/ -q` → **373 passed, 0 failed** (verified 2026-09-29).
 - [ ] **Honesty**: every public field/UI label reflects what actually runs; decision B-1 recorded.
 - [x] **Classifier**: `models/trained/content_classifier.joblib` trained (English, 40,383 rows) and wired into `ContentScorer`; multilingual training deferred pending a clean claim→label corpus.
 - [x] **Evidence**: `data/processed/temporal_benchmark.json` and `data/processed/baseline_metrics.json` exist and are citable.
