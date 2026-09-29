@@ -14,7 +14,7 @@
 - [x] D-3: Full demo smoke test + screenshots — **complete 2026-09-26**. All four Compose services healthy; live smoke passed for every page, asset, and API route; screenshots captured in `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`).
 - [!] External-source architecture: X connector and WhatsApp Business channel remain explicitly deferred until credentials, consent text, and budget ownership are provided; no private-message monitoring is claimed.
 - [!] AWS showcase: deferred until the local Compose demo is proven and deployment ownership/budget approval is provided.
-- [x] B-3: Content classifier trained on English (`models/trained/content_classifier.joblib`, 40,383 rows — real 21,724 / fake 18,659) and verified (fake 0.97 / real 0.07; Hindi cross-lingual transfer works via the multilingual MiniLM embedder). Remaining gap: Hindi training data (`BharatFakeNewsKosh`, Kaggle-only) for full multilingual accuracy.
+- [x] B-3: Content classifier trained on English (`models/trained/content_classifier.joblib`, 40,383 rows — real 21,724 / fake 18,659) and verified (fake 0.97 / real 0.07; Hindi cross-lingual transfer works via the multilingual MiniLM embedder). Multilingual training deferred: BharatFakeNewsKosh's `Statement` field is fact-check titles with no claim-level signal, so full multilingual training awaits a clean claim→label corpus.
 
 ---
 

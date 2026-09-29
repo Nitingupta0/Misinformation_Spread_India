@@ -89,4 +89,4 @@ When a story is processed by the API:
 1. **Language Detection**: Identifies the language (English, Hindi, code-mixed, etc.).
 2. **Fact-Check Retrieval**: Queries Qdrant (the RAG layer) for similar verified articles from Indian fact-checkers.
 3. **Coordination Detection**: The `actors` module analyzes user-behavior traces to detect Coordinated Inauthentic Behavior (CIB).
-4. **Scoring**: Fuses these signals to generate a `tgnn_score` and a `virality_score`. (Currently falls back to a heuristic if the full ML classifier is untrained/unloaded).
+4. **Scoring**: Fuses these signals to generate a `tgnn_score` and a `virality_score`. Content scoring uses the trained classifier (English-trained with cross-lingual transfer via the multilingual embedder), falling back to a heuristic only if the classifier artifact is unavailable.

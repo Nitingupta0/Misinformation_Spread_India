@@ -54,7 +54,7 @@ NetSentry solves this with one scoring pipeline fed by continuously-ingested evi
 2. Embed the claim and match it against already-scored story clusters so paraphrases reuse prior evidence instead of being scored in isolation (`pipeline.py::_find_matching_cluster`, cosine ≥ 0.70).
 3. Run `FakeNewsDetector.detect()` (`models/detector.py`), which computes four independent signals and fuses them with frozen weights:
    `final = 0.35·content + 0.20·temporal + 0.30·source_untrustworthiness + 0.15·cross_source_disagreement`
-   - **content (0.35):** RAG lookup in Qdrant — near-exact match (>0.92 sim) uses the fact-checker verdict directly; mid-band (0.40–0.92) asks the Groq LLM to adjudicate with top-3 context; no match (<0.40) falls through to a caps/exclamation heuristic.
+   - **content (0.35):** RAG lookup in Qdrant — near-exact match (>0.92 sim) uses the fact-checker verdict directly; mid-band (0.40–0.92) asks the Groq LLM to adjudicate with top-3 context; no match falls through to the trained content classifier, then a caps/exclamation heuristic as last resort.
    - **temporal (0.20):** deterministic burst/cascade features from the cluster's spread timestamps (honestly labeled "Temporal Risk", not a trained-model output).
    - **source (0.30):** `1 − average credibility` across the cluster's sources.
    - **cross-source (0.15):** normalized disagreement between the highest and lowest credibility tiers carrying the story.
@@ -178,10 +178,11 @@ The cluster-match step (step 2) is what makes paraphrase submissions reuse prior
 | `SourceScorer` | items' credibility values | (1 − mean credibility, breakdown list) | 0.5 |
 | `CrossSourceScorer` | items' tiers | (max_tier − min_tier)/3 clamped; 0 if <2 items or same tier | 0.0 |
 
-ContentScorer's three-tier fallback ladder (`detector.py:95-159`):
+ContentScorer's fallback ladder (`detector.py:95-180`):
 1. **RAG verdict** via `RAGScorer.score()` (§4.7) — primary.
 2. If RAG unavailable/no-signal but the cluster contains Tier-0 fact-checker articles: `1 − avg(Tier-0 credibility)`.
-3. Last resort: caps/exclamation heuristic `min(caps_ratio×2 + (!+?)×0.05, 1)`.
+3. **Trained content classifier** (`models/content_classifier.py`) — logistic regression on multilingual embeddings (English-trained, cross-lingual transfer to other scripts), used when the artifact exists and RAG/Tier-0 have no signal.
+4. Last resort: caps/exclamation heuristic `min(caps_ratio×2 + (!+?)×0.05, 1)`.
 
 TemporalScorer tries `ml/temporal/inference.py::TemporalInference` first (deterministic graph features — see §4.10); its fallback computes shares-per-hour normalized by 500/h ≈ viral (`detector.py:192-214`).
 
@@ -452,7 +453,7 @@ Verified 2026-08-22 by reading the tree and running `python -m pytest tests/ -q`
 ### Partial
 - **TGN training scaffold**: complete trainer code, but no `tgn_metrics.json` — never trained to completion / results not committed.
 - **Live temporal signals**: deterministic heuristics standing in for the TGN (deliberate B-1b decision, honestly labeled).
-- **Content scoring fallback**: caps/exclamation heuristic awaiting the Task-1 dataset + Task-2 classifier (TEAMMATES.md).
+- **Content scoring**: English-trained logistic-regression classifier on the multilingual embedder (~40K rows, cross-lingual transfer for other scripts); the caps/exclamation heuristic remains only as a final fallback when the classifier artifact is absent.
 - **Verdict extraction at ingest**: keyword heuristics; improvement planned (todos.md B-4).
 - **Telegram/Twitter monitors**: fully written, neither live (Telegram blocked per docs; Twitter paid).
 - **Neo4j integration**: declared in config/deps/docs, zero connecting code.

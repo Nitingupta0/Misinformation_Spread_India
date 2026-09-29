@@ -26,6 +26,12 @@
 - [x] Confirmed `ContentScorer.score()` precedence (RAG → Tier-0 → classifier → heuristic) now exercises the real classifier; the artifact's presence caused no regressions — full suite **337 passed, 0 failed**.
 - [!] Remaining: Hindi training data (`BharatFakeNewsKosh`, Kaggle-only) to raise non-English accuracy from "transferred" to "trained".
 
+## Multilingual data investigation (2026-09-28) — reverted to English-only
+
+- [x] Downloaded `BharatFakeNewsKosh` from its GitHub mirror (`DeepakThakur10/Fake-News-Detection`, 26,232 rows, 9 languages) and merged it, then trained a candidate multilingual classifier.
+- [x] **Finding: the data is unsuitable for claim classification.** The `Statement` field is the *fact-check title* (e.g. "Fact Check: is X true?"), not the raw claim — and both labels contain verdict words at the same ~55% rate. Diagnostic: the multilingual model scored BharatFakeNewsKosh English `FALSE` mean 0.392 vs `TRUE` mean 0.453 (≈ random), while still classifying clean English articles correctly (0.87 / 0.14).
+- [x] **Decision: revert to the English-only classifier** (`GonzaloA/fake_news`, 40,383 rows), which scores clean text correctly and transfers cross-lingually via the multilingual embedder (verified Hindi fake 0.99 / real 0.01). The 25K fact-check-title rows added noise, not signal. Full multilingual *training* awaits a clean claim→label corpus, not fact-check titles.
+
 ## Repository repair and environment rebuild (2026-09-26)
 
 Started from a repository whose documented state could not be reproduced. Findings and actions:
