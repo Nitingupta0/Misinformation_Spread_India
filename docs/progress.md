@@ -19,6 +19,13 @@
 - [x] Installed `pyarrow` into `.venv311` to read HF parquet-format datasets.
 - [!] **Hindi still blocked.** `BharatFakeNewsKosh` (the Hindi source in Task 1) is Kaggle-only and requires Kaggle API credentials, which are not present. No usable Hindi fake-news dataset exists on HuggingFace (the `fake_news_english` dataset is URL-only with no article text). The classifier can train English-only now, or Hindi can be added once Kaggle credentials are supplied.
 
+## Content-classifier training (2026-09-28)
+
+- [x] Trained the content classifier on `data/datasets/combined_train.csv` (English, 40,383 rows) via `models/train_classifier.py` → `models/trained/content_classifier.joblib` (LogisticRegression on `paraphrase-multilingual-MiniLM-L12-v2` embeddings).
+- [x] Verified `ContentClassifier.available` is true and sanity scores are correct: English fake `0.97` / real `0.07`. Cross-lingual transfer confirmed — a Hindi fake claim scores `0.99` and a Hindi real claim `0.01` — so the multilingual embedder carries English training to other scripts; full multilingual accuracy still awaits Hindi training data.
+- [x] Confirmed `ContentScorer.score()` precedence (RAG → Tier-0 → classifier → heuristic) now exercises the real classifier; the artifact's presence caused no regressions — full suite **337 passed, 0 failed**.
+- [!] Remaining: Hindi training data (`BharatFakeNewsKosh`, Kaggle-only) to raise non-English accuracy from "transferred" to "trained".
+
 ## Repository repair and environment rebuild (2026-09-26)
 
 Started from a repository whose documented state could not be reproduced. Findings and actions:

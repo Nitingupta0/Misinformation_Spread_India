@@ -14,7 +14,7 @@
 - [x] D-3: Full demo smoke test + screenshots — **complete 2026-09-26**. All four Compose services healthy; live smoke passed for every page, asset, and API route; screenshots captured in `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`).
 - [!] External-source architecture: X connector and WhatsApp Business channel remain explicitly deferred until credentials, consent text, and budget ownership are provided; no private-message monitoring is claimed.
 - [!] AWS showcase: deferred until the local Compose demo is proven and deployment ownership/budget approval is provided.
-- [~] B-3: English dataset downloaded (`data/datasets/combined_train.csv`, 40,383 rows — real 21,724 / fake 18,659). Remaining blockers: Hindi data (BharatFakeNewsKosh is Kaggle-only — no credentials) and the trained artifact (`models/trained/content_classifier.joblib`).
+- [x] B-3: Content classifier trained on English (`models/trained/content_classifier.joblib`, 40,383 rows — real 21,724 / fake 18,659) and verified (fake 0.97 / real 0.07; Hindi cross-lingual transfer works via the multilingual MiniLM embedder). Remaining gap: Hindi training data (`BharatFakeNewsKosh`, Kaggle-only) for full multilingual accuracy.
 
 ---
 
@@ -95,7 +95,7 @@
 
 - [x] B-3: Added `ContentClassifier` serving and `models/train_classifier.py` training entrypoint.
 - [x] Precedence remains RAG → Tier-0 → classifier → heuristic; no public contract changed.
-- [~] Data: `data/datasets/combined_train.csv` now exists (English, 40,383 rows from `GonzaloA/fake_news`). Hindi (`BharatFakeNewsKosh`, Kaggle-only) and the trained artifact remain blockers.
+- [x] Data + artifact: `data/datasets/combined_train.csv` (English, 40,383 rows) and `models/trained/content_classifier.joblib` both exist; classifier wired into `ContentScorer` and verified end-to-end. Hindi data remains the only gap for full multilingual coverage.
 
 ---
 
@@ -154,7 +154,7 @@
 - [x] `git status` clean — **met locally 2026-09-28**: committed as `d88b408` (tag `phase-d-complete`); still unpushed to origin
 - [x] `pytest -q` → **337 passed, 0 failed** (verified 2026-09-26)
 - [x] B-1 decision recorded; no overclaims
-- [x] Classifier path ready; dataset/artifact blocker documented
+- [x] Classifier trained (English, 40,383 rows) and wired into `ContentScorer`; Hindi data is the remaining multilingual gap
 - [x] Benchmark evidence citable at `data/processed/temporal_benchmark.json`
 - [x] Demo reproducible; screenshots captured (verified 2026-09-26 — Compose stack healthy, `docs/screenshots/` populated)
 - [x] All current docs consistent; historical artifacts explicitly labeled
