@@ -29,15 +29,22 @@
 
 ## 1. Executive Summary & Goal
 
-**NetSentry** is a fully-merged capstone: a production fake-news detection platform (FastAPI + RAG + vanilla HTML/JS monitoring surfaces) with an embedded research ML pipeline (PHEME, LOEO, TGN-style encoder, coordination detection). The migration (PLAN v1) is complete and 120 tests pass. However, a deep analysis (`report_deepseek.md`) found gaps between what the platform *claims* and what it *actually runs*:
+**NetSentry** is a capstone prototype: a FastAPI claim-checking API and vanilla HTML/JS surfaces alongside a PHEME research pipeline for temporal risk and coordination experiments. At the 2026-10-15 audit, the suite passed 384 tests and the CI-scoped coverage was 64.26%; those checks establish code-path stability, not factual accuracy or production readiness.
 
-- Live `tgnn_score`/`virality_score` are **heuristic**, not from the trained TGN.
-- There is **no trained content classifier** — the caps/exclamation heuristic is still used.
-- Repo **housekeeping issues** (duplicate nested dirs, stray npm artifacts, tracked coverage files, uncommitted change-set).
-- RAG verdicts and topic tags are **keyword heuristics**.
-- Some references point at deleted config (stale `configs/default.yaml`).
+Current gaps to keep visible:
 
-**The goal of this plan** is to resolve these issues in a disciplined, test-first order so that by the viva the platform is *honest* (no overclaims), *reproducible* (dockerized demo), *documented* (all docs current), and *backed by evidence* (baseline + TGN metrics compared).
+- Live `tgnn_score`/`virality_score` remain **heuristic**, not trained-TGN outputs.
+- The English content classifier is trained and works on this machine, but its data/model are Git-ignored and the Docker build excludes the model artifact.
+- RAG verdict extraction still uses rules; the Compose demo sets `RAG_ENABLED=false` and does not demonstrate a populated knowledge base.
+- Coordination clustering has code, but known-campaign validation and several planned research evaluations are incomplete.
+
+**The goal of this plan** is to keep the project honest and reproducible for the mentor/viva demo while tracking remaining evidence needed for the original research scope.
+
+### Current mentor-demo status (2026-10-15)
+
+The immediate deliverable is a mentor demo, not completion of the original research roadmap. The home/evaluator claim form submits arbitrary single text to `POST /v1/check` (10–5,000 characters) and displays a verdict, confidence, and any direct fact-check match. A successful response is not proof that an unseen claim was verified: a local smoke request for a fictional claim returned `REAL` with no fact-check match when RAG was disabled.
+
+The seeded story list is separate from user submissions. `--seed-demo` adds eight sample stories; it does not restrict `/v1/check` to those stories. The current Compose setup disables RAG and `.dockerignore` excludes the locally trained classifier, so do not present a clean container run as knowledge-base-backed verification. The original `approach.md` phases 0 and 1A have evidence; phases 1B, 2, 3, and 4 are partial or awaiting validation. By a strict whole-phase count, 2 of 6 phases are complete (~33%); this is not a weighted completion metric because several remaining phases have code prototypes. See `progress.md` and `todos.md` for the mentor run checklist and caveats.
 
 ### What "done" looks like
 
@@ -68,22 +75,22 @@ All findings below were verified directly in the repo (2026-08-18). See `report_
 | I-3 🟠 | RAG verdict extraction is keyword heuristics | `rag/ingester.py` `extract_verdict()` |
 | I-4 🟠 | `configs/` deleted but referenced | `ml/temporal/*.py` + `scripts/train_baseline.py` fall back silently |
 | I-5 🟠 | Duplicate nested dirs + stray npm artifacts | `frontend/frontend/`, `web/web/`, root `node_modules/`, root `package*.json` |
-| I-6 🟠 | Synchronous `requests` in dashboard | `dashboard/streamlit_app.py` |
+| I-6 🟠 | Synchronous `requests` in dashboard (historical — `dashboard/` removed; surface is `web/` + `/monitoring`) | `dashboard/streamlit_app.py` |
 | I-7 🟡 | `.coverage`, `coverage.xml` tracked | repo root |
 | I-8 🟡 | Topic tags keyword-based; MuRIL "Phase 6" never done | `models/detector.py`, `rag/ingester.py` |
 | I-9 🟡 | Social data blind spots (Twitter/Telegram/WhatsApp) documented | `sources/`, `docs/deployment.md` |
 | I-10 🟡 | `SourceScorer` averages credibility unweighted | `models/detector.py` |
 | I-11 🟡 | CIB detection uses connected components, not Louvain | `actors/cluster.py` |
 | I-12 🟡 | CI may fail: runner has no Postgres/Qdrant | `.github/workflows/ci.yml` |
-| I-13 🟡 | Frontend serves from pre-built `dist/`; rebuild process undocumented | `frontend/`, `README` |
+| I-13 🟡 | Frontend serves from pre-built `dist/`; rebuild process undocumented (historical — no `dist/`; API serves `web/*.html` directly) | `frontend/`, `README` |
 
 ---
 
 ## 3. Guiding Principles & Operating Rules
 
-Every iteration on this repo MUST follow these rules (re-stated from `AGENTS.md` and `skills.md`):
+Every iteration on this repo MUST follow these rules (re-stated from `docs/AGENTS.md` and `skills.md`):
 
-1. **Plan first.** Read `AGENTS.md`, `.github/copilot-instructions.md`, `docs/approach.md`, `docs/progress.md`, and this file before starting any task.
+1. **Plan first.** Read `docs/AGENTS.md`, `.github/copilot-instructions.md`, `docs/approach.md`, `docs/progress.md`, and this file before starting any task.
 2. **Test-first.** Write/update tests in `tests/` that capture the expected behavior BEFORE implementing. Confirm they fail, then implement, then confirm they pass.
 3. **95% rule.** Do not change a file unless you are ≥95% sure. Otherwise stop and ask.
 4. **Fallback-first.** Any ML/service integration MUST degrade to the existing heuristic without crashing (the platform's founding mandate).
@@ -117,7 +124,7 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 | A-2 | Remove stray root npm artifacts | Verify root `package.json`/`package-lock.json`/`node_modules/` are not referenced by any build script (`npm run build` belongs to `frontend/`). Then `git rm` the tracked ones and delete `node_modules/` (untracked). | Root `git status` no longer lists them; `frontend/` build still works | If a script references root package files, restore them and instead fix the reference |
 | A-3 | Gitignore coverage artifacts | Add `.coverage`, `coverage.xml` to `.gitignore`; `git rm --cached` them (keep local copies). | `git status` clean of coverage files; `.gitignore` updated | If someone wants coverage history, keep committed instead and skip this task |
 | A-4 | Review & commit the uncommitted change-set | 1. `git diff --stat` to list all 24 modified + deletions. 2. Read each diff to confirm it matches the merge intent (API, RAG, config, tests). 3. If satisfied, `git add -A` and commit with a message like `feat: complete Nitin merge (stats API, Fact Crescendo, React frontend, docs)`. 4. Optionally create tag `nitin-merge`. | Clean `git status`; single coherent commit; tests still pass | If any diff is unexpected, split into separate commits or revert the suspicious file with `git checkout -- <file>` before committing |
-| A-5 | Reconcile `TEAMMATES.md` | Pick ONE canonical location (root, per the merge). Remove the stale `docs/TEAMMATES.md` entry if it reappears; keep root `TEAMMATES.md`. Update `README.MD` repo-layout block to match reality. | Exactly one `TEAMMATES.md`; README layout matches `git ls-files` | If team prefers `docs/`, move root copy there and update references |
+| A-5 | Reconcile `TEAMMATES.md` | Canonical location is `docs/TEAMMATES.md` (root copy absent in this checkout). Keep exactly one copy; update `README.MD` repo-layout block to match reality. | Exactly one `TEAMMATES.md`; README layout matches `git ls-files` | If team prefers root, move the `docs/` copy there and update references |
 | A-6 | Restore `.github/copilot-instructions.md` reference in README | Confirm the file exists (it does — verified). Re-add it to the README "Agent Workflow" section if missing. | README lists all 4 instruction files; link resolves | If the file is later removed, update README again |
 
 **Exit criteria (all must hold):**
@@ -125,7 +132,7 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 - [ ] No `frontend/frontend/` or `web/web/` directories
 - [ ] No root `node_modules/` or root `package*.json`
 - [ ] `.coverage` / `coverage.xml` gitignored
-- [ ] `python -m pytest tests/ -q` → 337 passed, 0 failed
+- [ ] `python -m pytest tests/ -q` → 384 passed, 0 failed
 - [ ] `docs/progress.md` updated with Phase A results
 
 ---
@@ -157,7 +164,7 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 - [ ] Temporal score is either ML-backed or honestly named (decision recorded)
 - [ ] Content classifier path implemented with graceful fallback (trained model preferred, else heuristic)
 - [ ] RAG verdict extraction improved without breaking ingestion
-- [ ] All new tests pass; existing 120 still pass
+- [ ] All new tests pass; existing suite still passes (384 collected)
 - [ ] `docs/progress.md`, `README.MD` updated to reflect the decision
 
 ---
@@ -200,7 +207,7 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 | D-4 | Update deployment + demo docs | Update `docs/deployment.md` with the Docker path and a "clean machine → live demo" runbook. Update README commands. | Runbook tested end-to-end by a fresh clone; README consistent | If runbook step fails, fix the step, not the doc |
 | D-5 | Final doc consistency sweep | Grep all docs for stale numbers (test count, field names, dir paths). Run `git grep` for removed references (`configs/default.yaml` usage, `docs/TEAMMATES.md`, `.github` mentions). | No stale references; all counts match `pytest --co` and `git ls-files` | Fix each mismatch individually; re-run sweep until clean |
 
-**Execution status (2026-09-26):** D-1 through D-5 are complete. The previously recorded Docker-daemon blocker was **stale** — the daemon is reachable, and `docker compose up -d` brings up all four services healthy. Live smoke passed for `/`, `/evaluator`, `/monitoring`, `/soon`, all four static assets, `/v1/health`, `/v1/stats`, `/v1/stories/top`, and EN/HI `/v1/check`, with the ML fields populated. Browser screenshots are captured under `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`). The full suite is 337 passed, 0 failed.
+**Execution status (2026-09-26):** D-1 through D-5 are complete. The previously recorded Docker-daemon blocker was **stale** — the daemon is reachable, and `docker compose up -d` brings up all four services healthy. Live smoke passed for `/`, `/evaluator`, `/monitoring`, `/soon`, all four static assets, `/v1/health`, `/v1/stats`, `/v1/stories/top`, and EN/HI `/v1/check`, with the ML fields populated. Browser screenshots are captured under `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`). The full suite is 384 passed, 0 failed.
 
 **Exit criteria (all must hold):**
 - [x] Single-command demo works (Docker or documented script) — `docker compose up -d`, 4/4 services healthy
@@ -228,7 +235,7 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 **Rule: no task is "done" until its doc updates are done.** Follow this protocol every iteration.
 
 1. **Before starting any task**, open:
-   - `AGENTS.md` and `.github/copilot-instructions.md` (instructions)
+   - `docs/AGENTS.md` and `.github/copilot-instructions.md` (instructions)
    - `docs/approach.md` (scope/decisions)
    - `docs/progress.md` (current status)
    - `docs/todos.md` (active checklist)

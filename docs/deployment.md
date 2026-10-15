@@ -39,15 +39,15 @@ See `.env.example` for all configurable values.
 
 | Service | Required | Notes |
 |---|---|---|
-| Qdrant | Yes (for RAG) | `docker start qdrant`, port 6333 |
-| PostgreSQL | No | `docker start fakenews-postgres`, port 5433 (falls back to in-memory store if down) |
-| Redis | No | `docker start fakenews-redis`, port 6380 (falls back to no-cache, rate-limit fail-open) |
+| Qdrant | Yes (for RAG) | Compose service `qdrant`, internal port 6333 |
+| PostgreSQL | No | Compose service `postgres` (user `fakenews`), internal port 5432 (falls back to in-memory store if down) |
+| Redis | No | Compose service `redis`, internal port 6379 (falls back to no-cache, rate-limit fail-open) |
 | Neo4j | No (Phase 5+) | Graph edges buffered in memory/JSONL |
 
 ## Data Collection (Axis 1)
 
-### RAG Ingester (active)
-Windows scheduled task "FakeNews-Ingester" runs every 6h, polling each feed's
+### RAG Ingester (active, machine-local — not in repo)
+Windows scheduled task "FakeNews-Ingester" on the dev machine runs every 6h, polling each feed's
 latest window (~10-20 items/feed). This keeps the KB current but does NOT grow
 it meaningfully on its own — upserts are idempotent by URL hash, so re-polling
 the same "latest 10" only adds points when a source has genuinely published

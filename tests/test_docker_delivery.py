@@ -21,7 +21,7 @@ def test_compose_demo_declares_required_services_and_healthchecks() -> None:
     assert services["app"]["healthcheck"]["start_period"] == "300s"
     assert services["app"]["healthcheck"]["retries"] >= 5
     assert services["app"]["depends_on"]
-    assert services["app"]["environment"]["RAG_ENABLED"] == "false"
+    assert services["app"]["environment"]["RAG_ENABLED"] == "true"
     assert services["qdrant"]["healthcheck"]["test"] == [
         "CMD-SHELL", "bash -c '</dev/tcp/localhost/6333'"
     ]

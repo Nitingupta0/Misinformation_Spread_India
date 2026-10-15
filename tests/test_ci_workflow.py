@@ -28,7 +28,9 @@ def test_ci_has_concurrency_control():
 
 
 def test_ci_lints_with_ruff():
-    assert "ruff check" in _content()
+    import re
+
+    assert re.search(r"ruff(@\S+)? check", _content())
 
 
 def test_ci_installs_cpu_torch_to_skip_cuda_wheel():
@@ -45,11 +47,16 @@ def test_ci_enforces_coverage():
     content = _content()
     assert "--cov=" in content
     assert "--cov-fail-under=" in content
+    assert "--cov-fail-under=60" in content
     assert "--cov-report=xml" in content
 
 
 def test_ci_validates_docker_compose():
     assert "docker compose config" in _content()
+
+
+def test_ci_builds_docker_image():
+    assert "docker build" in _content()
 
 
 def test_ci_uses_pinned_action_versions():
@@ -60,3 +67,9 @@ def test_ci_uses_pinned_action_versions():
 
 def test_ci_does_not_reference_stale_branches():
     assert "Nitin" not in _content()
+
+
+def test_ci_jobs_wait_for_lint():
+    doc = _parsed()
+    assert doc["jobs"]["test"].get("needs") == ["lint"]
+    assert doc["jobs"]["docker"].get("needs") == ["lint"]

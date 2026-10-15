@@ -67,7 +67,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 └── docs/                  ← research docs, reports, planning artifacts
     ├── AGENTS.md          ← agent instructions
     ├── approach.md        ← research design & system approach
-    ├── PLAN.md            ← completed master merge plan
+    ├── PLAN.md            ← active v2 improvement roadmap
     ├── progress.md        ← progress tracker
     ├── deployment.md      ← deployment & services guide
     ├── report_deepseek.md ← deep analysis report & next steps
@@ -92,7 +92,7 @@ For the temporal GNN path, also install PyTorch and PyG:
 
 ```powershell
 pip install torch --index-url https://download.pytorch.org/whl/cu121
-pip install torch-geometric torch-scatter torch-sparse -f https://data.pyg.org/whl/torch-2.x.x+cu121.html
+pip install torch-geometric torch-scatter torch-sparse -f https://data.pyg.org/whl/torch-2.5.0+cu121.html
 ```
 
 ## Data

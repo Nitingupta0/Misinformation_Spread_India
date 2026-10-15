@@ -48,7 +48,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       QDRANT_URL: http://qdrant:6333
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      RAG_ENABLED: "false"
+      RAG_ENABLED: "true"
     depends_on:
       postgres:
         condition: service_healthy

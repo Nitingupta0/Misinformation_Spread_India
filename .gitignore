@@ -73,6 +73,7 @@ node_modules/
 
 # Node/V8 heap dumps (multi-hundred-MB debug artifacts; never commit these)
 *.heapsnapshot
+graphify-out/cache/
 
 # Local agent/editor tool state (per-machine, not project source)
 .agents/

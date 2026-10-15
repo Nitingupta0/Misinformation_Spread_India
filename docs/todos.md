@@ -1,6 +1,6 @@
 # Active Task Tracker (todos.md)
 
-> **Last updated:** 2026-09-29
+> **Last updated:** 2026-10-15
 > **Source of truth:** `docs/PLAN.md` (v2 improvement roadmap)
 > **Status legend:** `[ ]` open · `[x]` done · `[~]` in progress · `[!]` blocked
 > **Live status:** `docs/progress.md`
@@ -10,14 +10,26 @@
 
 ## Currently working on
 
-- [x] **Commit the uncommitted work-set** — **done 2026-09-28, pushed 2026-09-29**. Everything from Phase B-3 through D-5 is committed as `d88b408` and tagged `phase-d-complete`; working tree clean; suite 349 passed. Pushed to `origin/arpan`.
+- [x] **Commit the Phase B-3 → D-5 work-set** — committed as `d88b408`, tagged `phase-d-complete`, and pushed. Current `arpan` tip is `92f20ad` (matches `origin/arpan` in the local refs); full suite now 384 passed and CI coverage is 64.26%.
 - [x] D-3: Full demo smoke test + screenshots — **complete 2026-09-26**. All four Compose services healthy; live smoke passed for every page, asset, and API route; screenshots captured in `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`).
 - [!] External-source architecture: X connector and WhatsApp Business channel remain explicitly deferred until credentials, consent text, and budget ownership are provided; no private-message monitoring is claimed.
 - [!] AWS showcase: deferred until the local Compose demo is proven and deployment ownership/budget approval is provided.
-- [x] B-3: Content classifier trained on English (`models/trained/content_classifier.joblib`, 40,383 rows — real 21,724 / fake 18,659) and verified (fake 0.97 / real 0.07; Hindi cross-lingual transfer works via the multilingual MiniLM embedder). Multilingual training deferred: BharatFakeNewsKosh's `Statement` field is fact-check titles with no claim-level signal, so full multilingual training awaits a clean claim→label corpus.
-- [x] Classifier evaluation: held-out **accuracy 0.940 / macro-F1 0.940** (`data/processed/content_classifier_metrics.json`); suite 349 passed.
-- [x] CI upgrade: `.github/workflows/ci.yml` now has lint (ruff) + test (Python 3.11/3.12 matrix, CPU torch, coverage gate 55%) + docker validation; pinned by `tests/test_ci_workflow.py`.
-- [x] Coverage: raised **59% → 64%** via `tests/ml/test_baseline_model.py` (15), `tests/unit/test_fetcher.py` (9), and `tests/rag/test_backfill.py` (11); parked Twitter/Telegram modules remain untested by design.
+- [x] B-3: English content classifier trained on 40,383 rows (real 21,724 / fake 18,659); local artifact and CSV are Git-ignored. The local model loads, but `.dockerignore` excludes `models/trained`, so a clean Compose image falls back without the classifier. No clean Hindi claim-label training set is recorded; BharatFakeNewsKosh titles were unsuitable.
+- [x] Classifier evaluation: held-out **accuracy 0.940 / macro-F1 0.940** (`data/processed/content_classifier_metrics.json`); the full suite now passes 384 tests.
+- [x] CI upgrade: `.github/workflows/ci.yml` has Ruff lint, Python 3.11/3.12 tests with CPU torch and a 60% coverage gate, plus Compose configuration validation; pinned by `tests/test_ci_workflow.py`.
+- [x] Coverage: raised **59% → 64.26%** via baseline, fetcher, and backfill tests; parked Twitter/Telegram modules remain untested by design.
+
+### Immediate deliverable: mentor demo (2026-10-15)
+
+Verified: the public page has a claim textbox and language selector; `/`, `/evaluator`, `/monitoring`, and `/v1/health` returned 200 through the in-process API test client. `/v1/check` accepts arbitrary text in its schema range (10–5,000 chars), not just seeded headlines. In a RAG-disabled smoke check, a fictional new claim was labelled `REAL` with no fact-check match; present the output as an experimental risk/verdict estimate, not ground-truth verification.
+
+Step-by-step before the mentor session:
+1. [ ] Start the local demo with `python run.py --seed-demo`; verify the printed URL/key and `/v1/health`.
+2. [ ] Open `/` and check `/evaluator`; confirm the form submits and the returned explanation, confidence, and fact-check match (if any) are visible.
+3. [ ] Pre-check two claims against an independently known source. Use one known fact-check match and one genuinely unfamiliar claim; explicitly point out when no match exists.
+4. [ ] Open `/monitoring` and describe its records as the seeded/ingested story list (eight `DEMO_STORIES` on a fresh `--seed-demo` run), not a large live social-media stream.
+5. [ ] State the boundaries: heuristic temporal risk (not a trained TGN), English-trained classifier, limited/unavailable RAG in the Compose demo, and no accuracy guarantee for unseen claims.
+6. [ ] If using Compose, first bring up Docker and confirm the container model/RAG limitations ~~; the current session could not run Docker because its daemon was unavailable~~ (resolved 2026-09-26 per line 183; daemon reachable, live stack verified healthy).
 
 ---
 
@@ -75,7 +87,7 @@
 - [x] A-2: Remove stray root npm artifacts (`node_modules/`, root `package.json`, `package-lock.json`) + gitignore `node_modules/`
 - [x] A-3: Coverage artifacts — already gitignored (lines 23-27, 76-77) and untracked; no action needed
 - [x] A-4: Merge change-set — already committed (git log: `merge done`, CI fixes, `arpan` branch). No action needed
-- [x] A-5: Reconcile `TEAMMATES.md` — single canonical copy at root, tracked, no `docs/TEAMMATES.md` refs. Done
+- [x] A-5: Reconcile `TEAMMATES.md` — single canonical copy at `docs/TEAMMATES.md` (root copy absent), tracked. Done
 - [x] A-6: README references `.github/copilot-instructions.md` (line 195). Done
 - [x] A-COMMIT: **Committed 2026-08-18** as `cleanup: remove duplicate frontends and stray npm files` (`0be4f10`) — includes deletions, `.gitignore`, PLAN/progress/todos updates, and `design.md`
 
@@ -148,7 +160,7 @@
 - [x] D-1/D-2: Compose files, canonical vanilla assets, routes, structural tests, and 300s first-run health budget validated.
 - [x] D-4: Deployment guide and README runbook updated.
 - [x] D-3: live Compose stack verified and browser screenshots captured on 2026-09-26 — no withheld demo or screenshot claims remain.
-- [x] D-5: Documentation consistency sweep complete; historical React/Streamlit references are labeled where retained and current counts are 332.
+- [x] D-5: Documentation consistency sweep complete; historical React/Streamlit references are labeled where retained and current counts are 384.
 
 ---
 

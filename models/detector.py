@@ -74,6 +74,7 @@ class DetectionResult:
     rag_language_coverage: str = "none"
     awaiting_tier1_confirmation: bool = False
     fact_checker_verdict: Optional[str] = None
+    floor_applied: bool = False
     rag_verdict: Optional[str] = None
     rag_confidence: Optional[float] = None
     matched_source: Optional[str] = None
@@ -394,15 +395,22 @@ class FakeNewsDetector:
 
         # --- Tier 0 hard overrides ---
         fact_checker_verdict: Optional[str] = None
+        floor_applied = False
         for item in items:
             from config.sources import SOURCE_REGISTRY
             src = SOURCE_REGISTRY.get(item.source_key)
             if src and is_tier0_override_eligible(src):
                 if item.label in ("fake", "misleading"):
-                    final_score = max(final_score, TIER0_FAKE_FLOOR)
+                    floored = max(final_score, TIER0_FAKE_FLOOR)
+                    if floored != final_score:
+                        floor_applied = True
+                    final_score = floored
                     fact_checker_verdict = "FAKE"
                 elif item.label in ("real", "true", "verified"):
-                    final_score = min(final_score, TIER0_REAL_CEILING)
+                    floored = min(final_score, TIER0_REAL_CEILING)
+                    if floored != final_score:
+                        floor_applied = True
+                    final_score = floored
                     fact_checker_verdict = "REAL"
                 break   # first Tier 0 verdict wins
 
@@ -410,9 +418,15 @@ class FakeNewsDetector:
         # is confident) --- see config.settings.RAG_FAKE_FLOOR for rationale.
         if fact_checker_verdict is None and rag_confidence is not None:
             if rag_verdict == "FAKE" and rag_confidence >= RAG_FLOOR_MIN_CONFIDENCE:
-                final_score = max(final_score, RAG_FAKE_FLOOR)
+                floored = max(final_score, RAG_FAKE_FLOOR)
+                if floored != final_score:
+                    floor_applied = True
+                final_score = floored
             elif rag_verdict == "REAL" and rag_confidence >= RAG_FLOOR_MIN_CONFIDENCE:
-                final_score = min(final_score, RAG_REAL_CEILING)
+                floored = min(final_score, RAG_REAL_CEILING)
+                if floored != final_score:
+                    floor_applied = True
+                final_score = floored
 
         # --- Label assignment ---
         if final_score >= FAKE_THRESHOLD:
@@ -427,6 +441,8 @@ class FakeNewsDetector:
         coverage_mult = COVERAGE_MULTIPLIER.get(coverage, 0.60)
         raw_confidence = abs(final_score - 0.5) * 2   # 0=uncertain (near 0.5), 1=certain (near 0 or 1)
         confidence = raw_confidence * coverage_mult
+        if floor_applied:
+            confidence = max(confidence, RAG_FLOOR_MIN_CONFIDENCE)
 
         # --- Topic tags ---
         topic_tags = _extract_topic_tags(rep.title + " " + rep.content[:500])
@@ -503,6 +519,8 @@ class FakeNewsDetector:
         )
         if fact_checker_verdict:
             debug_explanation = f"Tier 0 verdict: {fact_checker_verdict}. " + debug_explanation
+        if floor_applied:
+            debug_explanation = "Floor applied. " + debug_explanation
 
         result = DetectionResult(
             cluster_id=cluster.cluster_id,
@@ -519,6 +537,7 @@ class FakeNewsDetector:
             language=rep.language,
             rag_language_coverage=coverage,
             fact_checker_verdict=fact_checker_verdict,
+            floor_applied=floor_applied,
             rag_verdict=rag_verdict,
             rag_confidence=rag_confidence,
             matched_source=matched_source,

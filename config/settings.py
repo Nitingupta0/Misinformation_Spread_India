@@ -159,7 +159,7 @@ API_V1_PREFIX: Final[str] = "/v1"
 API_KEY_HEADER: Final[str] = "X-API-Key"
 DEFAULT_RATE_LIMIT_PER_MINUTE: Final[int] = int(os.getenv("RATE_LIMIT_PER_MIN", "60"))
 CORS_ORIGINS: Final[list[str]] = os.getenv(
-    "CORS_ORIGINS", "http://localhost:3000,http://localhost:8501,http://localhost:5173"
+    "CORS_ORIGINS", "http://localhost:3000,http://localhost:5173"
 ).split(",")
 
 

@@ -127,7 +127,7 @@ The codebase is **fully merged and validated**: 119 tests passing, all 8 migrati
 ### 4.2 `config/sources.py` — Source Registry
 
 - **4-tier credibility system:**
-  - Tier 0: Fact-checkers (AltNews 0.97, BOOM 0.96, Factly 0.95, Vishvas 0.93, Fact Crescendo 0.94, Newschecker 0.93) — hard overrides
+  - Tier 0: Fact-checkers (AltNews 0.97, BOOM 0.96, Factly 0.95, Vishvas 0.93, Fact Crescendo 0.94, Newschecker 0.93) — hard overrides *(open item 2026-10-15, deferred post-showcase: `rag/ingester.py` ingests Newschecker feeds but `config/sources.py` Tier-0 registry has 12 entries with no Newschecker, so the Tier-0 override never fires for Newschecker items — decide Tier-0 eligibility explicitly)*
   - Tier 1: High-credibility news (The Hindu 0.92, PTI 0.90, Indian Express 0.88, NDTV 0.82, ANI 0.80)
   - Tier 1.5: PIB Fact Check (0.78, government, signal-only)
   - Tier 2: Moderate/regional (Hindustan Times, TOI, Dainik Bhaskar, + bn/ta/te/mr/gu/pa regional papers)

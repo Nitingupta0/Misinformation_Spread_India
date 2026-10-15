@@ -1,9 +1,38 @@
 # NetSentry — Progress Tracker
 
-> Last updated: 2026-09-29  
-> Status: ✅ Phases B-3 → D-5 committed (`d88b408`) and tagged `phase-d-complete`; content classifier trained (English, 94% held-out accuracy); CI upgraded (lint + matrix + coverage gate + docker validation); coverage raised to 64%; working tree clean; full suite 384 passed. Pushed to `origin/arpan`.  
+> Last updated: 2026-10-15
+> Status: ✅ Mentor-demo readiness assessed on `arpan` at `92f20ad`; test suite 384 passed, 64.26% coverage. The API accepts user-submitted text, but one fictional RAG-disabled input returned `REAL` without a fact-check match, so this is not yet reliable unseen-claim verification.
 > Source of truth: [PLAN.md](PLAN.md)  
-> Goal: verify the merged unified codebase and complete any remaining migration / validation tasks in a disciplined order
+> Goal: define an honest mentor demo and distinguish a runnable prototype from completion of the original research scope.
+
+## STATUS reconcile + floors + RAG enable (2026-10-15) — complete
+
+- Verified root `STATUS.md` is untracked and 4 claims were false in this checkout: `docker-compose.yml:51` still `false`, no `floor_applied` in `models/detector.py`, `Dockerfile` 23 lines with no bake RUN, `requirements.txt` 51 lines range-pins only.
+- `models/detector.py`: added `floor_applied: bool = False` to `DetectionResult`, set when Tier-0/RAG floors actually move the score, floor-aware confidence `max(raw * mult, 0.70)` when floored, floor note in `debug_explanation`.
+- `docker-compose.yml:51` flipped `false` -> `true`; `tests/test_docker_delivery.py:24` assertion updated to `"true"`.
+- `STATUS.md` reconciled to this checkout (Dockerfile/bake, requirements pins, RAG flag, confidence sections only).
+- Verified: `v1/health` ok; `tests/test_docker_delivery.py` 2 passed; `TestFakeNewsDetector + TestSourceGate + serializers` 23 passed; earlier `test_pipeline + docker_delivery` 33 passed.
+
+## Repository-wide audit (2026-10-15) — complete
+
+Plan / todo:
+- [x] Compare `arpan`, `main`, and `Nitin` ancestry, commits, and changed paths: `arpan` is the current tip (9 ahead / 6 behind `main`; 9 ahead / 5 behind `Nitin`).
+- [x] Inventory project guidance, CI, test layout, data/model artifacts, and ML evidence against `docs/approach.md` and `docs/PLAN.md`; identified doc drift, research performance limits, and non-portable model artifacts.
+- [x] Run full tests, lint, coverage, frontend syntax, compile, CLI help, and Compose validation: smoke 31/31; full/CI coverage suite 384 passed, 22 warnings, 64.26% (threshold 60%); Ruff clean; JS syntax/compile pass; Compose configuration valid. Isolated coverage retry passed.
+- [x] Summarize verified project status, branch divergence, blockers, and recommended next steps.
+
+Verified during this audit: tests pass under Python 3.11.9; Python 3.12 from the CI matrix is not installed locally. Docker Compose configuration parses, but `docker info` cannot reach the Docker Desktop Linux daemon, so this session did not start/build containers. Local `models/trained/content_classifier.joblib` and `data/datasets/combined_train.csv` are ignored by Git; the classifier loads locally (sanity scores: fake 0.859, real 0.047) but `.dockerignore` excludes `models/trained`. Loading the local classifier emitted a scikit-learn 1.9.1→1.9.0 compatibility warning.
+
+## Mentor demo readiness assessment (2026-10-15) — complete
+
+- [x] Verified the UI form with the browser skill and the API with `TestClient`: `/`, `/evaluator`, `/monitoring`, `/v1/health`, and two `/v1/check` requests returned 200; claim text is not limited to the seed list.
+- [x] Distinguished the eight `DEMO_STORIES` from individual submissions, the 40,383-row local classifier-training set, and the RAG index. A new claim can receive a label without a direct fact-check match.
+- [x] Mapped original scope: Phase 0 and Phase 1A have evidence; Phase 1B, 2, 3, and 4 are partial or awaiting evaluation. No defensible 100% completion claim.
+- [x] Added the mentor run checklist to `docs/todos.md` and a current-scope note to `docs/approach.md` / `docs/PLAN.md`.
+- [x] Recorded runtime caveats: this session used in-process API checks, not a live browser-to-server run. Postgres auth failed and Redis was unavailable, so the test app degraded to in-memory persistence and fail-open rate limiting; `docker info` cannot reach the Docker daemon.
+- [x] Validated the scoped doc edits: `tests/ml/test_project_docs.py` passed (1 test) and `git diff --check` reported no whitespace errors.
+
+Observed RAG-disabled requests: a normal-sounding benign test claim returned `REAL` (confidence 0.389) and a fictional free-coffee claim also returned `REAL` (confidence 0.312); neither had a direct fact-check title or URL. This is the strongest demo caveat: do not frame arbitrary novel-headline results as verified truth.
 
 ## Commit checkpoint (2026-09-28)
 
@@ -40,7 +69,7 @@
 
 ## CI upgrade (2026-09-29)
 
-- [x] Rewrote `.github/workflows/ci.yml` into three jobs — **lint** (`ruff check`), **test** (Python 3.11 + 3.12 matrix, CPU-only torch to skip the ~2.5 GB CUDA wheel, smoke tests fail-fast, scoped coverage with `--cov-fail-under=55` and Codecov upload), and **docker** (`docker compose config --quiet`). Added `concurrency: cancel-in-progress` and `permissions: contents: read`; removed the stale `Nitin` branch.
+- [x] Rewrote `.github/workflows/ci.yml` into three jobs — **lint** (`ruff check`), **test** (Python 3.11 + 3.12 matrix, CPU-only torch to skip the ~2.5 GB CUDA wheel, smoke tests fail-fast, scoped coverage with `--cov-fail-under=60` and Codecov upload), and **docker** (`docker compose config --quiet`). Added `concurrency: cancel-in-progress` and `permissions: contents: read`; removed the stale `Nitin` branch.
 - [x] Added a pinned `[tool.ruff]` config (`E4`/`E7`/`E9`/`F`, `E402` ignored for intentional lazy heavy imports) and linted the whole repo clean — fixed 2 string-annotation forward-refs, 1 ambiguous variable, 1 unused variable, 1 stray f-string, and auto-removed 40 unused imports.
 - [x] Added `tests/test_ci_workflow.py` (9 structural tests) that pin the CI properties so they cannot silently regress.
 - [x] Measured coverage baseline: **59%** over the app packages (3668 statements). Full suite now **349 passed, 0 failed**.
@@ -504,3 +533,9 @@ Phase D (Delivery)       ░░░░░░░░░░  0%
 
 ### Known blockers
 - None yet. B-3 depends on a labelled dataset (`data/datasets/combined_train.csv`) per `TEAMMATES.md` Task 1 — start collection early to avoid a Phase B stall.
+
+## 2026-10-15 showcase-prep rebuild (arpan)
+- Graphify rebuild: 148 files, merged graph 1159 nodes / 2355 edges / 59 communities in graphify-out/.
+- Drift sweep: ~20 doc-vs-code mismatches fixed across PLAN/todos/GUIDE/run/report/progress/deployment/.env.example.
+- Hardening: streamlit+plotly removed, CORS dropped :8501, ruff pinned 0.17.0, coverage gate value asserted (60), pytest.ini addopts mirrors CI. Newschecker Tier-0 mismatch deferred post-showcase.
+- Suite: 384 passed, coverage 64.46 pct (gate 60). Stack recreated RAG_ENABLED=true, /v1/health healthy. /v1/check live smoke PASSED 2026-10-15 ~14:38 UTC after compose down/up picked up current API_MASTER_KEY: HTTP 200, well-formed verdict (label UNVERIFIED, conf 0.081 on generic claim — no Tier-0 hit, correct fallback).

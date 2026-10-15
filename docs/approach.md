@@ -22,7 +22,7 @@
 - Virality bins: per-event tertiles (33/33/34) for balanced classes.
 
 ## Current iteration scope
-Phase 1A is the active scope: run the implemented baseline LOEO training path, produce `data/processed/baseline_metrics.json`, and use those metrics to decide whether the current feature schema is sufficient before upgrading the encoder. The temporal GNN work remains Phase 1B so the project has a clean baseline comparison point.
+Phase 1A is no longer the active task: LOEO baseline metrics are recorded in `data/processed/baseline_metrics.json` across the configured early windows. The immediate goal is a truthful mentor demo, not claiming completion of the full research roadmap. The live temporal signal remains a deterministic heuristic; the bounded TGN benchmark underperformed the baseline and stays research-only. Track demo readiness in `progress.md` and `todos.md`; return to Phase 1B only with a full, comparable evaluation plan.
 
 ## Problem framing
 NetSentry is an early-warning system for misinformation cascades that unifies two signals in one workflow: (a) early virality forecasting from a temporal diffusion graph, and (b) coordinated amplification detection from user-behavior similarity graphs. This is aligned with the identified gaps in the literature that treat these tasks separately, use mismatched evaluation protocols, and largely ignore multilingual or Indian social media contexts.

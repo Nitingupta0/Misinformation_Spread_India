@@ -249,7 +249,7 @@ Read path (`rag/rag_scorer.py::RAGScorer.score`, lines 72–149):
 
 **Models:**
 - Baseline (`ml/temporal/baseline.py`): 14 handcrafted graph features (`ml/data/features.py`: node/user/tweet counts, edge counts by type, cascade_size, depth, span, inter-event delta stats) → nearest-centroid classifier + constant-mean regressor. Committed evidence: `docs/baseline_metrics.json` — best Macro-F1 **0.489** at the 30-minute time window (accuracy 0.515, ECE 0.116); count-windows score worse (0.30–0.33); MAE is a flat 1.44 because the regressor predicts the training mean.
-- TGN (`ml/temporal/tgn.py`): hand-rolled encoder — linear node projection to hidden 64, cosine `TimeEncoder(16)`, message MLP over `[src_mem, dst_mem, edge_feats, time_emb]`, **GRUCell memory updates applied to the destination node in timestamp order**, mean-pooled readout. `MultiTaskHead` (`ml/temporal/heads.py`): shared MLP → 3-class classifier + scalar regressor. Training loss = CrossEntropy + 0.1 × MSE(time-to-peak). Sweeps windows {30,60,120 min} × {10,25,50 interactions} across LOEO splits and writes `data/processed/tgn_metrics.json`. **That file does not exist** (verified: `data/processed/` contains only baseline metrics + cache) — the TGN training scaffold has not produced committed results.
+- TGN (`ml/temporal/tgn.py`): hand-rolled encoder — linear node projection to hidden 64, cosine `TimeEncoder(16)`, message MLP over `[src_mem, dst_mem, edge_feats, time_emb]`, **GRUCell memory updates applied to the destination node in timestamp order**, mean-pooled readout. `MultiTaskHead` (`ml/temporal/heads.py`): shared MLP → 3-class classifier + scalar regressor. Training loss = CrossEntropy + 0.1 × MSE(time-to-peak). Sweeps windows {30,60,120 min} × {10,25,50 interactions} across LOEO splits and writes `data/processed/tgn_metrics.json`. **That file does not exist** (verified: `data/processed/` holds `baseline_metrics.json`, `content_classifier_metrics.json`, `temporal_benchmark.json`, `pheme_cache.pkl`) — the TGN training scaffold has not produced committed results.
 - Production bridge (`ml/temporal/inference.py`): `TemporalInference.score_cluster()` converts a StoryCluster to a temporal graph (`ml/adapters.py` synthesizes pseudo-Twitter events from NewsItems, including synthetic "spread user" events from `spread_timestamps`), extracts features, and computes `tgnn_score = clamp(0.35·rate_norm + 0.40·cascade_norm + 0.25·depth_norm)`. `temporal_score` is an **alias of tgnn_score** — deterministic heuristic, explicitly NOT the trained TGN (honesty decision B-1b, enforced by test `test_temporal_inference_is_deterministic_heuristic`).
 
 **Graph builder** (`graph/builder.py`): threads → heterogeneous graph with user and tweet nodes; edge types authored / reply / reply_user / mention; missing reply parents degrade to a star cascade around the source tweet so sparse PHEME layouts still produce usable graphs; emits cascade_size/depth/span_seconds.
@@ -265,7 +265,7 @@ Read path (`rag/rag_scorer.py::RAGScorer.score`, lines 72–149):
 Pure static files served by FastAPI — zero build step, zero business logic client-side:
 
 - `web/index.html` — Tailwind CSS via CDN (`cdn.tailwindcss.com?plugins=forms,container-queries`), anime.js 3.2.2 via jsDelivr, `assets/js/tailwind-config.js`, `assets/js/main.js`.
-- `web/assets/js/main.js` (496 lines) — the entire client: hardcoded `API_KEY = "demo-key-2026"` (line 2 — fine for demo, would need replacing for any real deployment), `apiGet/apiPost` wrappers sending `X-API-Key`, verdict copy map (FAKE→"Likely False", REAL→"Likely True", UNVERIFIED→"Not Enough Evidence"), and init functions for mobile nav, FAB focus, evaluator health/stats/injection/logs, monitoring tabs/deep-scan/strict-toggle/story-volume slider.
+- `web/assets/js/main.js` (366 lines) — the entire client: API key from `localStorage` with `DEFAULT_DEMO_KEY` fallback (`main.js:4-18`), `apiGet/apiPost` wrappers sending `X-API-Key`, raw verdict labels (`FAKE`/`REAL`/`UNVERIFIED`, `main.js:50-68`), and init functions for mobile nav, FAB focus, evaluator health/stats/injection/logs, monitoring tabs/deep-scan/strict-toggle/story-volume slider.
 - `web/evaluator.html` — manual injection form wired to `/v1/check?debug=true` with `heuristic`/`threshold` params; renders `score_breakdown`.
 - `web/monitoring.html` — FLAGGED tab (`/v1/stories/top`, n driven by the Ingest_Vol slider), OVERVIEW tab (`/v1/stats`), Deep Scan (`/v1/check` with strict toggle).
 - Buttons with no backend route to `/soon` ("Way too eager for our product ? You will have to wait as it is in active developement !!").
@@ -289,7 +289,7 @@ actors/              traces.py · cluster.py · detector.py · adapters.py
 alerts/              placeholder (__init__.py only — nothing implemented)
 scripts/             build_cache.py† · train_baseline.py · train_tgn.py† · run_coordination.py†   († broken netsentry.* imports)
 web/                 index/evaluator/monitoring/soon.html + assets/{css,js,images}
-tests/               unit · ml · nlp · rag · smoke · blackbox · integration · quality + root-level suites — 311 tests
+tests/               unit · ml · nlp · rag · smoke · blackbox · integration · quality + root-level suites — 384 tests
 ```
 
 ---
@@ -447,7 +447,7 @@ Verified 2026-08-22 by reading the tree and running `python -m pytest tests/ -q`
 - Demo mode: `python run.py --seed-demo` works offline (in-memory store, heuristic fallbacks).
 - Research baseline: PHEME loader + cache (253 MB pickle present), LOEO protocol, virality binning, centroid baseline with committed metrics (`docs/baseline_metrics.json`, best Macro-F1 0.489 @ 30-min window).
 - Coordination detection: traces → similarity graph → components, wired into live detection.
-- Test suite: 311 tests across unit/ml/nlp/rag/smoke/blackbox/integration/quality layers, zero network required (conftest mocks all externals).
+- Test suite: 384 tests across unit/ml/nlp/rag/smoke/blackbox/integration/quality layers, zero network required (conftest mocks all externals).
 - CI workflows exist under `.github/` (branches wired per git log; **Open question:** current pass status of the remote CI not verifiable from this machine).
 
 ### Partial
@@ -458,18 +458,18 @@ Verified 2026-08-22 by reading the tree and running `python -m pytest tests/ -q`
 - **Telegram/Twitter monitors**: fully written, neither live (Telegram blocked per docs; Twitter paid).
 - **Neo4j integration**: declared in config/deps/docs, zero connecting code.
 
-### Missing / broken (verified)
-- `scripts/build_cache.py`, `scripts/train_tgn.py`, `scripts/run_coordination.py` crash on import (`ModuleNotFoundError: netsentry`) — legacy package references survived the migration (executed build_cache.py to confirm).
-- `run.py:187` prints a Streamlit dashboard command for a deleted `dashboard/` directory.
+### Missing / broken (verified; resolved items struck)
+- ~~`scripts/build_cache.py`, `scripts/train_tgn.py`, `scripts/run_coordination.py` crash on import~~ — FIXED: no `netsentry` references remain; `tests/test_script_entrypoints.py` guards the CLIs.
+- ~~`run.py:187` prints a Streamlit dashboard command~~ — FIXED: banner prints `/monitoring`, no Streamlit string in `run.py`.
 - `configs/default.yaml` referenced by ML defaults doesn't exist (handled gracefully — `_load_config` returns `{}` — but window defaults silently apply).
 - `alerts/` package is an empty placeholder.
-- No Docker/compose packaging (todos.md D-1 open).
+- ~~No Docker/compose packaging (todos.md D-1 open)~~ — DONE: `Dockerfile` + `docker-compose.yml` exist, pinned by `tests/test_docker_delivery.py`.
 - Punjabi remains `weak` coverage with no dedicated fact-checker found (deployment.md).
 
 ### Step-by-step TODO (ordered; merges todos.md Phase B/C/D with verified breakage)
 
-1. Fix the three broken scripts: replace `netsentry.*` imports (`build_cache.py` → `ml.data.loader.load_pheme_rnr`; `train_tgn.py` → `ml.temporal.tgn.train_tgn`; `run_coordination.py` → `actors.cluster.detect_coordination`); smoke-test each.
-2. Remove the stale Streamlit line from `run.py`'s banner.
+1. ~~Fix the three broken scripts~~ — DONE (see above); smoke-test each before the showcase.
+2. ~~Remove the stale Streamlit line from `run.py`'s banner~~ — DONE.
 3. B-3: collect labeled datasets → `data/datasets/combined_train.csv` (TEAMMATES.md Task 1 schema), train logistic-regression-on-embeddings classifier, wire into `ContentScorer` behind the existing fallback ladder, add tests.
 4. B-4: improve RAG verdict extraction (rule set + optional Groq assist at ingest time) + tests.
 5. C-1: restore explicit ML config (`config/ml_default.yaml`) and point loaders at it.

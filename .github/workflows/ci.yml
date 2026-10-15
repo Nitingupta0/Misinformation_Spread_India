@@ -23,10 +23,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - name: Run ruff
-        run: uvx ruff check .
+        run: uvx ruff@0.17.0 check .
 
   test:
     name: Test (Python ${{ matrix.python-version }})
+    needs: [lint]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -45,14 +46,14 @@ jobs:
       - name: Install dependencies
         run: uv pip install -r requirements.txt
       - name: Smoke tests (fail fast)
-        run: .venv/bin/python -m pytest tests/smoke/ -q
+        run: .venv/bin/python -m pytest tests/smoke/ -q -o addopts=""
       - name: Full suite with coverage
         run: >-
           .venv/bin/python -m pytest
           --cov=api --cov=config --cov=core --cov=db --cov=graph
           --cov=ml --cov=models --cov=nlp --cov=rag --cov=actors
           --cov=pipeline --cov=sources
-          --cov-fail-under=60 --cov-report=xml --cov-report=term
+          --cov-fail-under=60 --cov-report=xml --cov-report=term-missing
           tests/
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
@@ -61,10 +62,13 @@ jobs:
           fail_ci_if_error: false
 
   docker:
-    name: Docker (compose validation)
+    name: Docker (build + compose validation)
+    needs: [lint]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Build app image
+        run: docker build -t netsentry:ci .
       - name: Validate Compose configuration
         run: docker compose config --quiet

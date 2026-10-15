@@ -18,8 +18,8 @@ Before starting, ensure you have the following installed:
 
 1. **Clone and navigate to the project directory:**
    ```powershell
-   git clone https://github.com/NobleChicken97/capstone_priv.git
-   cd capstone_priv/capstone
+   git clone https://github.com/Nitingupta0/Misinformation_Spread_India.git
+   cd Misinformation_Spread_India
    ```
 
 2. **Set up the virtual environment and install dependencies:**
