@@ -327,12 +327,12 @@ Checklist to validate before the viva:
 
 - [x] **Repo clean**: `git status` clean; no duplicates; no stray artifacts; `.gitignore` correct. **Met 2026-09-29** — committed (`d88b408`, tagged `phase-d-complete`) and pushed to `origin/arpan`.
 - [x] **Tests**: `python -m pytest tests/ -q` → **384 passed, 0 failed** (verified 2026-09-29).
-- [ ] **Honesty**: every public field/UI label reflects what actually runs; decision B-1 recorded.
+- [x] **Honesty**: every public field/UI label reflects what actually runs; decision B-1 recorded. (Verified 2026-10-15: temporal rename + floor explanations in UI copy.)
 - [x] **Classifier**: `models/trained/content_classifier.joblib` trained (English, 40,383 rows) and wired into `ContentScorer`; multilingual training deferred pending a clean claim→label corpus.
 - [x] **Evidence**: `data/processed/temporal_benchmark.json` and `data/processed/baseline_metrics.json` exist and are citable.
 - [x] **Reproducible demo**: a single Compose command starts API, dependencies, and the vanilla frontend; smoke test passes; screenshots captured in `docs/screenshots/`.
-- [ ] **Docs consistent**: README, PLAN.md, progress.md, todos.md, deployment.md all match the codebase; no stale references.
-- [ ] **Report ready**: `report_deepseek.md` findings either fixed or explicitly accepted as known limitations.
+- [x] **Docs consistent**: README, PLAN.md, progress.md, todos.md, deployment.md all match the codebase; no stale references. (Verified 2026-10-15: full drift sweep, ~25 fixes.)
+- [x] **Report ready**: `report_deepseek.md` findings either fixed or explicitly accepted as known limitations. (2026-10-15: Newschecker resolved; Windows coverage flake + PHEME rejection recorded as accepted.)
 
 ---
 
