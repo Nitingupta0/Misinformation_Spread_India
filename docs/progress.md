@@ -539,3 +539,6 @@ Phase D (Delivery)       ░░░░░░░░░░  0%
 - Drift sweep: ~20 doc-vs-code mismatches fixed across PLAN/todos/GUIDE/run/report/progress/deployment/.env.example.
 - Hardening: streamlit+plotly removed, CORS dropped :8501, ruff pinned 0.17.0, coverage gate value asserted (60), pytest.ini addopts mirrors CI. Newschecker Tier-0 mismatch deferred post-showcase.
 - Suite: 384 passed, coverage 64.46 pct (gate 60). Stack recreated RAG_ENABLED=true, /v1/health healthy. /v1/check live smoke PASSED 2026-10-15 ~14:38 UTC after compose down/up picked up current API_MASTER_KEY: HTTP 200, well-formed verdict (label UNVERIFIED, conf 0.081 on generic claim — no Tier-0 hit, correct fallback).
+- CI hardened: docker job builds real image, lint gates test+docker, coverage term-missing, 2 new workflow self-tests.
+- NOTE (Windows flake): full-suite single-process run intermittently dies native 0xC0000409 post-test_api region, no Python traceback; halves pass standalone 321+65=386/386. Cross-test native-state issue (torch/tokenizers), pre-existing. Gate enforced in CI (Linux); pytest.ini addopts intentionally absent.
+- Committed as `eade950` on `arpan` (27 paths; graphify-out/cache/ gitignored).
