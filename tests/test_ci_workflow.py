@@ -5,6 +5,7 @@ from pathlib import Path
 import yaml
 
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
+REPO = Path(__file__).resolve().parents[1]
 
 
 def _content() -> str:
@@ -73,3 +74,11 @@ def test_ci_jobs_wait_for_lint():
     doc = _parsed()
     assert doc["jobs"]["test"].get("needs") == ["lint"]
     assert doc["jobs"]["docker"].get("needs") == ["lint"]
+
+
+def test_requirements_pins_transformer_stack():
+    # 2026-10-15: unpinned transformers floated to 5.18+, which calls
+    # torch.accelerator at import and breaks with torch 2.5.1.
+    reqs = (REPO / "requirements.txt").read_text()
+    assert "transformers==" in reqs
+    assert "sentence-transformers==" in reqs
