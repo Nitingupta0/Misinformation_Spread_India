@@ -26,7 +26,7 @@ Verified during this audit: tests pass under Python 3.11.9; Python 3.12 from the
 ## Mentor demo readiness assessment (2026-10-15) — complete
 
 - [x] Verified the UI form with the browser skill and the API with `TestClient`: `/`, `/evaluator`, `/monitoring`, `/v1/health`, and two `/v1/check` requests returned 200; claim text is not limited to the seed list.
-- [x] Distinguished the eight `DEMO_STORIES` from individual submissions, the 40,383-row local classifier-training set, and the RAG index. A new claim can receive a label without a direct fact-check match.
+- [x] Distinguished the fifty `DEMO_STORIES` from individual submissions, the 40,383-row local classifier-training set, and the RAG index. A new claim can receive a label without a direct fact-check match.
 - [x] Mapped original scope: Phase 0 and Phase 1A have evidence; Phase 1B, 2, 3, and 4 are partial or awaiting evaluation. No defensible 100% completion claim.
 - [x] Added the mentor run checklist to `docs/todos.md` and a current-scope note to `docs/approach.md` / `docs/PLAN.md`.
 - [x] Recorded runtime caveats: this session used in-process API checks, not a live browser-to-server run. Postgres auth failed and Redis was unavailable, so the test app degraded to in-memory persistence and fail-open rate limiting; `docker info` cannot reach the Docker daemon.
@@ -543,3 +543,4 @@ Phase D (Delivery)       ░░░░░░░░░░  0%
 - NOTE (Windows flake): full-suite single-process run intermittently dies native 0xC0000409 post-test_api region, no Python traceback; halves pass standalone 321+65=386/386. Cross-test native-state issue (torch/tokenizers), pre-existing. Gate enforced in CI (Linux); pytest.ini addopts intentionally absent.
 - CI red 2026-10-15 16:00 UTC (3.11+3.12): unpinned transformers floated to 5.18+, which calls torch.accelerator at import — absent in torch 2.5.1. Fixed 8f05691 (transformers==5.17.0, st==6.1.0, tokenizers==0.23.2, hub==1.33.0 + pin regression test); CI green 16:05 UTC.
 - Committed as `eade950` on `arpan` (27 paths; graphify-out/cache/ gitignored).
+- Scale-up 2026-10-15: seeds 8→50 (25 fake/15 real/10 unlabeled, 9 langs), Newschecker en/hi → Tier-0 (12→14). PHEME weak-supervision retrain (46,185 rows) reached macro-F1 0.8941 vs 0.940 baseline → REJECTED, 0.940 model restored from backup; PHEME CSVs kept for future work. PLAN exit boxes ticked for verified items.

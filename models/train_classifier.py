@@ -39,6 +39,10 @@ def _load_dataset(path: Path) -> tuple[list[str], list[str]]:
         "real": "real",
         "true": "real",
         "verified": "real",
+        "non-rumour": "real",  # PHEME weak supervision (2026-10-15)
+        "non-rumor": "real",
+        "rumour": "fake",  # PHEME weak supervision (2026-10-15)
+        "rumor": "fake",
     }
     with path.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)

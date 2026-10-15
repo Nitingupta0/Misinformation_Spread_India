@@ -73,7 +73,7 @@ http://localhost:8000/docs
 When you execute `python run.py --seed-demo`, the following happens:
 1. **App Initialization**: It spins up a high-performance ASGI server using `uvicorn` and FastAPI (`api/main.py`).
 2. **Database & Cache Connection**: The `lifespan` context manager attempts to connect to PostgreSQL and Redis. If they are unavailable, it gracefully degrades to an in-memory store so the app doesn't crash (ideal for quick demos).
-3. **Demo Seeding**: The `--seed-demo` flag injects 8 predefined stories (English, Hindi, Tamil, Bengali) into the data store and passes them through the `process_item` pipeline.
+3. **Demo Seeding**: The `--seed-demo` flag injects 50 predefined stories (English, Hindi, Tamil, Bengali, Telugu, Marathi, Gujarati, Punjabi) into the data store and passes them through the `process_item` pipeline.
 4. **Endpoints**:
    - `/v1/health`: Unauthenticated health check.
    - `/v1/check`: Live claim verification endpoint.

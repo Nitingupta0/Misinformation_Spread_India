@@ -44,7 +44,7 @@ Current gaps to keep visible:
 
 The immediate deliverable is a mentor demo, not completion of the original research roadmap. The home/evaluator claim form submits arbitrary single text to `POST /v1/check` (10–5,000 characters) and displays a verdict, confidence, and any direct fact-check match. A successful response is not proof that an unseen claim was verified: a local smoke request for a fictional claim returned `REAL` with no fact-check match when RAG was disabled.
 
-The seeded story list is separate from user submissions. `--seed-demo` adds eight sample stories; it does not restrict `/v1/check` to those stories. The current Compose setup disables RAG and `.dockerignore` excludes the locally trained classifier, so do not present a clean container run as knowledge-base-backed verification. The original `approach.md` phases 0 and 1A have evidence; phases 1B, 2, 3, and 4 are partial or awaiting validation. By a strict whole-phase count, 2 of 6 phases are complete (~33%); this is not a weighted completion metric because several remaining phases have code prototypes. See `progress.md` and `todos.md` for the mentor run checklist and caveats.
+The seeded story list is separate from user submissions. `--seed-demo` adds fifty sample stories; it does not restrict `/v1/check` to those stories. The current Compose setup disables RAG and `.dockerignore` excludes the locally trained classifier, so do not present a clean container run as knowledge-base-backed verification. The original `approach.md` phases 0 and 1A have evidence; phases 1B, 2, 3, and 4 are partial or awaiting validation. By a strict whole-phase count, 2 of 6 phases are complete (~33%); this is not a weighted completion metric because several remaining phases have code prototypes. See `progress.md` and `todos.md` for the mentor run checklist and caveats.
 
 ### What "done" looks like
 
@@ -128,12 +128,12 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 | A-6 | Restore `.github/copilot-instructions.md` reference in README | Confirm the file exists (it does — verified). Re-add it to the README "Agent Workflow" section if missing. | README lists all 4 instruction files; link resolves | If the file is later removed, update README again |
 
 **Exit criteria (all must hold):**
-- [ ] `git status` clean (no untracked/modified/deleted without intent)
-- [ ] No `frontend/frontend/` or `web/web/` directories
-- [ ] No root `node_modules/` or root `package*.json`
-- [ ] `.coverage` / `coverage.xml` gitignored
-- [ ] `python -m pytest tests/ -q` → 384 passed, 0 failed
-- [ ] `docs/progress.md` updated with Phase A results
+- [x] `git status` clean (no untracked/modified/deleted without intent)
+- [x] No `frontend/frontend/` or `web/web/` directories
+- [x] No root `node_modules/` or root `package*.json`
+- [x] `.coverage` / `coverage.xml` gitignored
+- [x] `python -m pytest tests/ -q` → 387 passed, 0 failed
+- [x] `docs/progress.md` updated with Phase A results
 
 ---
 
@@ -161,11 +161,11 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 **Execution status (2026-09-23):** B-3 code path and training entrypoint are complete; the labelled dataset and serialized model artifact remain blockers. B-4 rules and optional Groq fallback are complete; ingestion tests pass.
 
 **Exit criteria (all must hold):**
-- [ ] Temporal score is either ML-backed or honestly named (decision recorded)
-- [ ] Content classifier path implemented with graceful fallback (trained model preferred, else heuristic)
-- [ ] RAG verdict extraction improved without breaking ingestion
-- [ ] All new tests pass; existing suite still passes (384 collected)
-- [ ] `docs/progress.md`, `README.MD` updated to reflect the decision
+- [x] Temporal score is either ML-backed or honestly named (decision recorded)
+- [x] Content classifier path implemented with graceful fallback (trained model preferred, else heuristic)
+- [x] RAG verdict extraction improved without breaking ingestion
+- [x] All new tests pass; existing suite still passes (387 collected)
+- [x] `docs/progress.md`, `README.MD` updated to reflect the decision
 
 ---
 
@@ -186,10 +186,10 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 **Execution status (2026-09-23):** C-1 is complete with `config/ml_default.yaml`; C-2 is complete with an opt-in weighted Louvain path while connected components remain the default. C-3 is complete as a bounded benchmark; its TGN smoke run underperforms the baseline and is not wired into production. Optional C-4/C-5 work is deferred: MiniLM remains supported, and frozen SourceScorer behavior is unchanged.
 
 **Exit criteria (all must hold):**
-- [ ] ML config explicit; no silent fallbacks
-- [ ] Louvain available as an option (or documented decision to skip)
-- [ ] Temporal benchmark evidence produced
-- [ ] Any optional tasks either done or explicitly deferred in `progress.md`
+- [x] ML config explicit; no silent fallbacks
+- [x] Louvain available as an option (or documented decision to skip)
+- [x] Temporal benchmark evidence produced
+- [x] Any optional tasks either done or explicitly deferred in `progress.md`
 
 ---
 

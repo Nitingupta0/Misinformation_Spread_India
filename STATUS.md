@@ -126,7 +126,7 @@
 
 ## 7. Every source file and what it does
 
-- `run.py` — entry point. `python run.py [--seed-demo]` (seeds 8 demo stories
+- `run.py` — entry point. `python run.py [--seed-demo]` (seeds 50 demo stories
   with varied verdicts) `[--with-pipeline]` (RSS + recheck loops). Banner has a
   STALE Streamlit print at line ~187 (historical; harmless, flagged in GUIDE).
   Takes ~40 s (model load) — longer on first cold start without baked image.

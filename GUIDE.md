@@ -83,7 +83,7 @@ Everything runs in **one Python process** (single uvicorn event loop). There is 
 | Command | What it does |
 |---|---|
 | `python run.py` | API only (`run.py:150-191`). Flags: `--host` (default `0.0.0.0`), `--port` (8000), `--with-pipeline`, `--seed-demo`. If `API_MASTER_KEY` is unset it injects `"demo-key-2026"` with a logged warning (`run.py:158-160`). |
-| `python run.py --seed-demo` | Same, then seeds 8 hand-written demo stories (English/Hindi/Tamil/Bengali fake+real+unverified) through the real `process_item()` path (`run.py:32-147`) before serving traffic. |
+| `python run.py --seed-demo` | Same, then seeds 50 hand-written demo stories (English/Hindi/Tamil/Bengali/Telugu/Marathi/Gujarati/Punjabi fake+real+unverified) through the real `process_item()` path (`run.py:32-147`) before serving traffic. |
 | `python run.py --with-pipeline` | Additionally spawns the RSS polling loop + source-gate recheck loop as asyncio tasks (`run.py:175-178`, `pipeline.py::run_pipeline`). |
 | `python -m rag.ingester` | One-shot fact-checker ingestion into Qdrant (scheduled externally every 6 h). |
 | `python -m rag.backfill [--max-pages N] [--batch-size B] [--delay S]` | Checkpointed historical archive crawl. |

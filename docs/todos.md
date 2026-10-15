@@ -27,7 +27,7 @@ Step-by-step before the mentor session:
 1. [ ] Start the local demo with `python run.py --seed-demo`; verify the printed URL/key and `/v1/health`.
 2. [ ] Open `/` and check `/evaluator`; confirm the form submits and the returned explanation, confidence, and fact-check match (if any) are visible.
 3. [ ] Pre-check two claims against an independently known source. Use one known fact-check match and one genuinely unfamiliar claim; explicitly point out when no match exists.
-4. [ ] Open `/monitoring` and describe its records as the seeded/ingested story list (eight `DEMO_STORIES` on a fresh `--seed-demo` run), not a large live social-media stream.
+4. [ ] Open `/monitoring` and describe its records as the seeded/ingested story list (fifty `DEMO_STORIES` on a fresh `--seed-demo` run), not a large live social-media stream.
 5. [ ] State the boundaries: heuristic temporal risk (not a trained TGN), English-trained classifier, limited/unavailable RAG in the Compose demo, and no accuracy guarantee for unseen claims.
 6. [ ] If using Compose, first bring up Docker and confirm the container model/RAG limitations ~~; the current session could not run Docker because its daemon was unavailable~~ (resolved 2026-09-26 per line 183; daemon reachable, live stack verified healthy).
 
@@ -176,6 +176,19 @@ Step-by-step before the mentor session:
 - [x] `report_deepseek.md` findings fixed or accepted as known limitations
 
 ---
+
+## E — Demo-state deep analysis (2026-10-15, in progress)
+- [x] E-1 Launch 3 parallel research agents: viewer-facing runtime trace / main-vs-arpan behavioral diff / ingested-volume quantification.
+- [x] E-2 Synthesize findings into `docs/demo-state.md` (preset vs live vs variable, article counts, main→arpan improvements).
+- [x] E-3 Verify live stack state (`docker ps`, endpoint spot-checks) to the extent possible without the host `.env` key.
+- [x] E-4 Report demo-perspective verdict + showcase-readiness delta to user.
+
+## F — Content scale-up + 100% completion (2026-10-15, in progress)
+- [x] F-1 Scope data/train path + completion gaps (2 parallel agents).
+- [x] F-2 Add demo seed stories (8 → 50, user-approved).
+- [x] F-3 Train classifier on additional dataset(s). Ran 46,185-row retrain (PHEME weak supervision) → macro-F1 0.8941 vs 0.940 baseline: REJECTED per keep-rule, 0.940 model + metrics restored from .pre-pheme-bak. PHEME CSVs retained for future work; note: new test split contained weak labels so 0.8941 is not strictly comparable, but the clean-distribution model stands.
+- [x] F-4 Close remaining PLAN deferred items (exit boxes ticked for all verified items; counts updated 384→387).
+- [x] F-5 Full verification (suite + metrics + docs), commit + push. 387/387 green via split halves (325+62).
 
 ## Changelog
 
