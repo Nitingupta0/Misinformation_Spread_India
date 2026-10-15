@@ -541,4 +541,5 @@ Phase D (Delivery)       ░░░░░░░░░░  0%
 - Suite: 384 passed, coverage 64.46 pct (gate 60). Stack recreated RAG_ENABLED=true, /v1/health healthy. /v1/check live smoke PASSED 2026-10-15 ~14:38 UTC after compose down/up picked up current API_MASTER_KEY: HTTP 200, well-formed verdict (label UNVERIFIED, conf 0.081 on generic claim — no Tier-0 hit, correct fallback).
 - CI hardened: docker job builds real image, lint gates test+docker, coverage term-missing, 2 new workflow self-tests.
 - NOTE (Windows flake): full-suite single-process run intermittently dies native 0xC0000409 post-test_api region, no Python traceback; halves pass standalone 321+65=386/386. Cross-test native-state issue (torch/tokenizers), pre-existing. Gate enforced in CI (Linux); pytest.ini addopts intentionally absent.
+- CI red 2026-10-15 16:00 UTC (3.11+3.12): unpinned transformers floated to 5.18+, which calls torch.accelerator at import — absent in torch 2.5.1. Fixed 8f05691 (transformers==5.17.0, st==6.1.0, tokenizers==0.23.2, hub==1.33.0 + pin regression test); CI green 16:05 UTC.
 - Committed as `eade950` on `arpan` (27 paths; graphify-out/cache/ gitignored).
