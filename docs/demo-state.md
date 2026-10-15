@@ -40,4 +40,4 @@ Weights/thresholds/floors identical on both sides; no API route changes.
 
 - Stock `docker compose up` → viewer gets 8 seeds + their own checks only. Say so upfront, or start with `--with-pipeline` for live RSS flavor (5-min poll).
 - `/v1/stats` KB count is the honest ingestion number to quote live — verify it before showtime (`docker exec` or stats tab).
-- Open (pre-showcase): rotate Groq key; Newschecker Tier-0/ingester mismatch deferred; Windows full-process coverage flake (CI gate unaffected).
+- Open (pre-showcase): rotate Groq key; Windows full-process coverage flake (CI gate unaffected). Newschecker Tier-0/ingester alignment verified 2026-10-16.
