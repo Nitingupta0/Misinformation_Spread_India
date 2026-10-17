@@ -38,7 +38,7 @@ NetSentry is a sophisticated misinformation detection platform that combines tem
 ## Strengths of the Project
 
 ### 1. **Comprehensive Test Coverage**
-- **311 tests, 0 failures** across all categories
+- **400 tests, 0 failures** across all categories
 - Coverage includes: unit, integration, blackbox, ML, RAG, quality tests
 - Smoke tests verify frontend pages and health endpoints
 - Code quality tests ensure proper structure and imports
@@ -58,8 +58,8 @@ NetSentry is a sophisticated misinformation detection platform that combines tem
 - Pure-client frontend design (UI isolates from business logic)
 
 ### 4. **Comprehensive Documentation**
-- 8 documentation files in `docs/` directory
-- Detailed API documentation (APIL.md)
+- 13 documentation files in `docs/` directory
+- Detailed API documentation (OpenAPI/Swagger auto-generated at `/docs`)
 - Deployment guides (deployment.md)
 - Progress tracking and research approach documentation
 - High code readability with extensive comments
@@ -67,12 +67,12 @@ NetSentry is a sophisticated misinformation detection platform that combines tem
 ### 5. **Multilingual Capability**
 - 9 Indian languages supported
 - Weak-language coverage rules with multipliers (1.0/0.9/0.75/0.60)
-- Muril-base-cased model for Tier-0 detection
+- MuRIL-base-cased is a **planned** upgrade, not in the production path; the shipped model is a LogisticRegression over frozen `paraphrase-multilingual-MiniLM-L12-v2` embeddings
 - Trilingual languages handled specifically
 
 ### 6. **Real-World Integration**
-- 33 data sources with 4-tier credibility system
-- 22 RSS feeds integrated
+- 35 data sources with 4-tier credibility system
+- 32 RSS feeds integrated
 - Existing 1,600+ fact-checker articles in knowledge base
 - Potential live data source monitoring infrastructure
 
@@ -109,7 +109,7 @@ NetSentry is a sophisticated misinformation detection platform that combines tem
 ## Weaknesses & Limitations
 
 ### 1. **No Trained ML Classifiers in Production**
-- **Issue:** Content classifier uses heuristic-based heuristics instead of trained Muril model
+- **Issue:** MuRIL integration is not present — the shipped content classifier is a LogisticRegression over frozen `paraphrase-multilingual-MiniLM-L12-v2` embeddings, with the caps/exclamation heuristic only as last resort; MuRIL remains planned.
 - **Impact:** Reduced accuracy on nuanced content verification
 - **Status:** Research code exists but not integrated
 - **Priority:** HIGH
@@ -121,9 +121,9 @@ NetSentry is a sophisticated misinformation detection platform that combines tem
 - **Priority:** MEDIUM
 
 ### 3. **No Docker Containerization**
-- **Issue:** No Dockerfile for containerization
+- **Issue:** ~~No Dockerfile for containerization~~ — resolved: `Dockerfile` + `docker-compose.yml` exist at repo root
 - **Impact:** Manual deployment is more complex; harder to orchestrate with services
-- **Status:** Deployment documentation exists but no Dockerfile
+- **Status:** Resolved — `Dockerfile` + `docker-compose.yml` exist at repo root (pinned by `tests/test_docker_delivery.py`)
 - **Priority:** HIGH
 
 ### 4. **Limited Live Data Source Access**
@@ -160,7 +160,7 @@ NetSentry is a sophisticated misinformation detection platform that combines tem
 - [x] Score-based detection system with four main criteria
 - [x] RAG-backed fact-checking with knowledge base
 - [x] Temporal burst detection and virality scoring
-- [x] Source credibility scoring (33 sources, 4 tiers)
+- [x] Source credibility scoring (35 sources, 4 tiers)
 - [x] Cross-source disagreement detection
 - [x] Coordinated amplification detection (CIB)
 - [x] Actor clustering and trace analysis
@@ -177,7 +177,7 @@ NetSentry is a sophisticated misinformation detection platform that combines tem
 - [x] Source-gate recheck loop
 
 #### Data Integration
-- [x] RSS feed fetching (22 feeds, 33 sources)
+- [x] RSS feed fetching (32 feeds, 35 sources)
 - [x] Twitter/X stream monitoring infrastructure
 - [x] Telegram monitoring infrastructure
 - [x] PHEME dataset integration
@@ -193,7 +193,7 @@ NetSentry is a sophisticated misinformation detection platform that combines tem
 - [x] Basic interactivity with vanilla JavaScript
 
 #### Testing & Quality
-- [x] 311 comprehensive tests (all passing)
+- [x] 400 comprehensive tests (all passing)
 - [x] Unit tests for all major components
 - [x] Integration tests for end-to-end flows
 - [x] Blackbox tests for API boundaries
@@ -202,11 +202,11 @@ NetSentry is a sophisticated misinformation detection platform that combines tem
 - [x] Code quality and structure tests
 
 #### Documentation
-- [x] API documentation (APIL.md)
+- [x] API documentation (OpenAPI/Swagger auto-generated at `/docs`)
 - [x] Deployment guide (deployment.md)
 - [x] Research approach documentation (approach.md)
 - [x] Progress tracker (progress.md)
-- [x] Master merge plan (plan.md)
+- [x] Master merge plan (`docs/PLAN.md`)
 - [x] Execution guide (run.md)
 - [x] Team task assignments (team.md)
 - [x] Code comments and type hints
@@ -217,7 +217,7 @@ NetSentry is a sophisticated misinformation detection platform that combines tem
 - [x] ML research code and models present
 - [x] PyTorch Geometric T-GNN implementation
 - [x] Paraphrase multilingual embeddings
-- [x] Google Muril-base-cased model available
+- [x] MuRIL-base-cased is a planned upgrade, not in the production path (shipped model: LogisticRegression over frozen MiniLM-L12-v2 embeddings)
 - [x] Training infrastructure setup
 - [ ] Trained models loaded and used in production scoring
 - [ ] Content classifier integrated to replace heuristics
@@ -228,7 +228,7 @@ NetSentry is a sophisticated misinformation detection platform that combines tem
 - [x] Service dependencies identified (Postgres, Redis, Qdrant, Neo4j)
 - [x] Local development setup instructions
 - [x] Interactive demo mode support
-- [ ] Docker containerization
+- [x] Docker containerization (`Dockerfile` + `docker-compose.yml` exist)
 - [ ] Kubernetes orchestration
 - [ ] Automated CI/CD pipelines (basic flow exists)
 
@@ -298,16 +298,16 @@ NetSentry is a sophisticated misinformation detection platform that combines tem
 ### Important: High Priority Tasks for Viva-Readiness
 
 #### 1. **ML Classifier Integration** 🔴
-- **Task:** Integrate the trained Muril content classifier into the Live Scoring
+- **Task:** ~~Integrate the trained Muril content classifier into the Live Scoring~~ — the shipped model is a LogisticRegression over frozen MiniLM-L12-v2 embeddings; MuRIL is planned only (not in the production path)
 - **Files:** `models/detector.py`, `config/settings.py`
 - **Action Items:**
-  - Load trained Muril model on startup
+  - Load the shipped LogisticRegression-over-MiniLM classifier on startup (MuRIL would be a future replacement, not production)
   - Replace heuristic content scoring with model outputs
   - Retrain if necessary to achieve target accuracy
   - Update tests and add coverage for new model
 
-#### 2. **Docker Containerization** 🔴
-- **Task:** Create production-ready Dockerfile with multi-stage build
+#### 2. **Docker Containerization** ✅ *(resolved — `Dockerfile` + `docker-compose.yml` shipped)*
+- **Task:** ~~Create production-ready Dockerfile with multi-stage build~~ — done
 - **Files:** `Dockerfile`, `docker-compose.yml`
 - **Action Items:**
   - Create Dockerfile for FastAPI app
@@ -513,7 +513,7 @@ NetSentry is a well-architected, technically sound fake news detection platform 
 
 ### Key Configuration Files
 - `config/settings.py` - Detection weights, thresholds, model URLs
-- `config/sources.py` - 33 source registry with credibility tiers
+- `config/sources.py` - 35 source registry with credibility tiers
 - `.env.example` - Environment configuration template
 - `pyproject.toml` - Python project metadata
 

@@ -20,19 +20,19 @@ Viewer/tester perspective: what the app does, what is live, what is preset, and 
 - **Seed demo data:** 50 synthetic stories (25 fake / 15 real / 10 unlabeled; en/hi/ta/bn/te/mr/gu/pa).
 - **Actual KB points:** 173 (Aug baseline) → **4,263** after `--max-pages 10` probe (4,830 upserted) — recorded in untracked `STATUS.md:116-118`, no committed log corroborates. Full ~30K backfill was documented as still running in-container.
 - **Theoretical capacity:** 700 items/ingester pass (14 feeds × 50, 1 point each); backfill unbounded by default.
-- **Stale:** "1,600+ articles" in GUIDE/README/report/TEAMMATES/project is historical (`GUIDE.md:49` flags it).
+- **Stale:** the "1,600+ articles" figure in GUIDE/README/report/TEAMMATES/project is historical; live KB is **22,962** points (verified 2026-10-16, `docs/progress.md` G-2g).
 - **Live truth:** `GET /v1/stats kb_fact_check_count` (Qdrant `points_count`).
 
 ## 3. How far ahead of `main` (viewer-visible)
 
 `main` already has the frontend redesign. It has **no Dockerfile, no compose, no trained classifier, no RAG switch**. arpan adds:
 
-1. **Model-driven verdicts** — sklearn classifier (acc/macro-F1 **0.940**, 8,077-row test) replaces caps/`!` heuristic; heuristic kept as fallback (`models/detector.py:167-172`).
+1. **Model-driven verdicts** — sklearn classifier (acc/macro-F1 **0.940**, 8,077-row test) replaces caps/`!` heuristic; heuristic kept as fallback (`models/detector.py:177-179`).
 2. **Floor-applied explanations** — Tier-0/RAG-confirmed verdicts show ≥70% confidence + "Floor applied…" prefix instead of contradictory low numbers.
 3. **One-command demo** — `docker compose up` → API + Postgres/Redis/Qdrant, RAG on, seed demo.
 4. **Cleaner KB verdicts** — regex + negation-guard + optional Groq verdict extraction in ingester; TLS re-enabled.
 5. **Honest statics** — banner points at `/monitoring`, Streamlit dead-ends removed; raw FAKE/REAL/UNVERIFIED labels, a11y fixes, `localStorage` API-key override.
-6. **Regression armor** — 386 tests (halves 321+65), coverage gate 60% (CI), transformer-stack pins + regression test, ruff clean.
+6. **Regression armor** — 400 tests, coverage gate 60% (CI), transformer-stack pins + regression test, ruff clean.
 
 Weights/thresholds/floors identical on both sides; no API route changes.
 

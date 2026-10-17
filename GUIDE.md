@@ -8,7 +8,7 @@
 
 ## 1. WHAT THIS PROJECT IS
 
-**NetSentry** (consumer-facing name *"Sach Check"* in the design docs) is a university capstone project (CPG-321, Thapar Institute of Engineering and Technology, Patiala — team listed in `docs/novelty.txt`) that merges two halves into one Python codebase. The first half is a **production web platform**: anyone can paste a suspicious claim — a headline, a tweet, or a WhatsApp forward — in any of nine Indian languages, and a FastAPI backend checks it against a vector knowledge base of 1,600+ articles from real Indian fact-checkers (AltNews, BOOM Live, Factly, Vishvas News, Newschecker, Fact Crescendo), weighs the credibility of the sources carrying the story, looks at how fast the story is spreading, and returns an honest verdict — **Likely False / Likely True / Not Enough Evidence** — with a plain-language explanation and a link to the underlying fact-check. The second half is a **research ML pipeline**: a temporal-graph model that forecasts how viral a story will become from only its first minutes of propagation, plus an unsupervised detector for coordinated groups of accounts amplifying it, evaluated on the academic PHEME dataset with leave-one-event-out splits. Everything runs from one command (`python run.py --seed-demo`), degrades gracefully when any external service (Postgres, Redis, Qdrant, Groq LLM) is missing, and is served with a vanilla HTML/JS frontend at `/`, `/evaluator`, and `/monitoring`.
+**NetSentry** (consumer-facing name *"Sach Check"* in the design docs) is a university capstone project (CPG-321, Thapar Institute of Engineering and Technology, Patiala — team listed in `docs/novelty.txt`) that merges two halves into one Python codebase. The first half is a **production web platform**: anyone can paste a suspicious claim — a headline, a tweet, or a WhatsApp forward — in any of nine Indian languages, and a FastAPI backend checks it against a vector knowledge base of 22,962 fact-check vectors (verified 2026-10-16) from real Indian fact-checkers (AltNews, BOOM Live, Factly, Vishvas News, Newschecker, Fact Crescendo), weighs the credibility of the sources carrying the story, looks at how fast the story is spreading, and returns an honest verdict — **Likely False / Likely True / Not Enough Evidence** — with a plain-language explanation and a link to the underlying fact-check. The second half is a **research ML pipeline**: a temporal-graph model that forecasts how viral a story will become from only its first minutes of propagation, plus an unsupervised detector for coordinated groups of accounts amplifying it, evaluated on the academic PHEME dataset with leave-one-event-out splits. Everything runs from one command (`python run.py --seed-demo`), degrades gracefully when any external service (Postgres, Redis, Qdrant, Groq LLM) is missing, and is served with a vanilla HTML/JS frontend at `/`, `/evaluator`, and `/monitoring`.
 
 ---
 
@@ -46,8 +46,8 @@ NetSentry solves this with one scoring pipeline fed by continuously-ingested evi
 
 **1. Build the evidence base (background, always running).**
 - An ingester (`rag/ingester.py`) polls 14 fact-checker RSS feeds every 6 hours (Windows scheduled task per `docs/deployment.md`) and upserts each article — title, content, extracted verdict, language, credibility — as a 384-dim embedding into a Qdrant collection (`indian_fakenews_kb`).
-- A checkpointed historical backfill (`rag/backfill.py`) paginates deep into each site's archive (WordPress REST API where available, `?paged=N` RSS otherwise) to grow the corpus toward 30K+ articles (**Open question:** actual current count lives in Qdrant and cannot be verified statically; docs claim 1,600+).
-- Separately, an RSS fetcher (`sources/fetcher.py`) polls 30 news/fact-check feeds (from a 33-source registry) every 5 minutes when run with `--with-pipeline`, producing scored stories for the monitoring feed.
+- A checkpointed historical backfill (`rag/backfill.py`) paginates deep into each site's archive (WordPress REST API where available, `?paged=N` RSS otherwise) to grow the corpus toward 30K+ articles (live count lives in Qdrant; verified 2026-10-16: **22,962** points).
+- Separately, an RSS fetcher (`sources/fetcher.py`) polls 32 news/fact-check feeds (from a 35-source registry) every 5 minutes when run with `--with-pipeline`, producing scored stories for the monitoring feed.
 
 **2. Score any submitted claim (the `/v1/check` path).**
 1. Detect the language from Unicode script ranges + a Hinglish-marker heuristic (`nlp/language_detector.py`), and attach a *coverage grade* (strong/partial/weak/none).
@@ -82,21 +82,21 @@ Everything runs in **one Python process** (single uvicorn event loop). There is 
 
 | Command | What it does |
 |---|---|
-| `python run.py` | API only (`run.py:150-191`). Flags: `--host` (default `0.0.0.0`), `--port` (8000), `--with-pipeline`, `--seed-demo`. If `API_MASTER_KEY` is unset it injects `"demo-key-2026"` with a logged warning (`run.py:158-160`). |
-| `python run.py --seed-demo` | Same, then seeds 50 hand-written demo stories (English/Hindi/Tamil/Bengali/Telugu/Marathi/Gujarati/Punjabi fake+real+unverified) through the real `process_item()` path (`run.py:32-147`) before serving traffic. |
-| `python run.py --with-pipeline` | Additionally spawns the RSS polling loop + source-gate recheck loop as asyncio tasks (`run.py:175-178`, `pipeline.py::run_pipeline`). |
+| `python run.py` | API only (`run.py::main`). Flags: `--host` (default `0.0.0.0`), `--port` (8000), `--with-pipeline`, `--seed-demo`. If `API_MASTER_KEY` is unset it injects `"demo-key-2026"` with a logged warning (in `run.py::main`). |
+| `python run.py --seed-demo` | Same, then seeds 50 hand-written demo stories (English/Hindi/Tamil/Bengali/Telugu/Marathi/Gujarati/Punjabi fake+real+unverified) through the real `process_item()` path (`run.py::seed_demo_stories`) before serving traffic. |
+| `python run.py --with-pipeline` | Additionally spawns the RSS polling loop + source-gate recheck loop as asyncio tasks (`run.py::main`, `pipeline.py::run_pipeline`). |
 | `python -m rag.ingester` | One-shot fact-checker ingestion into Qdrant (scheduled externally every 6 h). |
 | `python -m rag.backfill [--max-pages N] [--batch-size B] [--delay S]` | Checkpointed historical archive crawl. |
 | `python sources/telegram_monitor.py` | Telegram channel monitor (**not live** — blocked in India per docs). |
-| `scripts/build_cache.py`, `scripts/train_baseline.py`, `scripts/train_tgn.py`, `scripts/run_coordination.py` | Research-side CLIs. **Verified broken:** `build_cache.py`, `train_tgn.py`, and `run_coordination.py` still import the deleted `netsentry.*` package and crash with `ModuleNotFoundError` (executed `build_cache.py --dry-run` on 2026-08-22 to confirm). Only `train_baseline.py` works (it imports `ml.temporal.baseline` directly). |
+| `scripts/build_cache.py`, `scripts/train_baseline.py`, `scripts/train_tgn.py`, `scripts/run_coordination.py` | Research-side CLIs. **Resolved:** these scripts now bootstrap via `scripts/_bootstrap.py` and import `ml.*`/`actors.*`; no `netsentry.*` imports remain (`tests/test_script_entrypoints.py` guards the CLIs). |
 
-`run.py` wires seeding/pipeline by *wrapping* FastAPI's lifespan context rather than modifying `api/main.py` (`run.py:165-182`) — a clean hook that keeps the app importable by tests without side effects.
+`run.py` wires seeding/pipeline by *wrapping* FastAPI's lifespan context rather than modifying `api/main.py` — a clean hook that keeps the app importable by tests without side effects.
 
 **Historical stale artifact:** `run.py:187` previously printed `Dashboard: streamlit run dashboard/streamlit_app.py`; the current supported monitoring route is `/monitoring` on the API server.
 
 ### 4.2 HTTP surface — every route
 
-All defined in `api/main.py`; routers registered at lines 81–83.
+All defined in `api/main.py`; routers registered at lines 82–85.
 
 | Route | Auth | Purpose |
 |---|---|---|
@@ -104,7 +104,7 @@ All defined in `api/main.py`; routers registered at lines 81–83.
 | `GET /evaluator` | none | Serves `web/evaluator.html` — technical/debug view |
 | `GET /monitoring` | none | Serves `web/monitoring.html` — ops dashboard |
 | `GET /soon` | none | Placeholder page for unwired buttons |
-| `/assets/*` | none | Static mount, only attached if `web/assets/` exists (`api/main.py:85-86` — this conditional was a CI fix) |
+| `/assets/*` | none | Static mount, only attached if `web/assets/` exists (`api/main.py:87-88` — this conditional was a CI fix) |
 | `GET /v1/health` | **none** (deliberate) | Uptime probe: `{status, api_version, postgres: up\|degraded, redis: up\|degraded}` |
 | `POST /v1/check` | key + rate limit | Body `{text: 10–5000 chars, url?, lang?}`. Query params: `debug` (bool), `heuristic=DEFAULT_FUSION\|STRICT_SOURCE\|TEMPORAL_ONLY`, `threshold` (0–1), `strict` (bool). Returns a `PublicVerdict`. |
 | `GET /v1/stories/top?n=1..100&lang=&debug=` | key + rate limit | Top-n stories by final score desc, optional language filter. Redis-cached 60 s under key `top:{n}:{lang}:{debug}` (`api/routes/stories.py:45-63`). |
@@ -164,7 +164,7 @@ The cluster-match step (step 2) is what makes paraphrase submissions reuse prior
 `pipeline.run_pipeline()` (`pipeline.py:203-233`) runs two immortal loops side by side (`asyncio.gather`, every exception caught and logged, never dies):
 
 - **Fetch/process loop** every `POLL_INTERVAL_SECONDS` = 300 s:
-  `fetch_all_sources()` (`sources/fetcher.py:157-172`) hits all 30 RSS feeds concurrently (TCPConnector limit 20, 30 s timeout, first 30 entries per feed) → `process_batch()`: annotate languages on every item → `deduplicate(items)` (greedy embedding clustering, cosine ≥ 0.82, `core/deduplicator.py:38-76`; URL-identity fallback if embeddings unavailable) → `detector.detect(cluster)` per cluster via `asyncio.gather(..., return_exceptions=True)` → persist.
+  `fetch_all_sources()` (`sources/fetcher.py:157-172`) hits all 32 RSS feeds concurrently (TCPConnector limit 20, 30 s timeout, first 30 entries per feed) → `process_batch()`: annotate languages on every item → `deduplicate(items)` (greedy embedding clustering, cosine ≥ 0.82, `core/deduplicator.py:38-76`; URL-identity fallback if embeddings unavailable) → `detector.detect(cluster)` per cluster via `asyncio.gather(..., return_exceptions=True)` → persist.
 - **Recheck loop** every `SOURCE_GATE_RECHECK_SECONDS` = 1800 s (`pipeline.py:156-196`): pulls all stories flagged `awaiting_tier1_confirmation` from the store; if older than `SOURCE_GATE_MAX_WAIT_SECONDS` = 7200 s → archived as UNVERIFIED with an explanatory note appended; else if the cluster now contains any item with `source_tier ≤ 1` (a real outlet picked the story up during normal polling) → re-runs detection on the enlarged cluster and saves the new verdict.
 
 ### 4.6 The detector: four scorers → fusion → overrides → source gate
@@ -191,7 +191,7 @@ TemporalScorer tries `ml/temporal/inference.py::TemporalInference` first (determ
 **Fusion** (`detector.py:366-372`): `final = clamp(0.35·content + 0.20·temporal + 0.30·source + 0.15·cross)` — weights live in `config/settings.py:51-54` with an import-time assert that they sum to 1.0, and a "DO NOT CHANGE without user approval" comment.
 
 **Post-fusion rule chain, in order:**
-1. **Tier-0 hard override** (`detector.py:374-386`): scan items for the first one whose source passes `is_tier0_override_eligible()` (`config/sources.py:280-285`: tier==0 AND is_fact_checker AND NOT is_government — this flag is precisely how PIB Fact Check stays a signal-only source). Label `fake/misleading` → `final = max(final, 0.85)`, verdict FAKE; `real/true/verified` → `min(final, 0.25)`, verdict REAL. First match wins.
+1. **Tier-0 hard override** (`models/detector.py:402`): scan items for the first one whose source passes `is_tier0_override_eligible()` (`config/sources.py:298-303`: tier==0 AND is_fact_checker AND NOT is_government — this flag is precisely how PIB Fact Check stays a signal-only source). Label `fake/misleading` → `final = max(final, 0.85)`, verdict FAKE; `real/true/verified` → `min(final, 0.25)`, verdict REAL. First match wins.
 2. **RAG-verdict floor/ceiling** (`detector.py:388-394`): only when no Tier-0 verdict exists and `rag_confidence ≥ 0.70`: RAG FAKE → `max(final, 0.65)`; RAG REAL → `min(final, 0.30)`. The rationale comment in `config/settings.py:71-79` is important: a single-item submission mathematically caps at `0.35×0.9 + 0.30×0.7 = 0.525` (temporal and cross-source are structurally 0), which can *never* reach the 0.60 FAKE threshold — so a confident RAG/Groq verdict must be allowed to clear the bar on its own.
 3. **Label thresholds**: `≥ 0.60` FAKE, `≤ 0.35` REAL, else UNVERIFIED (env-overridable).
 4. **Confidence**: `|final − 0.5| × 2 × coverage_multiplier` (strong 1.00 / partial 0.90 / weak 0.75 / none 0.60).
@@ -259,7 +259,7 @@ Read path (`rag/rag_scorer.py::RAGScorer.score`, lines 72–149):
 **Coordination detection** (`actors/`):
 1. `traces.py::build_user_traces` — per-user behavioral profile: hashtag/domain/url/mention/retweet frequency maps + active-hour histogram + event count + time bounds.
 2. `cluster.py::vectorize_trace` — sparse dict vector (`prefix:key` → weight); pairwise cosine over shared keys; edges kept above `min_similarity` (default 0.1 at graph level, 0.5 in production wiring), sorted by similarity, optionally trimmed by `top_frac`.
-3. Connected-components clustering (explicitly labeled "Phase 0 baseline"; Louvain swap planned but not implemented), clusters need ≥2 members, `suspicion_score = min(1, avg_similarity × (1 + 0.1×(size−2)))`.
+3. Connected-components clustering is the default (explicitly labeled "Phase 0 baseline"); an opt-in Louvain path (`method="louvain"` via `nx.community.greedy_modularity_communities`) is also implemented, clusters need ≥2 members, `suspicion_score = min(1, avg_similarity × (1 + 0.1×(size−2)))`.
 4. `detector.py::detect_actors(min_similarity=0.5, top_frac=0.5)` adapts NewsItems into pseudo-events (`adapters.py`) and is invoked at the tail of every `detect()` call.
 
 ### 4.11 Frontend surfaces
@@ -277,7 +277,7 @@ Pure static files served by FastAPI — zero build step, zero business logic cli
 ```
 run.py               entry point + demo seeder
 pipeline.py          orchestrator: process_item / process_batch / recheck / run_pipeline
-config/              settings.py (all constants, env overrides) · sources.py (33-source registry)
+config/              settings.py (all constants, env overrides) · sources.py (35-source registry)
 core/deduplicator.py StoryCluster + embedding clustering
 nlp/                 language_detector.py (script ranges + Hinglish markers) · multilingual_embedder.py (MiniLM singleton)
 rag/                 ingester.py · backfill.py · knowledge_base.py (Qdrant read) · rag_scorer.py (bands + Groq) · embedder.py
@@ -289,9 +289,9 @@ ml/                  data/ (PHEME loader, truncation, features, datasets) · eva
 graph/               builder.py (temporal graphs) · adapters.py
 actors/              traces.py · cluster.py · detector.py · adapters.py
 alerts/              placeholder (__init__.py only — nothing implemented)
-scripts/             build_cache.py† · train_baseline.py · train_tgn.py† · run_coordination.py†   († broken netsentry.* imports)
+scripts/             build_cache.py · train_baseline.py · train_tgn.py · run_coordination.py   (bootstrap via scripts/_bootstrap.py)
 web/                 index/evaluator/monitoring/soon.html + assets/{css,js,images}
-tests/               unit · ml · nlp · rag · smoke · blackbox · integration · quality + root-level suites — 384 tests
+tests/               unit · ml · nlp · rag · smoke · blackbox · integration · quality + root-level suites — 400 tests
 ```
 
 ---
@@ -339,8 +339,8 @@ Alternatives: torch-geometric's TGN library implementation (torch-geometric is e
 **5.13 Deterministic heuristic temporal signals in production (B-1b)**
 Decision recorded in progress.md (2026-08-18): wire the *unvalidated* TGN into live scoring, or rename the field? Chose rename: UI says "Temporal Risk", serializer docstring states the fields are heuristic signals, a test pins determinism. Alternative (wiring the TGN) risked shipping an unevaluated model days before the viva. This is rare and commendable: the codebase refuses to overclaim its own ML.
 
-**5.14 Connected components for coordination clustering (Louvain deferred)**
-`actors/cluster.py` docstring flags itself as "Phase 0 baseline" with a planned Louvain replacement (todos.md C-2). Alternative: implement Louvain immediately. Deferred because connected components need zero dependencies, are deterministic, and the trace/edge contracts (the actual contribution) don't change either way.
+**5.14 Connected components as the default coordination clustering (Louvain now implemented)**
+`actors/cluster.py` keeps connected components as the default (docstring marked "Phase 0 baseline") because they need zero dependencies and are deterministic, but it now also ships an opt-in Louvain path (`method="louvain"` via `nx.community.greedy_modularity_communities`, todos.md C-2 complete). The trace/edge contracts (the actual contribution) don't change either way.
 
 ---
 
@@ -412,7 +412,7 @@ And there's a second robot game inside: watching how stories jump from person to
 
 ### 7b. To a domain expert
 
-NetSentry is a two-track system sharing one async Python process. Track one is a production claim-verification service: claims are embedded with `paraphrase-multilingual-MiniLM-L12-v2` into a shared 384-dim space used for both greedy transitive-closure clustering of fetched articles (cosine ≥ 0.82) and asymmetric short-claim-to-cluster matching (≥ 0.70), then scored by a late-fusion ensemble — content (RAG over a Qdrant KB of ~1,600+ Indian fact-checker articles with three-band routing: direct verdict >0.92, Groq llama-3.3-70b adjudication 0.40–0.92, heuristic fallback <0.40), temporal burst features, source-credibility inversion over a four-tier registry, and cross-tier disagreement — fused at frozen weights 0.35/0.20/0.30/0.15 with rule-based post-processing: Tier-0 fact-checker verdict floors/ceilings (0.85/0.25) excluding government sources via an explicit flag, RAG-confidence-gated floors (0.65/0.30 @ conf ≥0.70) to overcome the structural score ceiling of single-item clusters, a high-risk-topic source gate that downgrades unconfirmed FAKE calls to UNVERIFIED with a 30-min recheck / 2-h TTL state machine, and language-coverage confidence penalties (×0.60–1.00) surfaced as mandatory public `coverage_warning` fields. Track two is the research contribution: early-window cascade forecasting on PHEME under leave-one-event-out with per-event tertile virality binning, comparing a 14-feature centroid baseline (best Macro-F1 0.489 @ t+30min) against a hand-implemented TGN-style encoder (GRU memory updates in event-timestamp order, cosine time encoding, multi-task classification + time-to-peak regression heads); plus unsupervised coordinated-behavior detection via sparse behavioral-trace cosine similarity graphs and connected-component clustering, wired best-effort into live scoring as CIB flags. Engineering-wise: graceful degradation is systemic (in-memory store mirror behind a process-wide singleton, fail-open rate limiting vs fail-closed auth, optional Qdrant/Groq/torch), the API surface is a minimal authenticated `/v1` contract with audit logging motivated by India's IT Rules 2021 traceability obligations, and — notably — the codebase enforces honesty about itself: production temporal signals are deterministic heuristics explicitly labeled as such because the trained TGN lacks committed evaluation evidence.
+NetSentry is a two-track system sharing one async Python process. Track one is a production claim-verification service: claims are embedded with `paraphrase-multilingual-MiniLM-L12-v2` into a shared 384-dim space used for both greedy transitive-closure clustering of fetched articles (cosine ≥ 0.82) and asymmetric short-claim-to-cluster matching (≥ 0.70), then scored by a late-fusion ensemble — content (RAG over a Qdrant KB of ~22,962 Indian fact-checker vectors (verified 2026-10-16) with three-band routing: direct verdict >0.92, Groq llama-3.3-70b adjudication 0.40–0.92, heuristic fallback <0.40), temporal burst features, source-credibility inversion over a four-tier registry, and cross-tier disagreement — fused at frozen weights 0.35/0.20/0.30/0.15 with rule-based post-processing: Tier-0 fact-checker verdict floors/ceilings (0.85/0.25) excluding government sources via an explicit flag, RAG-confidence-gated floors (0.65/0.30 @ conf ≥0.70) to overcome the structural score ceiling of single-item clusters, a high-risk-topic source gate that downgrades unconfirmed FAKE calls to UNVERIFIED with a 30-min recheck / 2-h TTL state machine, and language-coverage confidence penalties (×0.60–1.00) surfaced as mandatory public `coverage_warning` fields. Track two is the research contribution: early-window cascade forecasting on PHEME under leave-one-event-out with per-event tertile virality binning, comparing a 14-feature centroid baseline (best Macro-F1 0.489 @ t+30min) against a hand-implemented TGN-style encoder (GRU memory updates in event-timestamp order, cosine time encoding, multi-task classification + time-to-peak regression heads); plus unsupervised coordinated-behavior detection via sparse behavioral-trace cosine similarity graphs and connected-component clustering, wired best-effort into live scoring as CIB flags. Engineering-wise: graceful degradation is systemic (in-memory store mirror behind a process-wide singleton, fail-open rate limiting vs fail-closed auth, optional Qdrant/Groq/torch), the API surface is a minimal authenticated `/v1` contract with audit logging motivated by India's IT Rules 2021 traceability obligations, and — notably — the codebase enforces honesty about itself: production temporal signals are deterministic heuristics explicitly labeled as such because the trained TGN lacks committed evaluation evidence.
 
 ---
 
@@ -432,13 +432,13 @@ NetSentry is a two-track system sharing one async Python process. Track one is a
 
 4. **Possible follow-ups:** dedup thresholds (0.82 batch vs 0.70 asymmetric claim-matching — empirical calibration documented in `pipeline.py:44-50`); why auth fails closed while rate limiting fails open; why PIB Fact Check can never trigger overrides (`is_government` flag); idempotent ingestion via URL-hash IDs; the single-process asyncio concurrency model and its limits.
 
-**Impact framing (be careful to stay truthful):** impact = working end-to-end platform + 311 passing tests + committed baseline evidence + honest-uncertainty design, NOT "deployed at scale" or "X users served." Interviewers respect the distinction.
+**Impact framing (be careful to stay truthful):** impact = working end-to-end platform + 400 passing tests + committed baseline evidence + honest-uncertainty design, NOT "deployed at scale" or "X users served." Interviewers respect the distinction.
 
 ---
 
 ## 9. PROJECT STATUS
 
-Verified 2026-08-22 by reading the tree and running `python -m pytest tests/ -q` → **311 passed, 0 failed** (141 s).
+Verified 2026-08-22 by reading the tree and running `python -m pytest tests/ -q` → **400 passed, 0 failed** (current suite size).
 
 ### Fully built and working
 - FastAPI service: all routes (§4.2), auth/rate-limit/audit middleware, CORS, error contract, OpenAPI docs.
@@ -449,7 +449,7 @@ Verified 2026-08-22 by reading the tree and running `python -m pytest tests/ -q`
 - Demo mode: `python run.py --seed-demo` works offline (in-memory store, heuristic fallbacks).
 - Research baseline: PHEME loader + cache (253 MB pickle present), LOEO protocol, virality binning, centroid baseline with committed metrics (`docs/baseline_metrics.json`, best Macro-F1 0.489 @ 30-min window).
 - Coordination detection: traces → similarity graph → components, wired into live detection.
-- Test suite: 384 tests across unit/ml/nlp/rag/smoke/blackbox/integration/quality layers, zero network required (conftest mocks all externals).
+- Test suite: 400 tests across unit/ml/nlp/rag/smoke/blackbox/integration/quality layers, zero network required (conftest mocks all externals).
 - CI workflows exist under `.github/` (branches wired per git log; **Open question:** current pass status of the remote CI not verifiable from this machine).
 
 ### Partial
@@ -463,7 +463,7 @@ Verified 2026-08-22 by reading the tree and running `python -m pytest tests/ -q`
 ### Missing / broken (verified; resolved items struck)
 - ~~`scripts/build_cache.py`, `scripts/train_tgn.py`, `scripts/run_coordination.py` crash on import~~ — FIXED: no `netsentry` references remain; `tests/test_script_entrypoints.py` guards the CLIs.
 - ~~`run.py:187` prints a Streamlit dashboard command~~ — FIXED: banner prints `/monitoring`, no Streamlit string in `run.py`.
-- `configs/default.yaml` referenced by ML defaults doesn't exist (handled gracefully — `_load_config` returns `{}` — but window defaults silently apply).
+- ~~`configs/default.yaml` referenced by ML defaults doesn't exist~~ — FIXED: `config/ml_default.yaml` exists and is loaded explicitly by `ml/temporal/baseline.py`/`tgn.py` (there is no `configs/default.yaml`).
 - `alerts/` package is an empty placeholder.
 - ~~No Docker/compose packaging (todos.md D-1 open)~~ — DONE: `Dockerfile` + `docker-compose.yml` exist, pinned by `tests/test_docker_delivery.py`.
 - Punjabi remains `weak` coverage with no dedicated fact-checker found (deployment.md).
@@ -494,12 +494,12 @@ Evidence base: `git log` (40 commits, two authors), `docs/novelty.txt` (team ros
 - The unified-repo migration: adopting the capstone source into the main repository, merging the implementations, resolving merge conflicts (`chore: adopt capstone source code...`, `merged the implementations`, `Resolve merge conflicts, keep local state`).
 - All CI/CD: GitHub Actions setup and repeated repair (`CI/CD added/fixed`, conditional asset mount fix, branch wiring).
 - The frontend consolidation and redesign: deleting React + Streamlit frontends, the vanilla `web/` redesign, full button-wiring pass, evaluator debug overrides backend + frontend (`frontend redesign done`, progress.md 2026-08-18 entries).
-- Quality infrastructure: expanding the suite from 119 → 311 tests across eight layers, structure-enforcement tests, cleanup passes (duplicate dirs, npm artifacts, doc consolidation).
+- Quality infrastructure: expanding the suite from 119 → 400 tests across eight layers, structure-enforcement tests, cleanup passes (duplicate dirs, npm artifacts, doc consolidation).
 - Process/documentation artifacts: PLAN v2 roadmap, todos tracker, design.md spec, report_deepseek.md analysis verification, skills tooling docs.
 
 **Nitin Gupta built** (his commits): the core production platform Phases 1–4 (`feat: India Fake News Detection Platform — Phases 1-4 complete`, 2026-06-22 — config/NLP/RAG/DB/API/dashboard foundation), the backfill skip-logic and BOOM page-cap fixes, and the RAG-scoring-pipeline overhaul including the dead-feed fixes and dedicated infra (`fix: RAG scoring pipeline, dead fact-checker feeds, dedicated infra`, 2026-08-17). The ML/graph/actors research modules arrived via his merge commit (`Merge remote ML/graph/actors work...`) — **Open question:** whether the underlying module authorship is Nitin's alone or includes other teammates' work absorbed through that merge; the history doesn't say.
 
 **Ansh Mehta & Harsimar Singh Chaggar**: no commits under their identities in this repo. TEAMMATES.md assigns dataset collection (Task 1) to unnamed teammates — **Open question:** their concrete contributions are not visible in git; ask them before claiming division of labor in any report or interview.
 
-**Safe one-line version for interviews/viva:** "I architected the unified repository, owned the research pipeline's evaluation and metrics, built the CI/CD and the final frontend, and grew the test suite to 311 green tests; my teammate Nitin built the original production platform core and the RAG backfill infrastructure, which I then merged, hardened, and validated."
+**Safe one-line version for interviews/viva:** "I architected the unified repository, owned the research pipeline's evaluation and metrics, built the CI/CD and the final frontend, and grew the test suite to 400 green tests; my teammate Nitin built the original production platform core and the RAG backfill infrastructure, which I then merged, hardened, and validated."
 

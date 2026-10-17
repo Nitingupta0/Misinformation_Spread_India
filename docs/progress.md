@@ -2,7 +2,7 @@
 
 > Last updated: 2026-10-17
 > Status: §K complete — virality model shipped to a live surface (logistic **0.690** vs centroid 0.3935 on identical LOEO folds; committed artifact + `POST /v1/virality` + `GET /v1/virality/benchmark` + /evaluator panel); supervisor `scripts/run_supervised.py` built; requirements synced; suite **400 passed**, coverage **64.86%** (gate 60%). TGN/graph closed as auxiliary (pure-graph 0.17–0.19, hybrid 0.18–0.33). CI lint remediated (§L): 5 ruff errors auto-fixed (`scripts/mt_batch.py`, `scripts/mt_probe.py`, `ml/temporal/tgn.py`).
-> Status: ✅ Mentor-demo readiness assessed on `arpan` at `92f20ad`; test suite 384 passed, 64.26% coverage. The API accepts user-submitted text, but one fictional RAG-disabled input returned `REAL` without a fact-check match, so this is not yet reliable unseen-claim verification.
+> Status: ✅ Mentor-demo readiness assessed on `arpan` at `92f20ad`; test suite 384 passed (superseded — current: 400), 64.26% coverage. The API accepts user-submitted text, but one fictional RAG-disabled input returned `REAL` without a fact-check match, so this is not yet reliable unseen-claim verification.
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: define an honest mentor demo and distinguish a runnable prototype from completion of the original research scope.
 
@@ -34,7 +34,7 @@
 Plan / todo:
 - [x] Compare `arpan`, `main`, and `Nitin` ancestry, commits, and changed paths: `arpan` is the current tip (9 ahead / 6 behind `main`; 9 ahead / 5 behind `Nitin`).
 - [x] Inventory project guidance, CI, test layout, data/model artifacts, and ML evidence against `docs/approach.md` and `docs/PLAN.md`; identified doc drift, research performance limits, and non-portable model artifacts.
-- [x] Run full tests, lint, coverage, frontend syntax, compile, CLI help, and Compose validation: smoke 31/31; full/CI coverage suite 384 passed, 22 warnings, 64.26% (threshold 60%); Ruff clean; JS syntax/compile pass; Compose configuration valid. Isolated coverage retry passed.
+- [x] Run full tests, lint, coverage, frontend syntax, compile, CLI help, and Compose validation: smoke 31/31; full/CI coverage suite 384 passed (superseded — current: 400), 22 warnings, 64.26% (threshold 60%); Ruff clean; JS syntax/compile pass; Compose configuration valid. Isolated coverage retry passed.
 - [x] Summarize verified project status, branch divergence, blockers, and recommended next steps.
 
 Verified during this audit: tests pass under Python 3.11.9; Python 3.12 from the CI matrix is not installed locally. Docker Compose configuration parses, but `docker info` cannot reach the Docker Desktop Linux daemon, so this session did not start/build containers. Local `models/trained/content_classifier.joblib` and `data/datasets/combined_train.csv` are ignored by Git; the classifier loads locally (sanity scores: fake 0.859, real 0.047) but `.dockerignore` excludes `models/trained`. Loading the local classifier emitted a scikit-learn 1.9.1→1.9.0 compatibility warning.
@@ -141,14 +141,14 @@ Started from a repository whose documented state could not be reproduced. Findin
   - Static surfaces all `200`: `/`, `/evaluator`, `/monitoring`, `/soon`.
   - All assets `200`: `/assets/js/main.js`, `/assets/js/tailwind-config.js`, `/assets/css/style.css`, `/assets/images/logo-mark.svg`.
   - `GET /v1/health` → `{"status":"ok","api_version":"v1","postgres":"up","redis":"up"}`.
-  - `GET /v1/stats` → live figures (33 registered sources, 30 RSS feeds, 12 fact-checker feeds across 5 orgs).
+  - `GET /v1/stats` → live figures (35 registered sources, 32 RSS feeds, 14 fact-checker feeds across 6 orgs).
   - `GET /v1/stories/top?n=2` → `200` with seeded demo stories.
   - `POST /v1/check` → `200` for English, English, and Hindi input; `tgnn_score`, `virality_score`, and `cib_detected` are all populated in the live payload.
   - The authed routes require `X-API-Key`; the Compose demo key is `demo-key-2026` (as documented in `docker-compose.yml`).
 - [x] Honest demo-quality note: the **seeded** demo path scores well — the three seeded stories (RBI demonetisation, 5G microchip, and the Hindi EVM video) all return `FAKE` at 70% because they have real fact-check matches in the store. What scores poorly is an *arbitrary* single-sentence submission with no source: `"BREAKING: Actor confirmed dead … share now!!!"` returns `UNVERIFIED` at 0.055, and a real Hindi election-rigging claim returns `REAL` at 0.349. That is the expected consequence of the documented B-3 dataset blocker plus `RAG_ENABLED=false`, not a scoring regression. Demo implication: lead with a claim that exists in the fact-check store, not an invented one, because the most obviously fake *ad-hoc* input is not the one that scores highest.
 - [x] **D-3 complete.** Browser screenshots captured with `agent-browser` (0.36.0, headless Chrome 153) and saved to `docs/screenshots/`:
   - `01-public-site.png` — public claim-check page, `SYS_OK`, three seeded `FAKE` stories including the Hindi EVM item, verification-protocol section.
-  - `02-evaluator.png` — system diagnostics with **live** figures from `/v1/stats` (5 trust orgs, 33 live sources, 30 feeds ingested), the fusion-weight table (Content 35% / Source Rep 30% / Temporal Dec 20% / Cross-Ref 15%), and `RECENT_EXECUTIONS`.
+  - `02-evaluator.png` — system diagnostics with **live** figures from `/v1/stats` (6 trust orgs, 35 live sources, 32 feeds ingested), the fusion-weight table (Content 35% / Source Rep 30% / Temporal Dec 20% / Cross-Ref 15%), and `RECENT_EXECUTIONS`.
   - `03-monitoring-dashboard.png` — monitoring dashboard with 8,402 claims scanned in 24h, the three tabs, the `INGEST_VOL` slider, and the `STRICT MODE` toggle.
   - Screenshots confirm the frontend JavaScript is genuinely wired, not just serving static HTML. They also visibly confirm the B-1b honesty contract: the temporal signal is labelled **"Temporal Dec"** with a `WARN` status rather than being presented as a trained TGN output.
 - [x] Added `*.heapsnapshot` and the local tool-state directories to `.gitignore` after finding `server.heapsnapshot` (147 MB) and `tui.heapsnapshot` (94 MB) sitting untracked in the repo root — a `git add -A` would have committed 241 MB of Node heap dumps.
@@ -163,7 +163,7 @@ Started from a repository whose documented state could not be reproduced. Findin
 - [x] Inspected implementation boundaries and production integration paths.
 - [x] Ran validation: `python -m compileall -q api actors config core db graph ml models nlp rag scripts sources pipeline.py run.py` passed. `python -m pytest --collect-only -q` collected 311 tests.
 - [x] Isolated the full-suite failure: `python -m pytest tests/ -x -q` stopped at 109 passed, 1 failed; `python -m pytest tests/quality/ -q` confirmed 60 passed, 3 failed. The frontend-required assets are absent: `web/assets/js/main.js`, `web/assets/js/tailwind-config.js`, and `web/assets/css/style.css`. All four HTML screens reference these files, and `api/main.py` consequently does not mount `/assets`.
-- [x] Recorded material review findings: three research scripts still import deleted `netsentry.*` modules; ML configuration silently falls back because `configs/default.yaml` is absent; documentation still instructs users to run the deleted Streamlit dashboard; live temporal fields are heuristic rather than trained-TGN outputs; no trained content classifier exists; and Docker/reproducible deployment assets are absent.
+- [x] Recorded material review findings: three research scripts still import deleted `netsentry.*` modules; ML configuration silently falls back because `configs/default.yaml` is absent; documentation still instructs users to run the deleted Streamlit dashboard; live temporal fields are heuristic rather than trained-TGN outputs; no trained content classifier exists; and Docker/reproducible deployment assets are absent. (superseded — current: scripts bootstrap via `scripts/_bootstrap.py`, `config/ml_default.yaml` exists, the content classifier and Docker packaging are shipped.)
 - [x] Analysis outcome published to the user. No application code was changed in this review.
 
 ## External-ingestion delivery preflight (2026-09-15) — decision pending
@@ -316,7 +316,7 @@ The unification of the research ML pipeline (`src/netsentry`) into the productio
 - The live production app path is working in demo mode.
 - The API is responding at runtime with ML-scored fields populated.
 - The dashboard is rendering successfully.
-- The full test suite passes: **119 tests, 0 failures**.
+- The full test suite passes: **119 tests, 0 failures** (superseded — current: 400).
 - Legacy code (`src/netsentry/`, root `tests/`, root `configs/`) has been removed.
 - All research docs are archived under `docs/`.
 - The `post-merge` tag has been applied.
@@ -466,7 +466,7 @@ The Nitin feature merge (Phase 2) is **complete**:
 - **Frontend Migration**: `nitin/frontend/` and `nitin/web/` successfully copied to root and built using Vite.
 - **Backend Enhancements**: 22 modified backend files successfully copied, including new stats API (`api/routes/stats.py`) and RAG/Pipeline enhancements.
 - **Fact Crescendo Integration**: New Fact Crescendo sources added into `config/sources.py`.
-- **Validation**: Full unified test suite passed (120 tests, 0 failures). `/v1/stats` endpoint is live and returning correct metrics.
+- **Validation**: Full unified test suite passed (120 tests, 0 failures; superseded — current: 400). `/v1/stats` endpoint is live and returning correct metrics.
 - **Cleanup**: The legacy `nitin/` directory has been removed to maintain a unified repository structure.
 
 ---
@@ -476,7 +476,7 @@ The Nitin feature merge (Phase 2) is **complete**:
 > Source of truth: `docs/PLAN.md` (v2). Task tracker: `docs/todos.md`. Deep analysis: `report_deepseek.md`.
 
 ### Overview
-The platform is merged and green (120 tests at Phase A; 125 after the frontend wiring pass). PLAN v2 fixes the gaps identified in the deep analysis — heuristic temporal scores, missing content classifier, repo housekeeping — in a disciplined, test-first order.
+The platform is merged and green (120 tests at Phase A; 125 after the frontend wiring pass; superseded — current: 400). PLAN v2 fixes the gaps identified in the deep analysis — heuristic temporal scores, missing content classifier, repo housekeeping — in a disciplined, test-first order.
 
 ### Phase progress bar
 

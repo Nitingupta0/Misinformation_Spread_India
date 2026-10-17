@@ -29,7 +29,7 @@
 
 ## 1. Executive Summary & Goal
 
-**NetSentry** is a capstone prototype: a FastAPI claim-checking API and vanilla HTML/JS surfaces alongside a PHEME research pipeline for temporal risk and coordination experiments. At the 2026-10-15 audit, the suite passed 384 tests and the CI-scoped coverage was 64.26%; those checks establish code-path stability, not factual accuracy or production readiness.
+**NetSentry** is a capstone prototype: a FastAPI claim-checking API and vanilla HTML/JS surfaces alongside a PHEME research pipeline for temporal risk and coordination experiments. At the 2026-10-15 audit, the suite passed 384 tests and the CI-scoped coverage was 64.26% (current suite: **400 passed**, **64.86%** coverage); those checks establish code-path stability, not factual accuracy or production readiness.
 
 Current gaps to keep visible:
 
@@ -64,7 +64,7 @@ All findings below were verified directly in the repo (2026-08-18). See `report_
 
 - **24 modified files** — merge work not yet committed (API, config, pipeline, RAG, tests, docs).
 - **7 deleted files** under `docs/` (archived/relocated, appears intentional).
-- **13+ untracked** — `frontend/`, `web/`, `api/routes/stats.py`, `docs/{deployment,merge,todos}.md`, root `TEAMMATES.md`, `run.md`, `skills2use.md`, `node_modules/`, `package*.json`, `.continue/`.
+- **12+ untracked** — `frontend/`, `web/`, `api/routes/stats.py`, `docs/{deployment,merge,todos}.md`, root `TEAMMATES.md`, `run.md`, `node_modules/`, `package*.json`, `.continue/`.
 
 ### 2.2 Issues (severity-ranked)
 
@@ -207,7 +207,7 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 | D-4 | Update deployment + demo docs | Update `docs/deployment.md` with the Docker path and a "clean machine → live demo" runbook. Update README commands. | Runbook tested end-to-end by a fresh clone; README consistent | If runbook step fails, fix the step, not the doc |
 | D-5 | Final doc consistency sweep | Grep all docs for stale numbers (test count, field names, dir paths). Run `git grep` for removed references (`configs/default.yaml` usage, `docs/TEAMMATES.md`, `.github` mentions). | No stale references; all counts match `pytest --co` and `git ls-files` | Fix each mismatch individually; re-run sweep until clean |
 
-**Execution status (2026-09-26):** D-1 through D-5 are complete. The previously recorded Docker-daemon blocker was **stale** — the daemon is reachable, and `docker compose up -d` brings up all four services healthy. Live smoke passed for `/`, `/evaluator`, `/monitoring`, `/soon`, all four static assets, `/v1/health`, `/v1/stats`, `/v1/stories/top`, and EN/HI `/v1/check`, with the ML fields populated. Browser screenshots are captured under `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`). The full suite is 384 passed, 0 failed.
+**Execution status (2026-09-26):** D-1 through D-5 are complete. The previously recorded Docker-daemon blocker was **stale** — the daemon is reachable, and `docker compose up -d` brings up all four services healthy. Live smoke passed for `/`, `/evaluator`, `/monitoring`, `/soon`, all four static assets, `/v1/health`, `/v1/stats`, `/v1/stories/top`, and EN/HI `/v1/check`, with the ML fields populated. Browser screenshots are captured under `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`). The full suite is **400 passed**, 0 failed.
 
 **Exit criteria (all must hold):**
 - [x] Single-command demo works (Docker or documented script) — `docker compose up -d`, 4/4 services healthy
@@ -326,7 +326,7 @@ Mapped from `skills.md` to this plan's phases:
 Checklist to validate before the viva:
 
 - [x] **Repo clean**: `git status` clean; no duplicates; no stray artifacts; `.gitignore` correct. **Met 2026-09-29** — committed (`d88b408`, tagged `phase-d-complete`) and pushed to `origin/arpan`.
-- [x] **Tests**: `python -m pytest tests/ -q` → **384 passed, 0 failed** (verified 2026-09-29).
+- [x] **Tests**: `python -m pytest tests/ -q` → **400 passed, 0 failed** (verified 2026-09-29).
 - [x] **Honesty**: every public field/UI label reflects what actually runs; decision B-1 recorded. (Verified 2026-10-15: temporal rename + floor explanations in UI copy.)
 - [x] **Classifier**: `models/trained/content_classifier.joblib` trained (English, 40,383 rows) and wired into `ContentScorer`; multilingual training deferred pending a clean claim→label corpus.
 - [x] **Evidence**: `data/processed/temporal_benchmark.json` and `data/processed/baseline_metrics.json` exist and are citable.

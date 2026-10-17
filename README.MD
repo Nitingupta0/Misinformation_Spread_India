@@ -6,7 +6,7 @@ A unified early-warning system for misinformation cascades, combining temporal g
 
 The codebase is fully unified. The legacy research pipeline (`src/netsentry`) has been merged into the production platform and deleted. All code now lives in the project root.
 
-- **Test suite:** 384 passed, 0 failed (12 non-failing external-service compatibility/deprecation warnings)
+- **Test suite:** 400 passed, 0 failed (12 non-failing external-service compatibility/deprecation warnings)
 - **Runtime:** API server, canonical vanilla frontend assets, and research modules validate locally; the Docker daemon is reachable and the Compose configuration validates
 - **API fields:** `tgnn_score`, `virality_score`, `cib_detected` are populated in live responses
 - **Deep analysis:** see `docs/report_deepseek.md` for a full component-by-component review and recommended next steps
@@ -23,7 +23,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 - FastAPI backend with `/v1/check` (live claim verification), `/v1/stories/top`, and `/v1/stats`
 - Vanilla HTML/JS frontend (`/` landing page, `/evaluator` debug view, `/monitoring` dashboard) served directly by the API
 - Multilingual claim ingestion and content scoring (English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, code-mixed)
-- RAG-backed retrieval using 1,600+ fact-check articles from Indian fact-checkers
+- RAG-backed retrieval using 22,962 fact-check vectors (verified 2026-10-16) from Indian fact-checkers
 - Demo-mode startup for offline evaluation
 
 ## Repository Layout
@@ -55,7 +55,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 ├── rag/                   ← RAG scorer, knowledge base, ingester, backfill
 ├── scripts/               ← CLI entry points (cache, training, coordination)
 ├── sources/               ← data source monitors (Twitter, Telegram, RSS)
-├── tests/                 ← full pytest suite (384 tests)
+├── tests/                 ← full pytest suite (400 tests)
 │   ├── blackbox/          ← API boundary tests
 │   ├── integration/       ← orchestration + batch tests
 │   ├── ml/                ← ML module tests
