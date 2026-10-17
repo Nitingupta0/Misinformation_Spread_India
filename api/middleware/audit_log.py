@@ -40,7 +40,8 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
                 "client_ip": request.client.host if request.client else None,
                 "api_key_owner": owner,
             }))
-        except Exception:
-            pass   # audit logging must never break a response
+        except Exception as exc:
+            # Audit logging must never break a response.
+            logger.debug("audit log emission failed: %s", exc)
 
         return response

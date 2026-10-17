@@ -55,10 +55,20 @@ class TestDetectLanguage:
 
     def test_marathi_single_marker_sentence_detected_without_hint(self):
         # A genuine Marathi sentence can carry exactly one Marathi function-word
-        # token (आहे, after the token regex strips the trailing danda) and must
-        # still resolve to Marathi, not fall through to the Hindi default.
+        # token (आहे, here followed by an ASCII full stop) and must still
+        # resolve to Marathi, not fall through to the Hindi default.
         result = detect_language(
             "पुण्यात नव्या कर प्रणालीबाबत चुकीची माहिती पसरवली जात आहे."
+        )
+        assert result == "mr"
+
+    def test_marathi_single_marker_with_real_danda_still_detected(self):
+        # U+0964 (danda) lives INSIDE the U+0900-U+097F block, so the token
+        # regex has to exclude it explicitly. Without that, a sentence-final
+        # "आहे।" tokenises as the single token "आहे।", misses the marker, and
+        # the text is misread as Hindi.
+        result = detect_language(
+            "पुण्यात नव्या कर प्रणालीबाबत चुकीची माहिती पसरवली जात आहे।"
         )
         assert result == "mr"
 

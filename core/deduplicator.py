@@ -54,7 +54,7 @@ async def deduplicate(items: list[NewsItem]) -> list[StoryCluster]:
     clusters: list[StoryCluster] = []
     assigned: list[bool] = [False] * len(items)
 
-    for i, (item, vec) in enumerate(zip(items, vectors)):
+    for i, (item, vec) in enumerate(zip(items, vectors, strict=False)):
         if assigned[i]:
             continue
 

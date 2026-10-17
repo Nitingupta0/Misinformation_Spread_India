@@ -25,11 +25,11 @@ from _bootstrap import bootstrap_src
 
 bootstrap_src()
 
-from ml.data.baseline_dataset import build_baseline_examples  # noqa: E402
-from ml.eval.loeo import build_loeo_splits  # noqa: E402
-from ml.eval.metrics import compute_metrics  # noqa: E402
-from ml.eval.virality import assign_virality_bins  # noqa: E402
-from ml.temporal.baseline import (  # noqa: E402
+from ml.data.baseline_dataset import build_baseline_examples
+from ml.eval.loeo import build_loeo_splits
+from ml.eval.metrics import compute_metrics
+from ml.eval.virality import assign_virality_bins
+from ml.temporal.baseline import (
     _fit_centroid_classifier,
     _iter_windows,
     _load_cache,

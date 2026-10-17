@@ -10,7 +10,8 @@ import torch
 MODEL = "facebook/nllb-200-distilled-600M"
 LANGS = {"hi": "hin_Deva", "ta": "tam_Taml", "bn": "ben_Beng"}
 
-rows = list(csv.DictReader(open("data/datasets/combined_train.csv", encoding="utf-8")))
+with open("data/datasets/combined_train.csv", encoding="utf-8") as fh:
+    rows = list(csv.DictReader(fh))
 en = [r for r in rows if r.get("language") == "en"][:40]
 print(f"loading {MODEL} ...", flush=True)
 tok = AutoTokenizer.from_pretrained(MODEL)
@@ -41,6 +42,6 @@ for lg, recs in out.items():
     lines = [f"{Q}{t['text'].replace(Q, SQ)}{Q},{t['label']},{lg}" for t in recs]
     Path(f"data/datasets/mt_en_{lg}.csv").write_text(
         "text,label,language\n" + "\n".join(lines) + "\n", encoding="utf-8")
-json.dump({lg: len(v) for lg, v in out.items()},
-          open("data/processed/mt_probe.json", "w"), indent=1)
+with open("data/processed/mt_probe.json", "w") as fh:
+    json.dump({lg: len(v) for lg, v in out.items()}, fh, indent=1)
 print("OK", {lg: len(v) for lg, v in out.items()}, flush=True)

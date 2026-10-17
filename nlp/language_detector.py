@@ -35,7 +35,7 @@ _HINGLISH_MARKERS = frozenset({
     "aur", "bhi", "toh", "to", "yeh", "ye", "woh", "wo", "mein", "main",
     "se", "ko", "ka", "ki", "ke", "par", "pe", "koi", "kuch", "sab",
     "bahut", "bohot", "abhi", "ab", "phir", "lekin", "isliye", "kyunki",
-    "hoga", "hogi", "karo", "karo", "raha", "rahi", "rahe", "gaya", "gayi",
+    "hoga", "hogi", "karo", "raha", "rahi", "rahe", "gaya", "gayi",
     "agar", "jab", "tab", "fir", "sirf", "acha", "accha", "bilkul",
 })
 
@@ -59,8 +59,11 @@ _HINDI_MARKERS = frozenset({
     "थे",
 })
 
-# Devanagari word tokens (punctuation/danda excluded, so "आहे." -> "आहे").
-_DEVANAGARI_TOKEN_RE = re.compile(r"[\u0900-\u097F]+")
+# Devanagari word tokens. U+0964/U+0965 (danda, double danda) sit INSIDE the
+# U+0900-U+097F block, so they must be excluded explicitly: without that, a
+# sentence-final "आहे।" tokenises to "आहे।", misses the marker, and the text
+# falls through to the Hindi default. Same reason "." is not a token here.
+_DEVANAGARI_TOKEN_RE = re.compile(r"[\u0900-\u0963\u0966-\u097F]+")
 
 # Minimum script character ratio to declare a language from script presence
 _SCRIPT_RATIO_THRESHOLD = 0.05
@@ -132,7 +135,7 @@ def detect_language(text: str, hint: Optional[str] = None) -> str:
         if ratio > max_ratio and ratio >= _SCRIPT_RATIO_THRESHOLD:
             max_ratio = ratio
             best_lang = lang
-            
+
     if best_lang:
         # Devanagari is shared by Hindi and Marathi, so "hi" here is ambiguous.
         # Resolve it with Marathi-only evidence first, then an explicit hint,

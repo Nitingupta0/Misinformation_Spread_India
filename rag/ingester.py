@@ -171,16 +171,15 @@ async def _ask_groq_verdict(title: str, summary: str) -> str | None:
         "Content-Type": "application/json",
     }
     try:
-        async with aiohttp.ClientSession() as session:
-            async with session.post(
-                GROQ_API_URL,
-                json=payload,
-                headers=headers,
-                timeout=aiohttp.ClientTimeout(total=20),
-            ) as response:
-                if response.status != 200:
-                    return None
-                data = await response.json()
+        async with aiohttp.ClientSession() as session, session.post(
+            GROQ_API_URL,
+            json=payload,
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=20),
+        ) as response:
+            if response.status != 200:
+                return None
+            data = await response.json()
         text = data["choices"][0]["message"]["content"]
         start, end = text.find("{"), text.rfind("}") + 1
         parsed = json.loads(text[start:end])
@@ -339,7 +338,7 @@ async def upsert_items(
                 "ingested_at": it.ingested_at,
             },
         )
-        for it, vec in zip(items, vectors)
+        for it, vec in zip(items, vectors, strict=False)
     ]
 
     try:
@@ -347,9 +346,8 @@ async def upsert_items(
         if result.status == UpdateStatus.COMPLETED:
             logger.info("Upserted %d points into Qdrant", len(points))
             return len(points)
-        else:
-            logger.warning("Qdrant upsert status: %s", result.status)
-            return 0
+        logger.warning("Qdrant upsert status: %s", result.status)
+        return 0
     except Exception as exc:
         logger.error("Qdrant upsert failed: %s", exc)
         return 0

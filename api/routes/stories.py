@@ -52,7 +52,7 @@ async def top_stories(
         results = await _store.get_top_n(n, lang)
     except Exception as exc:
         logger.error("top_stories failed: %s", exc)
-        raise HTTPException(status_code=503, detail="Storage temporarily unavailable")
+        raise HTTPException(status_code=503, detail="Storage temporarily unavailable") from exc
 
     body = {
         "stories": [to_public_dict(r, debug=debug) for r in results],
@@ -78,7 +78,7 @@ async def get_story(
         result = await _store.get_result(story_id)
     except Exception as exc:
         logger.error("get_story failed: %s", exc)
-        raise HTTPException(status_code=503, detail="Storage temporarily unavailable")
+        raise HTTPException(status_code=503, detail="Storage temporarily unavailable") from exc
 
     if result is None:
         raise HTTPException(status_code=404, detail="Story not found")

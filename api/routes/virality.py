@@ -53,7 +53,7 @@ async def forecast(body: ViralityRequest, key=Depends(rate_limited_key)):
         from ml.temporal.virality import predict_virality
     except Exception as exc:  # pragma: no cover - import guard
         logger.error("Virality module unavailable: %s", exc)
-        raise HTTPException(status_code=503, detail="Virality model unavailable")
+        raise HTTPException(status_code=503, detail="Virality model unavailable") from exc
 
     events = [event.model_dump(exclude_none=True) for event in body.events]
     kwargs = {}
@@ -66,9 +66,9 @@ async def forecast(body: ViralityRequest, key=Depends(rate_limited_key)):
         return predict_virality(events, **kwargs)
     except FileNotFoundError as exc:
         logger.error("Virality artifact missing: %s", exc)
-        raise HTTPException(status_code=503, detail="Virality model not trained")
+        raise HTTPException(status_code=503, detail="Virality model not trained") from exc
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/benchmark")

@@ -7,22 +7,22 @@ from models.detector import DetectionResult
 
 
 def _make_result(**overrides) -> DetectionResult:
-    defaults = dict(
-        cluster_id="test_cluster_1",
-        headline="Test headline for serializer",
-        content_score=0.6,
-        temporal_score=0.4,
-        source_score=0.3,
-        cross_source_score=0.2,
-        final_score=0.45,
-        label="UNVERIFIED",
-        confidence=0.45,
-        explanation="Test explanation",
-        source_breakdown=[],
-        topic_tags=[],
-        language="en",
-        rag_language_coverage="strong",
-    )
+    defaults = {
+        "cluster_id": "test_cluster_1",
+        "headline": "Test headline for serializer",
+        "content_score": 0.6,
+        "temporal_score": 0.4,
+        "source_score": 0.3,
+        "cross_source_score": 0.2,
+        "final_score": 0.45,
+        "label": "UNVERIFIED",
+        "confidence": 0.45,
+        "explanation": "Test explanation",
+        "source_breakdown": [],
+        "topic_tags": [],
+        "language": "en",
+        "rag_language_coverage": "strong",
+    }
     defaults.update(overrides)
     return DetectionResult(**defaults)
 

@@ -40,8 +40,8 @@ def test_temporal_training_uses_a_committed_ml_config() -> None:
 
     expected = PROJECT_ROOT / "config" / "ml_default.yaml"
     assert expected.exists()
-    assert baseline.DEFAULT_CONFIG_PATH == expected
-    assert tgn.DEFAULT_CONFIG_PATH == expected
+    assert expected == baseline.DEFAULT_CONFIG_PATH
+    assert expected == tgn.DEFAULT_CONFIG_PATH
 
 
 def test_active_run_documents_do_not_reference_removed_streamlit_dashboard() -> None:

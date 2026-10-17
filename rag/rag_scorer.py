@@ -191,15 +191,14 @@ class RAGScorer:
         }
 
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    GROQ_API_URL, json=payload, headers=headers,
-                    timeout=aiohttp.ClientTimeout(total=20),
-                ) as resp:
-                    if resp.status != 200:
-                        logger.warning("Groq HTTP %d; falling back to similarity", resp.status)
-                        return None
-                    data = await resp.json()
+            async with aiohttp.ClientSession() as session, session.post(
+                GROQ_API_URL, json=payload, headers=headers,
+                timeout=aiohttp.ClientTimeout(total=20),
+            ) as resp:
+                if resp.status != 200:
+                    logger.warning("Groq HTTP %d; falling back to similarity", resp.status)
+                    return None
+                data = await resp.json()
         except aiohttp.ClientError as exc:
             logger.warning("Groq network error (%s); falling back to similarity", exc)
             return None

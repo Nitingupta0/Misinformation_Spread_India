@@ -183,7 +183,7 @@ def _fit_centroid_classifier(examples: Iterable[dict], n_classes: int) -> dict:
         if class_id not in sums:
             sums[class_id] = [0.0 for _ in range(feature_dim or 0)]
             counts[class_id] = 0
-        sums[class_id] = [s + v for s, v in zip(sums[class_id], vector)]
+        sums[class_id] = [s + v for s, v in zip(sums[class_id], vector, strict=False)]
         counts[class_id] += 1
 
     centroids: dict[int, list[float]] = {}
@@ -233,7 +233,7 @@ def _fit_mean_regressor(examples: Iterable[dict]) -> float:
 def _euclidean_distance(left: list[float], right: list[float]) -> float:
     if len(left) != len(right):
         raise ValueError("Feature vector length mismatch")
-    return math.sqrt(sum((a - r) ** 2 for a, r in zip(left, right)))
+    return math.sqrt(sum((a - r) ** 2 for a, r in zip(left, right, strict=False)))
 
 
 def _summarize_results(results: Iterable[dict]) -> list[dict]:

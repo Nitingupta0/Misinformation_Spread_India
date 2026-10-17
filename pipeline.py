@@ -126,7 +126,7 @@ async def process_batch(items: list[NewsItem]) -> list[DetectionResult]:
     raw = await asyncio.gather(*tasks, return_exceptions=True)
 
     results: list[DetectionResult] = []
-    for cluster, r in zip(clusters, raw):
+    for cluster, r in zip(clusters, raw, strict=False):
         if isinstance(r, DetectionResult):
             _cluster_items[r.cluster_id] = cluster.items
             if cluster.centroid is not None:

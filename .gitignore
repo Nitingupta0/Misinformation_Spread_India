@@ -26,6 +26,8 @@ pip-wheel-metadata/
 .coverage.*
 htmlcov/
 coverage.xml
+# scripts/qa probes write a findings file next to themselves
+scripts/qa/*_results.json
 .tox/
 .nox/
 

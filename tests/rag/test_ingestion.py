@@ -60,20 +60,20 @@ def test_verdict_from_wp_categories():
 @pytest.mark.asyncio
 async def test_ensure_collection():
     mock_client = MagicMock()
-    
+
     # Needs to be an async mock returning an object with 'collections' attribute
     mock_collections_resp = MagicMock()
     mock_collections_resp.collections = []
-    
+
     async def mock_get_collections():
         return mock_collections_resp
-        
+
     async def mock_create_collection(*args, **kwargs):
         pass
-        
+
     mock_client.get_collections = mock_get_collections
     mock_client.create_collection = mock_create_collection
-    
+
     await ensure_collection(mock_client)
     # create_collection should have been called since it wasn't in the list
 
@@ -81,19 +81,19 @@ async def test_ensure_collection():
 async def test_upsert_items():
     mock_client = MagicMock()
     mock_model = MagicMock()
-    
+
     # Model encode returning a mock array
     import numpy as np
     mock_model.encode.return_value = np.array([[0.1]*384])
-    
+
     mock_result = MagicMock()
     mock_result.status = "completed"
-    
+
     async def mock_upsert(*args, **kwargs):
         return mock_result
-        
+
     mock_client.upsert = mock_upsert
-    
+
     item = FactCheckItem(
         id="a1b2c3d4",
         title="Test title",
@@ -108,12 +108,12 @@ async def test_upsert_items():
         tier=1,
         date="2023-01-01T00:00:00Z"
     )
-    
+
     # UpdateStatus is imported function-locally inside upsert_items (kept out of
     # module scope so pure helpers import without a torch install), so patch the
     # source module rather than rag.ingester.
     with patch("qdrant_client.http.models.UpdateStatus") as mock_status:
         mock_status.COMPLETED = "completed"
         upserted = await upsert_items(mock_client, mock_model, [item])
-        
+
     assert upserted == 1

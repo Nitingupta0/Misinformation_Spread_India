@@ -24,7 +24,7 @@ PAGES = [
 
 class TestStaticPages:
     def test_all_pages_serve_html(self):
-        for path, expected_file in PAGES:
+        for path, _expected_file in PAGES:
             resp = client.get(path)
             assert resp.status_code == 200, f"{path} returned {resp.status_code}"
             assert resp.headers["content-type"].startswith("text/html"), path

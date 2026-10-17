@@ -65,8 +65,8 @@ def _parse_date(date_str: str) -> datetime:
     """Parse RFC 2822 or ISO 8601 date strings; fall back to now."""
     try:
         return parsedate_to_datetime(date_str).astimezone(timezone.utc)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("RFC 2822 date parse failed for %r: %s", date_str, exc)
     try:
         return datetime.fromisoformat(date_str.replace("Z", "+00:00"))
     except Exception:

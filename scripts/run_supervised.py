@@ -23,6 +23,7 @@ import argparse
 import json
 import os
 import subprocess
+import contextlib
 import sys
 import threading
 import time
@@ -33,7 +34,7 @@ try:
     import psutil
 except ImportError:  # pragma: no cover - declared in requirements.txt
     sys.stderr.write("psutil is required: pip install 'psutil>=5.9'\n")
-    raise SystemExit(2)
+    raise SystemExit(2) from None
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -56,10 +57,8 @@ def _tree_rss_bytes(pid: int) -> int:
         proc = psutil.Process(pid)
         total = proc.memory_info().rss
         for child in proc.children(recursive=True):
-            try:
+            with contextlib.suppress(psutil.Error):
                 total += child.memory_info().rss
-            except psutil.Error:
-                pass
         return total
     except psutil.Error:
         return 0

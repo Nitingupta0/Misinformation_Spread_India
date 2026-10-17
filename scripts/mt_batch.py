@@ -10,7 +10,8 @@ MODEL = "facebook/nllb-200-distilled-600M"
 LANGS = {"hi": "hin_Deva", "ta": "tam_Taml", "bn": "ben_Beng"}
 N, BATCH = 500, 8
 
-rows = list(csv.DictReader(open("data/datasets/combined_train.csv", encoding="utf-8")))
+with open("data/datasets/combined_train.csv", encoding="utf-8") as fh:
+    rows = list(csv.DictReader(fh))
 en = [r for r in rows if r.get("language") == "en"][:N]
 print(f"loaded {len(en)} EN rows", flush=True)
 tok = AutoTokenizer.from_pretrained(MODEL)
@@ -28,7 +29,7 @@ with torch.no_grad():
             gen = model.generate(**enc,
                                  forced_bos_token_id=tok.convert_tokens_to_ids(tgt),
                                  max_new_tokens=128, num_beams=1)
-            for r, g in zip(chunk, gen):
+            for r, g in zip(chunk, gen, strict=False):
                 out[lg].append({"text": tok.decode(g, skip_special_tokens=True),
                                 "label": r["label"], "language": lg, "src": "nllb-mt"})
         if (i // BATCH) % 10 == 0:
@@ -40,6 +41,6 @@ for lg, recs in out.items():
         w.writeheader()
         w.writerows({"text": t["text"], "label": t["label"],
                      "language": lg, "src": "nllb-mt"} for t in recs)
-json.dump({lg: len(v) for lg, v in out.items()},
-          open("data/processed/mt_probe.json", "w"), indent=1)
+with open("data/processed/mt_probe.json", "w") as fh:
+    json.dump({lg: len(v) for lg, v in out.items()}, fh, indent=1)
 print("OK", {lg: len(v) for lg, v in out.items()}, flush=True)

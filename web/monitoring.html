@@ -60,10 +60,15 @@
         <div class="flex items-center gap-3">
             <label class="font-label-mono text-label-mono uppercase text-on-surface-variant whitespace-nowrap" for="mon-lang">Lang_Target</label>
             <div class="relative flex items-center">
-                <select id="mon-lang" name="lang" class="bg-background text-on-surface bg-none appearance-none border-[1.5px] border-primary text-body-md font-nav-link uppercase pl-3 pr-8 py-1 focus:ring-0 cursor-pointer min-w-[140px]">
-                    <option value="en">EN-US (Global)</option>
-                    <option value="hi">HI-IN (Indic)</option>
-                    <option value="es">ES-ES (LatAm)</option>
+                <select id="mon-lang" name="lang" class="bg-background text-on-surface bg-none appearance-none border-[1.5px] border-primary text-body-md font-nav-link uppercase pl-3 pr-8 py-1 cursor-pointer min-w-[140px]">
+                    <option value="en">EN (Global)</option>
+                    <option value="hi">HI (Indic)</option>
+                    <option value="ta">TA (Indic)</option>
+                    <option value="te">TE (Indic)</option>
+                    <option value="bn">BN (Indic)</option>
+                    <option value="mr">MR (Indic)</option>
+                    <option value="gu">GU (Indic)</option>
+                    <option value="pa">PA (Indic)</option>
                 </select>
                 <span class="material-symbols-outlined absolute right-2 text-primary pointer-events-none text-[20px]">arrow_drop_down</span>
             </div>
@@ -94,7 +99,7 @@
 </div>
 <div class="hidden md:flex flex-col items-end">
 <span class="font-stat-number text-4xl leading-none text-primary" id="claims-scanned">—</span>
-<span class="font-label-mono text-label-mono uppercase" id="claims-scanned-label">STORIES_TRACKED</span>
+<span class="font-label-mono text-label-mono uppercase" id="claims-scanned-label">STORIES_IN_VIEW</span>
 </div>
 </header>
 <!-- Main Tab Navigation -->
@@ -123,7 +128,7 @@
 <span class="font-label-mono text-label-mono uppercase text-on-surface-variant">AWAITING_INPUT</span>
 </div>
 <div class="relative group">
-<textarea id="mon-input" aria-label="Claim text or URL to analyse" class="w-full min-h-[240px] bg-transparent border-[1.5px] border-primary p-6 font-body-md text-primary resize-y focus:outline-none focus:bg-surface-container-lowest transition-colors placeholder:font-label-mono placeholder:text-on-surface-variant" placeholder="&gt; PASTE URL OR RAW TEXT STRING HERE FOR ANALYSIS..."></textarea>
+<textarea id="mon-input" aria-label="Claim text or URL to analyse" class="w-full min-h-[240px] bg-transparent border-[1.5px] border-primary p-6 font-body-md text-primary resize-y focus:bg-surface-container-lowest transition-colors placeholder:font-label-mono placeholder:text-on-surface-variant" placeholder="&gt; PASTE URL OR RAW TEXT STRING HERE FOR ANALYSIS..."></textarea>
 <!-- Action Button Row -->
 <div class="flex border-[1.5px] border-t-0 border-primary bg-background">
 <div class="p-3 border-r-[1.5px] border-primary flex items-center justify-center w-14">
