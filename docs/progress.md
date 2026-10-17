@@ -611,6 +611,7 @@ Phase D (Delivery)       ░░░░░░░░░░  0%
   - More interesting: the existing `tests/rag/test_backfill.py` fed main's brand-new pagination guard a bare `object()`, while production `fetch_wp_page` always returns a `FactCheckItem`, so `all(it.id in seen_ids …)` raised `AttributeError`. That is a stale test double, not a production bug. The double was made realistic **and a new test now locks the guard itself** (a page composed entirely of already-seen ids must stop the WP walk) — main shipped that guard untested, and it is tested on `arpan` from now on.
 - Verification on the merge result: `uvx ruff@0.17.0 check .` → `All checks passed!`; `pytest tests/rag -q` → 21 passed (20 before, +1 from the new guard test); the documented three-way split with the CI coverage flags → **463 passed, 0 failed** (276 + 166 + 21) at **62.84%** combined coverage (4029 stmts / 1497 missed) against the 60% gate.
 - Committed as `805d71c` (the merge) and `ba1c420` (the two adaptations) and pushed `962f7df..ba1c420`. Landing this on `main` follows the repo's own precedent — a pull request, not a direct push.
-- Still open at the time of writing: the `arpan` → `main` PR itself, and the §Q doc entry in `docs/todos.md`.
+- **Landed.** PR #4 (`arpan` → `main`) run 39021222500 was green on all seven jobs and was merged at 2026-10-17T09:29:44Z as `5cedb79`. Run 39021338376 on `main` is green on the same seven jobs, so the integrated trunk is verified. Local `arpan` was fast-forwarded to the merge, so `arpan` and `main` now agree; `backup/arpan-pre-merge` (`962f7df`) is retained as the pre-merge safety ref.
+- With that, the earlier recorded claim that `arpan` was waiting on a fast-forward is fully retired: both branches are integrated and identical.
 
 
