@@ -452,9 +452,15 @@ step-by-step todos; docs kept current with section-only edits.
   against the 60% gate.
 - [x] Q-6 Commit + push to `arpan`: `805d71c` (the merge) and `ba1c420` (the two adaptations); pushed
   `962f7df..ba1c420`. `arpan` is only ever added to, never rewritten.
-- [ ] Q-7 Open the PR `arpan` → `main` following the repo's own precedent (PRs #1–#3), let the PR CI run
+- [x] Q-7 Open the PR `arpan` → `main` following the repo's own precedent (PRs #1–#3), let the PR CI run
   green, then merge. `main` carries no branch protection.
-- [ ] Q-8 Docs: this §Q plus a matching `§Q` section in `docs/progress.md`, and a correction of the
+  - PR #4 (https://github.com/Nitingupta0/Misinformation_Spread_India/pull/4) opened with the merge
+    already on the branch. Run 39021222500 on the PR: all seven jobs success.
+  - Merged at 2026-10-17T09:29:44Z as `5cedb79` "Merge pull request #4 from Nitingupta0/arpan". Run
+    39021338376 on `main`: all seven jobs success.
+  - Local `arpan` was then fast-forwarded to the merge (`24db8a8..5cedb79`), so `arpan` and `main` now
+    agree. `backup/arpan-pre-merge` (`962f7df`) is kept as the pre-merge safety ref.
+- [x] Q-8 Docs: this §Q plus a matching `§Q` section in `docs/progress.md`, and a correction of the
   stale "strict superset / fast-forward" claim recorded in the §O section of that file.
 
 ## Changelog
