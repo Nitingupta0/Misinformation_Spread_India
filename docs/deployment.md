@@ -24,6 +24,7 @@ docker compose up --build
 | Monitoring dashboard | `http://localhost:8000/monitoring` | Vanilla HTML/JS monitoring view served by the API |
 | Ingester | `python -m rag.ingester` | One-shot fact-checker ingestion |
 | Backfill | `python -m rag.backfill` | Historical fact-checker backfill |
+| General news ingester | `python -m rag.general_ingester` | One-shot Tier 1/1.5/2 mainstream news ingestion |
 | Telegram monitor | `python sources/telegram_monitor.py` | Live Telegram edge recording |
 
 ## Prerequisites
