@@ -181,6 +181,116 @@
     $("#live-status-btn")?.addEventListener("click", () => void updateHealthStatus());
     void loadEvaluatorStats();
     void loadExecutionLog();
+    void loadViralityBenchmark();
+    initViralityDemo();
+  }
+
+  async function loadViralityBenchmark() {
+    const container = $("#virality-benchmark-rows");
+    if (!container) return;
+    try {
+      const data = await request("/v1/virality/benchmark");
+      const summary = data.summary || {};
+      const centroid = summary.centroid || [];
+      const logistic = summary.logistic || [];
+      const merged = new Map();
+      centroid.forEach((row) => merged.set(`${row.window_type}|${row.window_value}`, { row }));
+      logistic.forEach((row) => {
+        const key = `${row.window_type}|${row.window_value}`;
+        const entry = merged.get(key) || { row };
+        entry.logistic = row;
+        merged.set(key, entry);
+      });
+      const rows = Array.from(merged.values()).sort((a, b) => {
+        if (a.row.window_type !== b.row.window_type) return a.row.window_type.localeCompare(b.row.window_type);
+        return a.row.window_value - b.row.window_value;
+      });
+      if (!rows.length) {
+        container.innerHTML = `<p class="p-4 text-center font-label-mono text-label-mono text-on-surface-variant uppercase">NO_BENCHMARK_AVAILABLE</p>`;
+        return;
+      }
+      container.innerHTML = rows
+        .map(({ row, logistic: lg }) => {
+          const c = Number(row.macro_f1).toFixed(2);
+          const l = lg ? Number(lg.macro_f1).toFixed(2) : "—";
+          return `<div class="grid grid-cols-3 px-4 py-2 border-b-[1.5px] border-primary last:border-b-0">
+            <span class="font-label-mono text-label-mono text-primary">${escapeHtml(row.window_type)}=${escapeHtml(row.window_value)}</span>
+            <span class="font-label-mono text-label-mono text-on-surface-variant text-right">${c}</span>
+            <span class="font-label-mono text-label-mono text-primary font-bold text-right">${l}</span>
+          </div>`;
+        })
+        .join("");
+      const overall = data.overall_mean_macro_f1 || {};
+      const overallEl = $("#virality-overall");
+      if (overallEl && overall.logistic != null) {
+        overallEl.textContent = `${Number(overall.logistic).toFixed(4)} (centroid ${Number(overall.centroid).toFixed(4)})`;
+      }
+      const noteEl = $("#virality-model-note");
+      if (noteEl && data.model) {
+        const windows = (data.model.windows || []).map(([t, v]) => `${t}=${v}`).join(", ");
+        noteEl.textContent = windows ? ` · served: ${windows}` : "";
+      }
+    } catch (error) {
+      container.innerHTML = `<p class="p-4 text-center font-label-mono text-label-mono text-error uppercase">${escapeHtml(error.message)}</p>`;
+    }
+  }
+
+  const VIRALITY_SAMPLE = [
+    { timestamp: "2026-01-01T00:00:00Z", user_id: "u_root", tweet_id: "t1", kind: "source", text: "Breaking: claim circulating" },
+    { timestamp: "2026-01-01T00:05:00Z", user_id: "u_a", tweet_id: "t2", kind: "reply", in_reply_to_tweet_id: "t1", text: "Is this true?" },
+    { timestamp: "2026-01-01T00:11:00Z", user_id: "u_b", tweet_id: "t3", kind: "reply", in_reply_to_tweet_id: "t1", text: "Sharing widely" },
+    { timestamp: "2026-01-01T00:19:00Z", user_id: "u_c", tweet_id: "t4", kind: "reply", in_reply_to_tweet_id: "t2", text: "Confirmed by sources" },
+    { timestamp: "2026-01-01T00:34:00Z", user_id: "u_d", tweet_id: "t5", kind: "reply", in_reply_to_tweet_id: "t3", mentions: ["u_root"], text: "@u_root any update?" },
+  ];
+
+  function initViralityDemo() {
+    const button = $("#virality-btn");
+    const input = $("#virality-input");
+    if (!button || !input) return;
+    $("#virality-sample-btn")?.addEventListener("click", () => {
+      input.value = JSON.stringify(VIRALITY_SAMPLE, null, 2);
+    });
+    button.addEventListener("click", async () => {
+      let events;
+      try {
+        events = JSON.parse(input.value.trim());
+      } catch {
+        renderViralityResult(null, "Input must be valid JSON.");
+        return;
+      }
+      if (!Array.isArray(events) || !events.length) {
+        renderViralityResult(null, "Provide a non-empty JSON array of events.");
+        return;
+      }
+      setBusy(button, true, "FORECAST_SPREAD");
+      try {
+        const result = await request("/v1/virality", { method: "POST", body: JSON.stringify({ events }) });
+        renderViralityResult(result, null);
+      } catch (error) {
+        renderViralityResult(null, error.message);
+      } finally {
+        setBusy(button, false, "FORECAST_SPREAD");
+      }
+    });
+  }
+
+  function renderViralityResult(result, errorMessage) {
+    const container = $("#virality-result");
+    if (!container) return;
+    if (errorMessage) {
+      container.innerHTML = `<span class="text-error">${escapeHtml(errorMessage)}</span>`;
+      return;
+    }
+    const probs = result.probabilities || {};
+    const bars = Object.keys(probs)
+      .map((k) => `${escapeHtml(k)}: ${Number(probs[k]).toFixed(3)}`)
+      .join(" · ");
+    container.innerHTML = `<div class="flex flex-col gap-2">
+      <span>SPREAD_FORECAST: <span class="font-bold">${escapeHtml(String(result.virality_label || "—").toUpperCase())}</span> (class ${escapeHtml(result.virality_class)})</span>
+      <span class="text-on-surface-variant">P: ${bars}</span>
+      <span class="text-on-surface-variant">cascade_size=${escapeHtml(result.cascade_size)} · window ${escapeHtml(result.window_type)}=${escapeHtml(result.window_value)}</span>
+      <span class="text-on-surface-variant">${escapeHtml(result.disclaimer || "")}</span>
+    </div>`;
   }
 
   async function loadEvaluatorStats() {

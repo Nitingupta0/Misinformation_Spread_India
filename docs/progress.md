@@ -1,7 +1,7 @@
 # NetSentry — Progress Tracker
 
 > Last updated: 2026-10-17
-> Status: §J complete — baseline strengthened (logistic **0.690** vs centroid 0.3935 on identical LOEO folds); supervisor `scripts/run_supervised.py` built; requirements synced; suite **390 passed**, coverage **63.62%** (gate 60%). TGN/graph closed as auxiliary (pure-graph 0.17–0.19, hybrid 0.18–0.33).
+> Status: §K complete — virality model shipped to a live surface (logistic **0.690** vs centroid 0.3935 on identical LOEO folds; committed artifact + `POST /v1/virality` + `GET /v1/virality/benchmark` + /evaluator panel); supervisor `scripts/run_supervised.py` built; requirements synced; suite **400 passed**, coverage **64.86%** (gate 60%). TGN/graph closed as auxiliary (pure-graph 0.17–0.19, hybrid 0.18–0.33).
 > Status: ✅ Mentor-demo readiness assessed on `arpan` at `92f20ad`; test suite 384 passed, 64.26% coverage. The API accepts user-submitted text, but one fictional RAG-disabled input returned `REAL` without a fact-check match, so this is not yet reliable unseen-claim verification.
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: define an honest mentor demo and distinguish a runnable prototype from completion of the original research scope.
@@ -13,6 +13,13 @@
 - **J-3 `scripts/run_supervised.py`:** rebuilt the team-plan supervisor — unbuffered child, wall-clock-timestamped flushed log lines, 15s psutil tree-RSS peak tracking, `logs/<job>_status.json` tombstone on every exit path. `logs/` gitignored.
 - Path-consistency fix: `ml/temporal/baseline.py` now uses repo-absolute `DEFAULT_*` (matching `tgn.py`); the entrypoint test asserts both resolve to `config/ml_default.yaml`.
 - TGN closure: pure-graph gate 0.17–0.19; hybrid head 0.287/0.181/0.325/0.245 → graph is auxiliary, not a replacement.
+
+## K round — virality model shipped to a live surface (2026-10-17)
+
+- **K-1/K-2:** `ml/temporal/virality.py` live predictor reuses `build_baseline_examples` for zero train/serve drift; `scripts/train_virality_model.py` writes the shipped per-window logistic artifact `models/trained/virality_logistic.joblib` + `data/processed/virality_benchmark.json` (overall mean macro-F1 logistic **0.6900** vs centroid 0.3935 — reproduces J-1 exactly). Run under `scripts/run_supervised.py`: exit 0, 75.1 s, peak 1.76 GB; tombstone `logs/virality_train_status.json`.
+- **K-3/K-4:** `POST /v1/virality` (cascade → forecast) + `GET /v1/virality/benchmark`, both API-key gated, registered in `api/main.py`; `tests/test_virality.py` 10/10 green. The forecast response deliberately carries **no veracity `label`** — virality is a separate surface, labels are **event-relative tertiles**, and the disclaimer states both.
+- **K-5:** `/evaluator` gained a 'Virality Research' panel (LOEO benchmark table + live cascade probe); `node --check` clean. Artifact + benchmark whitelisted in `.gitignore`.
+- Honesty: production veracity detector unchanged (B-1); graph/TGN remains auxiliary.
 
 ## STATUS reconcile + floors + RAG enable (2026-10-15) — complete
 

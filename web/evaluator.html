@@ -263,6 +263,43 @@
                 </div>
             </div>
         </section>
+        <!-- Virality Research Section -->
+        <section class="border-b-[1.5px] border-primary w-full">
+            <div class="flex justify-between items-center px-4 py-2 border-b-[1.5px] border-primary bg-surface-container">
+                <span class="font-label-mono text-label-mono text-primary">// VIRALITY_RESEARCH</span>
+                <span class="font-label-mono text-label-mono text-primary">LOEO // 5 EVENTS</span>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2">
+                <div class="border-b-[1.5px] lg:border-b-0 lg:border-r-[1.5px] border-primary p-6 lg:p-8 flex flex-col gap-4">
+                    <h2 class="font-nav-link text-nav-link text-primary uppercase">Cascade Virality Forecast</h2>
+                    <p class="font-label-mono text-label-mono text-on-surface-variant">Separate from the veracity verdict. Forecasts how far a cascade will spread, not whether a claim is true. Labels are event-relative tertiles (low/medium/high within each event), so they are comparative, not absolute.</p>
+                    <div class="w-full border-[1.5px] border-primary bg-background">
+                        <div class="grid grid-cols-3 border-b-[1.5px] border-primary bg-surface-container px-4 py-2">
+                            <span class="font-label-mono text-label-mono text-on-surface-variant uppercase">Window</span>
+                            <span class="font-label-mono text-label-mono text-on-surface-variant text-right uppercase">Centroid</span>
+                            <span class="font-label-mono text-label-mono text-on-surface-variant text-right uppercase">Logistic</span>
+                        </div>
+                        <div id="virality-benchmark-rows">
+                            <p class="p-4 text-center font-label-mono text-label-mono text-on-surface-variant uppercase">LOADING_BENCHMARK...</p>
+                        </div>
+                    </div>
+                    <div class="font-label-mono text-label-mono text-on-surface-variant">
+                        OVERALL MEAN MACRO-F1: <span id="virality-overall" class="text-primary font-bold">—</span>
+                        <span id="virality-model-note"></span>
+                    </div>
+                </div>
+                <div class="bg-surface-container-low p-6 lg:p-8 flex flex-col gap-4">
+                    <h2 class="font-nav-link text-nav-link text-primary uppercase">Live Cascade Probe</h2>
+                    <p class="font-label-mono text-label-mono text-on-surface-variant">Paste a cascade as a JSON array of events (each needs <code class="text-primary">timestamp</code> and <code class="text-primary">user_id</code>) to forecast its spread.</p>
+                    <textarea id="virality-input" rows="6" spellcheck="false" class="w-full bg-background border-[1.5px] border-primary rounded-none px-4 py-3 font-label-mono text-label-mono text-primary focus:outline-none focus:ring-0 focus:border-secondary-container resize-y"></textarea>
+                    <div class="flex gap-3">
+                        <button id="virality-btn" type="button" class="flex-1 bg-primary text-on-primary font-nav-link text-nav-link uppercase px-6 py-3 rounded-none border-[1.5px] border-primary hover:bg-bg-sage hover:text-primary transition-colors">Forecast_Spread</button>
+                        <button id="virality-sample-btn" type="button" class="font-nav-link text-nav-link uppercase px-6 py-3 rounded-none border-[1.5px] border-primary hover:bg-primary hover:text-on-primary transition-colors">Sample</button>
+                    </div>
+                    <div id="virality-result" class="font-label-mono text-label-mono text-primary"></div>
+                </div>
+            </div>
+        </section>
         <!-- Execution Logs Section -->
         <section class="w-full flex-grow flex flex-col bg-background">
             <!-- Sys-Code Row -->

@@ -41,6 +41,7 @@ data/processed/*
 !data/processed/baseline_metrics.json
 !data/processed/temporal_benchmark.json
 !data/processed/content_classifier_metrics.json
+!data/processed/virality_benchmark.json
 data/pheme/
 qdrant_data/
 *.tar
@@ -49,7 +50,8 @@ qdrant_data/
 *.zip
 *.pkl
 *.pickle
-models/trained/
+models/trained/*
+!models/trained/virality_logistic.joblib
 
 # Logs and temporary files
 logs/

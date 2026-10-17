@@ -132,7 +132,7 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 - [x] No `frontend/frontend/` or `web/web/` directories
 - [x] No root `node_modules/` or root `package*.json`
 - [x] `.coverage` / `coverage.xml` gitignored
-- [x] `python -m pytest tests/ -q` → 390 passed, 0 failed
+- [x] `python -m pytest tests/ -q` → 400 passed, 0 failed
 - [x] `docs/progress.md` updated with Phase A results
 
 ---
@@ -164,7 +164,7 @@ Dependency rule: **A must complete before B** (clean baseline to commit against)
 - [x] Temporal score is either ML-backed or honestly named (decision recorded)
 - [x] Content classifier path implemented with graceful fallback (trained model preferred, else heuristic)
 - [x] RAG verdict extraction improved without breaking ingestion
-- [x] All new tests pass; existing suite still passes (390 collected)
+- [x] All new tests pass; existing suite still passes (400 collected)
 - [x] `docs/progress.md`, `README.MD` updated to reflect the decision
 
 ---

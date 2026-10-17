@@ -110,6 +110,8 @@ All defined in `api/main.py`; routers registered at lines 81–83.
 | `GET /v1/stories/top?n=1..100&lang=&debug=` | key + rate limit | Top-n stories by final score desc, optional language filter. Redis-cached 60 s under key `top:{n}:{lang}:{debug}` (`api/routes/stories.py:45-63`). |
 | `GET /v1/stories/{story_id}?debug=` | key + rate limit | One verdict by cluster ID; 404 if absent. |
 | `GET /v1/stats` | key + rate limit | KB size (live Qdrant count), fact-checker org list (deduped from Tier-0 keys), feed counts, fusion weights, thresholds (`api/routes/stats.py`). |
+| `POST /v1/virality` | key + rate limit | **Virality research surface (not a veracity verdict).** Body `{events: [{timestamp, user_id, tweet_id, in_reply_to_tweet_id?, kind?, text?, mentions?, user?}] (min 1), window_type?, window_value?}`. Returns `{window_type, window_value, virality_class, virality_label, probabilities{low,medium,high}, cascade_size, feature_names, model, disclaimer}`. 401 no key, 422 bad body/unknown window, 503 if the model artifact is absent (`api/routes/virality.py`). |
+| `GET /v1/virality/benchmark` | key + rate limit | LOEO benchmark for the shipped virality model: per-window centroid vs logistic mean macro-F1 plus `overall_mean_macro_f1` (logistic **0.690** vs centroid 0.3935). `disclaimer` + `model` metadata included (`api/routes/virality.py`). |
 | `GET /docs`, `/redoc` | none | OpenAPI UI (FastAPI default). |
 
 Error contract: any unhandled exception returns `{"detail": "Internal error", "api_version": "v1"}` with status 500 — never a stack trace (`api/main.py:124-131`). CORS allows only GET/POST with `X-API-Key`/`Content-Type` headers from `CORS_ORIGINS` (default localhost dev ports).

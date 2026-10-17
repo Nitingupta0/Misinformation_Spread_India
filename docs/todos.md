@@ -225,6 +225,15 @@ Standing rules: best-fit skills/MCP, 95%+ confidence or ask, step todos, section
 - [x] J-5 Docs section edits: progress.md J-round entry, approach.md Phase 1B verified result, PLAN/§I counts 387→390. (todos J-4/J-5 + I-5 ticked.)
 - [x] J-6 Commit + push to `arpan` when green — `73b0ec8` (c683ff1..73b0ec8), in sync. 25 paths (incl. STATUS.md removal; team files next1.md/next_2.md left untracked).
 
+## K — Virality model shipped to a live surface (2026-10-17)
+Standing rules: best-fit skills/MCP, 95%+ confidence or ask, step todos, section-only doc edits.
+- [x] K-1 `ml/temporal/virality.py` live predictor: `normalize_cascade_events` / `extract_cascade_features` (reuses `build_baseline_examples` → zero train/serve drift) / `load_model` (cached joblib) / `predict_virality` (probabilities + label + DISCLAIMER) / `model_info` / `load_benchmark`.
+- [x] K-2 `scripts/train_virality_model.py`: LOEO benchmark (centroid vs logistic, identical folds) + final per-window logistic fit on ALL labeled threads → `models/trained/virality_logistic.joblib` + `data/processed/virality_benchmark.json` (overall_mean_macro_f1 centroid 0.3935 / logistic 0.6900 — reproduces J-1 exactly). Run via `scripts/run_supervised.py`: exit 0, 75.1 s, peak 1.76 GB; tombstone `logs/virality_train_status.json`.
+- [x] K-3 `api/routes/virality.py`: `POST /v1/virality` (CASCADE events[] → forecast; 401 no key, 422 bad body/unknown window, 503 untrained) + `GET /v1/virality/benchmark` (both `Depends(rate_limited_key)`); registered in `api/main.py`. Deliberately separate from the veracity verdict — the response carries no `label`.
+- [x] K-4 `tests/test_virality.py` — 10 tests, no skips (artifact is committed): artifact shape, predictor round-trip, empty-cascade/unknown-window ValueError, auth 401 / 422 / 200, honesty contract (`"label" not in body`), benchmark endpoint.
+- [x] K-5 `/evaluator` 'Virality Research' panel: LOEO benchmark table (centroid vs logistic per window) + 'Live Cascade Probe' (paste JSON → forecast). `web/evaluator.html` + `web/assets/js/main.js` (`loadViralityBenchmark`, `initViralityDemo`, `renderViralityResult`); `node --check` clean. Model + benchmark whitelisted in `.gitignore`.
+- [x] K-6 Docs + verify: split-half suite 222 + 178 = **400 passed**, combined coverage **64.86%** (gate 60%); docs edits (todos §K, progress.md K-round + header status, approach.md 1B shipped bullet, GUIDE.md route rows, PLAN counts 390→400). Commit on order.
+
 ## Changelog
 
 - **2026-09-28** — Committed the full uncommitted work-set (Phases B-3 → D-5) as `d88b408` and tagged `phase-d-complete`; added a `.gitignore` exception so `data/processed/temporal_benchmark.json` (C-3 evidence) is tracked; working tree clean; suite re-verified at **337 passed, 0 failed**. Pushed to `origin/arpan` on 2026-09-29.
