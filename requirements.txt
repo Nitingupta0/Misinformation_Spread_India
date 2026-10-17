@@ -6,9 +6,14 @@ asyncpg>=0.29
 feedparser>=6.0
 
 # NLP / ML
-sentence-transformers>=2.7
+# Pinned 2026-10-15: transformers 5.18+ calls torch.accelerator at import,
+# which torch 2.5.1 lacks — broke CI (3 failures in test_multilingual_embedder).
+# This trio is the verified local + CI-green combo; do not float blindly.
+sentence-transformers==6.1.0
 torch>=2.3
-transformers>=4.40
+transformers==5.17.0
+tokenizers==0.23.2
+huggingface-hub==1.33.0
 PyYAML>=6.0
 scikit-learn>=1.4
 networkx>=3.0
@@ -35,10 +40,6 @@ alembic>=1.13
 # Cache / rate limiting
 redis>=5.0
 
-# Dashboard (Phase 4 eval)
-streamlit>=1.35
-plotly>=5.22
-
 # Testing
 pytest>=8.0
 pytest-asyncio>=0.23
@@ -49,3 +50,7 @@ httpx>=0.23
 python-dotenv>=1.0
 pydantic>=2.7
 numpy>=1.26
+
+# Tooling (dev/ops)
+# psutil: RSS sampling + process supervision in scripts/run_supervised.py
+psutil>=5.9

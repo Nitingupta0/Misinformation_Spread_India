@@ -3,7 +3,6 @@ Unit tests for the NLP language detector and annotator.
 Validates script detection, Hinglish detection, coverage lookup, and edge cases.
 """
 
-import pytest
 from nlp.language_detector import (
     detect_language,
     get_coverage,
@@ -41,6 +40,55 @@ class TestDetectLanguage:
     def test_punjabi_text(self):
         result = detect_language("ਇਹ ਇੱਕ ਪੰਜਾਬੀ ਵਾਕ ਹੈ।")
         assert result == "pa"
+
+    def test_marathi_text(self):
+        result = detect_language(
+            "मुंबईत उद्यापासून संपूर्ण लॉकडाउन लागू होणार असल्याचा दावा "
+            "सोशल मीडियावर व्हायरल होत आहे."
+        )
+        assert result == "mr"
+
+    def test_marathi_hint_wins_over_ambiguous_devanagari(self):
+        # Devanagari with no Marathi-only marker is ambiguous; an explicit
+        # hint (the UI's MARATHI_IN) must beat the default Devanagari -> hi.
+        assert detect_language("मुंबईत संपूर्ण लॉकडाउन लागू", hint="mr") == "mr"
+
+    def test_marathi_single_marker_sentence_detected_without_hint(self):
+        # A genuine Marathi sentence can carry exactly one Marathi function-word
+        # token (आहे, here followed by an ASCII full stop) and must still
+        # resolve to Marathi, not fall through to the Hindi default.
+        result = detect_language(
+            "पुण्यात नव्या कर प्रणालीबाबत चुकीची माहिती पसरवली जात आहे."
+        )
+        assert result == "mr"
+
+    def test_marathi_single_marker_with_real_danda_still_detected(self):
+        # U+0964 (danda) lives INSIDE the U+0900-U+097F block, so the token
+        # regex has to exclude it explicitly. Without that, a sentence-final
+        # "आहे।" tokenises as the single token "आहे।", misses the marker, and
+        # the text is misread as Hindi.
+        result = detect_language(
+            "पुण्यात नव्या कर प्रणालीबाबत चुकीची माहिती पसरवली जात आहे।"
+        )
+        assert result == "mr"
+
+    def test_marathi_marker_substring_inside_hindi_word_is_not_evidence(self):
+        # `की` occurs inside the Marathi word चुकीची; matching markers as whole
+        # tokens must stop that from leaking Marathi evidence into Hindi text.
+        result = detect_language("यह एक हिन्दी वाक्य है जो परीक्षण के लिए है।")
+        assert result == "hi"
+
+    def test_hindi_with_shared_short_words_stays_hindi(self):
+        result = detect_language(
+            "सोशल मीडिया पर दावा किया जा रहा है कि नए नोटों में चिप लगी है।"
+        )
+        assert result == "hi"
+
+    def test_ambiguous_devanagari_without_hint_defaults_to_hindi(self):
+        assert detect_language("मुंबईत संपूर्ण लॉकडाउन लागू") == "hi"
+
+    def test_hindi_hint_still_hindi(self):
+        assert detect_language("यह एक हिन्दी वाक्य है जो परीक्षण के लिए है।", hint="hi") == "hi"
 
     def test_empty_string_returns_english(self):
         assert detect_language("") == "en"
@@ -98,6 +146,14 @@ class TestAnnotateLanguage:
         lang, coverage = annotate_language("यह हिन्दी में लिखा गया है।")
         assert lang == "hi"
         assert coverage == "strong"
+
+    def test_marathi_coverage_is_weak(self):
+        lang, coverage = annotate_language(
+            "मुंबईत उद्यापासून संपूर्ण लॉकडाउन लागू होणार असल्याचा दावा "
+            "सोशल मीडियावर व्हायरल होत आहे."
+        )
+        assert lang == "mr"
+        assert coverage == "weak"
 
 
 class TestScriptRatio:

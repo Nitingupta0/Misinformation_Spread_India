@@ -6,6 +6,7 @@ import pytest
 
 try:
     import torch  # noqa: F401
+    import torch_geometric.data  # noqa: F401
     from ml.data.temporal_adapter import EDGE_FEATURES, NODE_FEATURES, build_temporal_data
 
     HAS_PYG = True

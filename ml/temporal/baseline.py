@@ -15,9 +15,10 @@ from ml.eval.virality import assign_virality_bins
 
 LOGGER = logging.getLogger(__name__)
 
-DEFAULT_CACHE_PATH = Path("data/processed/pheme_cache.pkl")
-DEFAULT_OUTPUT_PATH = Path("data/processed/baseline_metrics.json")
-DEFAULT_CONFIG_PATH = Path("configs/default.yaml")
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CACHE_PATH = _REPO_ROOT / "data/processed/pheme_cache.pkl"
+DEFAULT_OUTPUT_PATH = _REPO_ROOT / "data/processed/baseline_metrics.json"
+DEFAULT_CONFIG_PATH = _REPO_ROOT / "config/ml_default.yaml"
 DEFAULT_TIME_WINDOWS = [30, 60, 120]
 DEFAULT_COUNT_WINDOWS = [10, 25, 50]
 
@@ -182,7 +183,7 @@ def _fit_centroid_classifier(examples: Iterable[dict], n_classes: int) -> dict:
         if class_id not in sums:
             sums[class_id] = [0.0 for _ in range(feature_dim or 0)]
             counts[class_id] = 0
-        sums[class_id] = [s + v for s, v in zip(sums[class_id], vector)]
+        sums[class_id] = [s + v for s, v in zip(sums[class_id], vector, strict=False)]
         counts[class_id] += 1
 
     centroids: dict[int, list[float]] = {}
@@ -232,7 +233,7 @@ def _fit_mean_regressor(examples: Iterable[dict]) -> float:
 def _euclidean_distance(left: list[float], right: list[float]) -> float:
     if len(left) != len(right):
         raise ValueError("Feature vector length mismatch")
-    return math.sqrt(sum((l - r) ** 2 for l, r in zip(left, right)))
+    return math.sqrt(sum((a - r) ** 2 for a, r in zip(left, right, strict=False)))
 
 
 def _summarize_results(results: Iterable[dict]) -> list[dict]:

@@ -5,7 +5,7 @@ from _bootstrap import bootstrap_src
 
 bootstrap_src()
 
-from netsentry.coordination.cluster import detect_coordination
+from actors.cluster import detect_coordination
 
 
 def main() -> None:

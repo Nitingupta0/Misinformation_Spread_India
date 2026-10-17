@@ -11,6 +11,7 @@ Graceful degradation: Qdrant unreachable → empty results + warning, never a cr
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -101,8 +102,6 @@ class KnowledgeBase:
 
     async def close(self) -> None:
         if self._client is not None:
-            try:
+            with contextlib.suppress(Exception):
                 await self._client.close()
-            except Exception:
-                pass
             self._client = None

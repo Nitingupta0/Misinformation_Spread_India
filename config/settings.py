@@ -9,7 +9,6 @@ Never hardcode API keys, DB URLs, or score thresholds anywhere else in the codeb
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
 from typing import Final
 
 
@@ -29,6 +28,7 @@ NEO4J_PASSWORD: Final[str] = os.getenv("NEO4J_PASSWORD", "")
 
 GROQ_API_KEY: Final[str | None] = os.getenv("GROQ_API_KEY")   # None = skip LLM step gracefully
 GROQ_MODEL: Final[str] = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+RAG_ENABLED: Final[bool] = os.getenv("RAG_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
 TWITTER_BEARER_TOKEN: Final[str | None] = os.getenv("TWITTER_BEARER_TOKEN")
 TELEGRAM_API_ID: Final[int | None] = int(os.getenv("TELEGRAM_API_ID", "0")) or None
 TELEGRAM_API_HASH: Final[str | None] = os.getenv("TELEGRAM_API_HASH")
@@ -159,7 +159,7 @@ API_V1_PREFIX: Final[str] = "/v1"
 API_KEY_HEADER: Final[str] = "X-API-Key"
 DEFAULT_RATE_LIMIT_PER_MINUTE: Final[int] = int(os.getenv("RATE_LIMIT_PER_MIN", "60"))
 CORS_ORIGINS: Final[list[str]] = os.getenv(
-    "CORS_ORIGINS", "http://localhost:3000,http://localhost:8501,http://localhost:5173"
+    "CORS_ORIGINS", "http://localhost:3000,http://localhost:5173"
 ).split(",")
 
 

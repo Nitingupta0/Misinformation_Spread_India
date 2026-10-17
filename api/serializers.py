@@ -5,8 +5,8 @@ the only shape external API consumers and the widget ever receive.
 Rules enforced here (never bypass):
   - No internal fields: raw embeddings, internal IDs, debug strings,
     source-gate bracket text are stripped.
-  - coverage_warning is REQUIRED when rag_language_coverage is weak/none —
-    the weak-language honesty rule made visible to the outside world.
+  - coverage_warning is REQUIRED when rag_language_coverage is partial/weak/none
+    — the language-coverage honesty rule made visible to the outside world.
   - sources expose name + tier only, never internal source keys.
   - debug=True adds score_breakdown for evaluator/internal use.
   - tgnn_score/virality_score are deterministic heuristic signals from
@@ -17,7 +17,7 @@ Rules enforced here (never bypass):
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, asdict
 from typing import Optional
 
 from models.detector import DetectionResult
@@ -27,6 +27,11 @@ API_VERSION = "v1"
 _DEBUG_BRACKET_RE = re.compile(r"\s*\[SOURCE GATE:[^\]]*\]")
 
 _COVERAGE_WARNINGS = {
+    "partial": (
+        "Partial fact-checker coverage in this language. Fact-checking exists "
+        "but is thinner than for English or Hindi, so treat this verdict as "
+        "somewhat less certain."
+    ),
     "weak": (
         "Limited fact-checker coverage in this language. "
         "This verdict relies on weaker signals and has reduced confidence."
@@ -61,9 +66,19 @@ class PublicVerdict:
     score_breakdown: Optional[dict] = None
 
 
-def to_public(result: DetectionResult, language: str = "en", debug: bool = False) -> PublicVerdict:
-    """Serialize an internal DetectionResult into the public schema."""
-    actual_language = getattr(result, "language", None) or language
+def to_public(
+    result: DetectionResult,
+    language: Optional[str] = None,
+    debug: bool = False,
+    coverage: Optional[str] = None,
+) -> PublicVerdict:
+    """Serialize an internal DetectionResult into the public schema.
+
+    `language`/`coverage` describe the SUBMITTED text and win over the stored
+    verdict's own values, which on a cross-request cluster match can belong to a
+    different-language anchor item.
+    """
+    actual_language = language or getattr(result, "language", None) or "en"
     explanation = _DEBUG_BRACKET_RE.sub("", result.explanation).strip()
 
     if result.awaiting_tier1_confirmation:
@@ -72,7 +87,7 @@ def to_public(result: DetectionResult, language: str = "en", debug: bool = False
             "outlet; the verdict is withheld pending verification."
         )
 
-    coverage_warning = _COVERAGE_WARNINGS.get(result.rag_language_coverage)
+    coverage_warning = _COVERAGE_WARNINGS.get(coverage or result.rag_language_coverage)
 
     sources = [
         {"name": s.get("source", ""), "tier": s.get("tier", 3)}
@@ -115,9 +130,14 @@ def to_public(result: DetectionResult, language: str = "en", debug: bool = False
     )
 
 
-def to_public_dict(result: DetectionResult, language: str = "en", debug: bool = False) -> dict:
+def to_public_dict(
+    result: DetectionResult,
+    language: Optional[str] = None,
+    debug: bool = False,
+    coverage: Optional[str] = None,
+) -> dict:
     """PublicVerdict as a JSON-ready dict (FastAPI response body)."""
-    d = asdict(to_public(result, language, debug))
+    d = asdict(to_public(result, language, debug, coverage))
     if not debug:
         d.pop("score_breakdown", None)
     return d

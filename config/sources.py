@@ -16,7 +16,7 @@ are not fact-checkers — weight them as Tier 2 accordingly.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 
@@ -108,6 +108,24 @@ TIER0_SOURCES: list[SourceConfig] = [
         tier=0,
         languages=["en"],
         rss_url="https://www.vishvasnews.com/english/feed/",
+        is_fact_checker=True,
+    ),
+    SourceConfig(
+        key="newschecker_en",
+        name="Newschecker",
+        credibility=0.93,
+        tier=0,
+        languages=["en"],
+        rss_url="https://newschecker.in/feed/",
+        is_fact_checker=True,
+    ),
+    SourceConfig(
+        key="newschecker_hi",
+        name="Newschecker Hindi",
+        credibility=0.93,
+        tier=0,
+        languages=["hi"],
+        rss_url="https://newschecker.in/hi/feed/",
         is_fact_checker=True,
     ),
     SourceConfig(

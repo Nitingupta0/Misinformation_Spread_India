@@ -24,7 +24,7 @@ PAGES = [
 
 class TestStaticPages:
     def test_all_pages_serve_html(self):
-        for path, expected_file in PAGES:
+        for path, _expected_file in PAGES:
             resp = client.get(path)
             assert resp.status_code == 200, f"{path} returned {resp.status_code}"
             assert resp.headers["content-type"].startswith("text/html"), path
@@ -33,9 +33,22 @@ class TestStaticPages:
     def test_soon_page_has_placeholder_copy(self):
         resp = client.get("/soon")
         assert resp.status_code == 200
-        assert "Way too eager for our product" in resp.text
-        assert "active developement" in resp.text
+        assert "Way too eager for our product?" in resp.text
+        assert "active development" in resp.text
 
     def test_unknown_page_404(self):
         resp = client.get("/definitely-not-a-page")
         assert resp.status_code == 404
+
+    def test_frontend_assets_are_served(self):
+        assets = {
+            "/assets/js/main.js": "javascript",
+            "/assets/js/tailwind-config.js": "javascript",
+            "/assets/css/style.css": "css",
+            "/assets/images/logo-mark.svg": "svg",
+        }
+        for path, expected_kind in assets.items():
+            response = client.get(path)
+            assert response.status_code == 200, path
+            assert expected_kind in response.headers["content-type"], path
+            assert response.content, path

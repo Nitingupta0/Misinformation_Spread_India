@@ -3,7 +3,6 @@ Extended blackbox tests — API boundary behavior without internal knowledge.
 Tests auth enforcement, error format, rate limiting, and CORS.
 """
 
-import pytest
 from fastapi.testclient import TestClient
 from api.main import app
 

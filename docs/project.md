@@ -1,5 +1,7 @@
 # Design System: Sach Check / NetSentry — India Fake News Detection Platform
 
+> **Historical design brief (2026-08-18):** The current supported UI is the API-served vanilla `web/` implementation. React and Streamlit references below describe the earlier design target and are not runtime requirements.
+
 > **Purpose**: Single source of truth for redesigning every screen of the platform. Feed this file (plus the reference image) to the design agent/Stitch so it understands the full product surface — every page, route, section, header, bar, card, state, and data field — and can produce a coherent, premium, on-brand redesign.
 >
 > **Audience of the product**: Indian general public who receive WhatsApp forwards / viral headlines; plus the capstone evaluators and technical reviewers who open the Evaluator view and the monitoring dashboard.
@@ -33,7 +35,7 @@
 **Product name (technical/project):** NetSentry — India Fake News Detection Platform
 **One-liner:** A unified early-warning system for misinformation cascades in India — checks any claim, headline, or WhatsApp forward against verified Indian fact-checkers and explains the answer in plain language.
 
-**What it does (user-facing):** Paste a claim → the platform reads it, searches a knowledge base of 1,600+ verified Indian fact-check articles, weighs source credibility (4-tier system), analyzes how the claim is spreading (temporal/virality), detects coordinated amplification (CIB), and returns a verdict: **Likely False / Likely True / Not Enough Evidence**, with an explanation and a link to the underlying fact-check.
+**What it does (user-facing):** Paste a claim → the platform reads it, searches a knowledge base of ~22,962 fact-check vectors (verified 2026-10-16), weighs source credibility (4-tier system), analyzes how the claim is spreading (temporal/virality), detects coordinated amplification (CIB), and returns a verdict: **Likely False / Likely True / Not Enough Evidence**, with an explanation and a link to the underlying fact-check.
 
 **Brand voice:**
 - Calm, trustworthy, "public-service" tone — never alarmist, never flippant.
@@ -146,10 +148,10 @@ Technical/debug view. Same design language as the public site but denser and mor
 - **H2:** "Live system stats"
 - **Stat boxes (grid of 4):**
   1. **Indexed fact-checks** — `kb_fact_check_count` (e.g. "1,684")
-  2. **Fact-checker orgs (Tier 0)** — `fact_checker_orgs.length` (4)
+  2. **Fact-checker orgs (Tier 0)** — `fact_checker_orgs.length` (6)
   3. **Total registered sources** — `total_registered_sources`
   4. **RSS feeds polled** — `total_rss_feeds`
-- Big bold number, small muted label under each. Below: muted line "Tier 0 sources: AltNews, BOOM Live, Factly, Vishvas News".
+- Big bold number, small muted label under each. Below: muted line "Tier 0 sources: AltNews, BOOM Live, Factly, Vishvas News, Newschecker, Fact Crescendo".
 - Unavailable state: "Stats unavailable — API unreachable."
 
 ### 5.3 Scoring model
@@ -292,10 +294,10 @@ The UI is a **pure client** of the FastAPI `/v1/*` API. Never hardcode data; ren
 ```json
 {
   "kb_fact_check_count": 1684,
-  "fact_checker_orgs": ["AltNews", "BOOM Live", "Factly", "Vishvas News"],
-  "fact_checker_feed_count": 4,
-  "total_registered_sources": 25,
-  "total_rss_feeds": 20,
+  "fact_checker_orgs": ["AltNews", "BOOM Live", "Factly", "Vishvas News", "Newschecker", "Fact Crescendo"],
+  "fact_checker_feed_count": 14,
+  "total_registered_sources": 35,
+  "total_rss_feeds": 32,
   "fusion_weights": {
     "content": 0.35, "temporal": 0.20,
     "source_credibility": 0.30, "cross_source_disagreement": 0.15

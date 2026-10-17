@@ -344,7 +344,7 @@ class GraphStoreWriter:
 # Live scorer (Job A — real detector pipeline with fallback)
 # ---------------------------------------------------------------------------
 
-def _tweet_to_news_item(tweet: RawTweet) -> "NewsItem":
+def _tweet_to_news_item(tweet: RawTweet) -> "NewsItem":  # noqa: F821 - imported lazily below
     from sources.fetcher import NewsItem
 
     created = datetime.fromisoformat(tweet.created_at.replace("Z", "+00:00")) if tweet.created_at else datetime.now(timezone.utc)

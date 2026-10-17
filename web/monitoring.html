@@ -4,22 +4,24 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>NetSentry - Monitoring Dashboard</title>
+<meta content="#f7f5ed" name="theme-color"/>
 <!-- Material Symbols -->
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
 <!-- Google Fonts: Oswald (Headers/Numbers), Space Mono (Labels), Inter (Body) -->
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&amp;family=Oswald:wght@400;500;700&amp;family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link crossorigin="" href="https://cdn.tailwindcss.com" rel="preconnect"/>
+<link href="https://cdn.jsdelivr.net" rel="preconnect"/>
 <!-- Tailwind CSS -->
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 <script src="assets/js/tailwind-config.js"></script>
 
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
-<body class="bg-background text-primary font-body-md flex h-screen overflow-hidden selection:bg-secondary-container selection:text-on-secondary-container">
+<body class="bg-background text-primary font-body-md flex min-h-screen selection:bg-secondary-container selection:text-on-secondary-container">
 <!-- TopNavBar -->
-<header class="fixed top-0 w-full z-50 flex justify-between items-center px-padding-section h-16 bg-background border-b-[1.5px] border-primary transition-all duration-300">
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-padding-section h-16 bg-background border-b-[1.5px] border-primary transition-colors duration-300">
     <div class="flex items-center h-full">
-        <img src="assets/images/logo-icon-light.png" alt="NetSentry Logo" class="h-10 w-auto mr-3 object-contain drop-shadow-md" />
+        <img src="assets/images/logo-mark.svg" alt="NetSentry Logo" class="h-10 w-auto mr-3 object-contain drop-shadow-md" />
         <div class="font-nav-link text-nav-link font-bold tracking-tighter text-on-surface mr-8">NETSENTRY</div>
         <nav class="hidden md:flex h-full">
             <a class="h-full px-6 flex items-center font-nav-link text-nav-link uppercase text-on-surface-variant hover:bg-primary hover:text-on-primary border-l-[1.5px] border-transparent hover:border-primary transition-colors" href="/">CLAIMS</a>
@@ -33,7 +35,7 @@
             <span class="w-2 h-2 rounded-full bg-secondary-container animate-pulse"></span>
             <span id="api-status-text">LIVE_STATUS</span>
         </div>
-        <button id="menu-btn" class="md:hidden flex items-center justify-center h-full aspect-square border-[1.5px] border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150">
+        <button id="menu-btn" aria-label="Open navigation menu" aria-expanded="false" class="md:hidden flex items-center justify-center h-full aspect-square border-[1.5px] border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150">
             <span class="material-symbols-outlined" data-icon="menu">menu</span>
         </button>
     </div>
@@ -47,7 +49,7 @@
 </nav>
 
 <!-- Main Content Canvas -->
-<main class="pt-16 flex-1 flex flex-col h-screen bg-background relative z-0">
+<main class="pt-16 flex-1 flex flex-col min-h-[calc(100vh-4rem)] bg-background relative z-0">
 <!-- Global Settings Ribbon -->
 <div class="w-full border-b-[1.5px] border-primary bg-surface-container-lowest flex flex-wrap items-center justify-between px-margin-page py-2 lg:py-0">
     <div class="flex items-center gap-2 lg:border-r-[1.5px] border-primary pr-6 lg:h-12">
@@ -56,26 +58,31 @@
     <div class="flex flex-wrap items-center gap-6 lg:gap-12 flex-1 lg:pl-6 py-2 lg:py-0">
         <!-- Language Target -->
         <div class="flex items-center gap-3">
-            <label class="font-label-mono text-label-mono uppercase text-on-surface-variant whitespace-nowrap">Lang_Target</label>
+            <label class="font-label-mono text-label-mono uppercase text-on-surface-variant whitespace-nowrap" for="mon-lang">Lang_Target</label>
             <div class="relative flex items-center">
-                <select id="mon-lang" class="bg-transparent bg-none appearance-none border-[1.5px] border-primary text-body-md font-nav-link uppercase pl-3 pr-8 py-1 focus:ring-0 cursor-pointer min-w-[140px]">
-                    <option value="en">EN-US (Global)</option>
-                    <option value="hi">HI-IN (Indic)</option>
-                    <option value="es">ES-ES (LatAm)</option>
+                <select id="mon-lang" name="lang" class="bg-background text-on-surface bg-none appearance-none border-[1.5px] border-primary text-body-md font-nav-link uppercase pl-3 pr-8 py-1 cursor-pointer min-w-[140px]">
+                    <option value="en">EN (Global)</option>
+                    <option value="hi">HI (Indic)</option>
+                    <option value="ta">TA (Indic)</option>
+                    <option value="te">TE (Indic)</option>
+                    <option value="bn">BN (Indic)</option>
+                    <option value="mr">MR (Indic)</option>
+                    <option value="gu">GU (Indic)</option>
+                    <option value="pa">PA (Indic)</option>
                 </select>
                 <span class="material-symbols-outlined absolute right-2 text-primary pointer-events-none text-[20px]">arrow_drop_down</span>
             </div>
         </div>
         <!-- Ingestion Volume -->
         <div class="flex items-center gap-3 flex-1 max-w-xs">
-            <label class="font-label-mono text-label-mono uppercase text-on-surface-variant">Ingest_Vol</label>
-            <input id="ingest-vol" class="flex-1" max="100" min="0" type="range" value="85"/>
+            <label class="font-label-mono text-label-mono uppercase text-on-surface-variant" for="ingest-vol">Result_Count</label>
+            <input id="ingest-vol" name="result-count" class="flex-1" max="100" min="0" type="range" value="85"/>
             <span class="font-label-mono text-label-mono text-primary font-bold">MAX</span>
         </div>
         <!-- Evaluator Mode Toggle -->
         <div class="flex items-center gap-3">
             <span class="font-nav-link text-nav-link uppercase text-sm">Strict Mode</span>
-            <button id="strict-toggle" class="w-10 h-5 border-[1.5px] border-primary rounded-full relative cursor-pointer group flex items-center bg-bg-sage">
+            <button id="strict-toggle" aria-label="Strict mode" class="w-10 h-5 border-[1.5px] border-primary rounded-full relative cursor-pointer group flex items-center bg-bg-sage">
                 <div class="w-3 h-3 bg-primary shape-circle absolute right-[3px] group-hover:scale-110 transition-transform"></div>
             </button>
         </div>
@@ -87,25 +94,25 @@
 <h1 class="font-display-xl-mobile lg:font-display-xl text-primary tracking-tighter uppercase leading-none">NetSentry</h1>
 <div class="font-label-mono text-label-mono text-on-surface-variant mt-2 flex gap-4">
 <span>// MONITORING DASHBOARD</span>
-<span id="feed-status" class="hidden md:inline">LIVE FEED ACTIVE</span>
+<span id="feed-status" class="hidden md:inline">—</span>
 </div>
 </div>
 <div class="hidden md:flex flex-col items-end">
-<span class="font-stat-number text-4xl leading-none text-primary" id="claims-scanned">8,402</span>
-<span class="font-label-mono text-label-mono uppercase" id="claims-scanned-label">CLAIMS SCANNED 24H</span>
+<span class="font-stat-number text-4xl leading-none text-primary" id="claims-scanned">—</span>
+<span class="font-label-mono text-label-mono uppercase" id="claims-scanned-label">STORIES_IN_VIEW</span>
 </div>
 </header>
 <!-- Main Tab Navigation -->
-<div class="flex border-b-[1.5px] border-primary w-full overflow-x-auto">
+<div class="flex border-b-[1.5px] border-primary w-full overflow-x-auto" role="tablist">
 <!-- Active Tab -->
-<button data-tab="checker" class="mon-tab px-8 py-4 bg-bg-sage text-primary font-bold font-nav-link text-nav-link uppercase border-r-[1.5px] border-primary whitespace-nowrap">
+<button data-tab="checker" role="tab" aria-selected="true" class="mon-tab px-8 py-4 bg-bg-sage text-primary font-bold font-nav-link text-nav-link uppercase border-r-[1.5px] border-primary whitespace-nowrap">
                 CLAIM CHECKER
             </button>
 <!-- Inactive Tabs -->
-<button data-tab="flagged" class="mon-tab px-8 py-4 text-primary hover:bg-surface-container-high transition-colors font-nav-link text-nav-link uppercase border-r-[1.5px] border-primary whitespace-nowrap">
+<button data-tab="flagged" role="tab" aria-selected="false" class="mon-tab px-8 py-4 text-primary hover:bg-surface-container-high transition-colors font-nav-link text-nav-link uppercase border-r-[1.5px] border-primary whitespace-nowrap">
                 FLAGGED STORIES
             </button>
-<button data-tab="overview" class="mon-tab px-8 py-4 text-primary hover:bg-surface-container-high transition-colors font-nav-link text-nav-link uppercase border-r-[1.5px] border-primary whitespace-nowrap">
+<button data-tab="overview" role="tab" aria-selected="false" class="mon-tab px-8 py-4 text-primary hover:bg-surface-container-high transition-colors font-nav-link text-nav-link uppercase border-r-[1.5px] border-primary whitespace-nowrap">
                 SYSTEM OVERVIEW
             </button>
 </div>
@@ -121,7 +128,7 @@
 <span class="font-label-mono text-label-mono uppercase text-on-surface-variant">AWAITING_INPUT</span>
 </div>
 <div class="relative group">
-<textarea id="mon-input" class="w-full min-h-[240px] bg-transparent border-[1.5px] border-primary p-6 font-body-md text-primary resize-y focus:outline-none focus:bg-surface-container-lowest transition-colors placeholder:font-label-mono placeholder:text-on-surface-variant" placeholder="&gt; PASTE URL OR RAW TEXT STRING HERE FOR ANALYSIS..."></textarea>
+<textarea id="mon-input" aria-label="Claim text or URL to analyse" class="w-full min-h-[240px] bg-transparent border-[1.5px] border-primary p-6 font-body-md text-primary resize-y focus:bg-surface-container-lowest transition-colors placeholder:font-label-mono placeholder:text-on-surface-variant" placeholder="&gt; PASTE URL OR RAW TEXT STRING HERE FOR ANALYSIS..."></textarea>
 <!-- Action Button Row -->
 <div class="flex border-[1.5px] border-t-0 border-primary bg-background">
 <div class="p-3 border-r-[1.5px] border-primary flex items-center justify-center w-14">
@@ -135,7 +142,7 @@
 </div>
 </section>
 <!-- Results Panel -->
-<section id="mon-results" class="mon-panel flex flex-col flex-1 mt-4 border-[1.5px] border-primary bg-surface-container-lowest relative overflow-hidden">
+<section id="mon-results" class="mon-panel flex flex-col flex-1 mt-4 border-[1.5px] border-primary bg-surface-container-lowest relative overflow-hidden" aria-live="polite" role="status">
 <!-- Decorative top bar -->
 <div class="h-2 w-full bg-secondary-container absolute top-0 left-0"></div>
 <div class="p-6 md:p-8 flex flex-col md:flex-row gap-8 items-start h-full pt-10">
@@ -143,28 +150,22 @@
 <div class="flex flex-col gap-6 min-w-[200px]">
 <div>
 <div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-1">VERDICT</div>
-<div class="font-nav-link text-nav-link font-bold text-4xl text-secondary-container uppercase leading-none tracking-tight" id="mon-verdict">DETECTED:<br/>FALSE</div>
+<div class="font-nav-link text-nav-link font-bold text-4xl text-secondary-container uppercase leading-none tracking-tight" id="mon-verdict">AWAITING<br/>SCAN</div>
 </div>
 <div class="w-full h-[1.5px] bg-primary my-2"></div>
 <div>
 <div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-[-10px]">CONFIDENCE</div>
-<div class="font-stat-number text-stat-number text-primary" id="mon-confidence">94<span class="text-4xl">%</span></div>
-</div>
-<div class="flex gap-2">
-<span class="px-2 py-1 bg-primary text-on-primary font-label-mono text-[10px] uppercase">SYNTACTIC</span>
-<span class="px-2 py-1 border-[1.5px] border-primary text-primary font-label-mono text-[10px] uppercase">SEMANTIC</span>
+<div class="font-stat-number text-stat-number text-primary" id="mon-confidence">—</div>
 </div>
 </div>
 <!-- Right: Detailed Analysis text -->
 <div class="flex-1 border-l-0 md:border-l-[1.5px] border-primary md:pl-8 pt-4 md:pt-0">
 <div class="flex justify-between items-center border-b-[1.5px] border-primary pb-2 mb-4">
 <span class="font-label-mono text-label-mono uppercase font-bold">ANALYSIS_LOG</span>
-<span class="font-label-mono text-label-mono uppercase text-on-surface-variant" id="mon-timestamp">T_STAMP: 14:02:55Z</span>
+<span class="font-label-mono text-label-mono uppercase text-on-surface-variant" id="mon-timestamp">T_STAMP: —</span>
 </div>
 <div id="mon-analysis" class="font-body-md text-primary leading-relaxed space-y-4">
-<p><span class="font-label-mono bg-surface-container-high px-1 mr-2">SYS.OUT</span> The core proposition conflicts with verified temporal data regarding the referenced event. Cross-referencing 4 primary Tier-1 node sources indicates a timeline divergence of approximately 48 hours.</p>
-<p><span class="font-label-mono bg-surface-container-high px-1 mr-2">IMG.CHK</span> Embedded media hashes flag against known manipulated databases (Ref: DB-77A). Artifacts detected near structural edges suggest generative fill intervention.</p>
-<p class="font-label-mono text-sm border-l-4 border-secondary-container pl-3 py-1 bg-surface-container-high">RECOMMENDATION: Flag for human review &amp; suppress algorithmic boosting.</p>
+<p class="font-label-mono text-label-mono uppercase text-on-surface-variant">Run a deep scan to populate this panel with a live verdict.</p>
 </div>
 </div>
 </div>
@@ -176,7 +177,7 @@
 <span class="font-label-mono text-label-mono uppercase text-on-surface-variant">LIVE_FEED</span>
 </div>
 <div id="flagged-list" class="flex flex-col w-full border-[1.5px] border-primary bg-surface-container-lowest">
-<p class="font-label-mono text-label-mono uppercase text-on-surface-variant p-8 text-center">LOADING_FEED...</p>
+<p class="font-label-mono text-label-mono uppercase text-on-surface-variant p-8 text-center">LOADING_FEED…</p>
 </div>
 </section>
 <!-- SYSTEM OVERVIEW Panel -->
@@ -217,7 +218,7 @@
 <span>Source Credibility Index</span>
 <span class="material-symbols-outlined text-[18px]">verified_user</span>
 </h3>
-<div class="font-label-mono text-label-mono mt-2 opacity-80">LIVE VOLUME METRICS</div>
+<div class="font-label-mono text-label-mono mt-2 opacity-80">SOURCE TIERS</div>
 </div>
 <!-- Tier List -->
 <div class="flex-1 overflow-y-auto">
@@ -228,10 +229,6 @@
 <span class="font-label-mono text-label-mono uppercase text-bg-sage font-bold">VERIFIED_AGENCY</span>
 </div>
 <div class="font-body-md text-on-surface-variant text-sm mb-4">Institutional grade sources, government feeds, primary databanks.</div>
-<div class="flex justify-between items-center bg-background border-[1.5px] border-primary p-2">
-<span class="font-label-mono text-label-mono uppercase">Vol_Processed</span>
-<span class="font-nav-link text-nav-link">1.2M</span>
-</div>
 </div>
 <!-- T2 Row -->
 <div class="p-6 border-b-[1.5px] border-primary group hover:bg-surface-container-high transition-colors cursor-default">
@@ -240,10 +237,6 @@
 <span class="font-label-mono text-label-mono uppercase text-primary font-bold">EST_MEDIA</span>
 </div>
 <div class="font-body-md text-on-surface-variant text-sm mb-4">Secondary reporting, established editorial boards, vetted syndicates.</div>
-<div class="flex justify-between items-center bg-background border-[1.5px] border-primary p-2">
-<span class="font-label-mono text-label-mono uppercase">Vol_Processed</span>
-<span class="font-nav-link text-nav-link">845K</span>
-</div>
 </div>
 <!-- T3 Row -->
 <div class="p-6 border-b-[1.5px] border-primary group hover:bg-surface-container-high transition-colors cursor-default bg-surface-container-highest">
@@ -252,10 +245,6 @@
 <span class="font-label-mono text-label-mono uppercase text-secondary-container font-bold">UGC_HIGH_RISK</span>
 </div>
 <div class="font-body-md text-on-surface-variant text-sm mb-4">Social feeds, unverified blogs, anonymous aggregators. Highest manipulation risk.</div>
-<div class="flex justify-between items-center bg-background border-[1.5px] border-secondary-container p-2">
-<span class="font-label-mono text-label-mono uppercase text-secondary-container">Vol_Processed</span>
-<span class="font-nav-link text-nav-link text-secondary-container">3.4M</span>
-</div>
 </div>
 <!-- Mini Sys Code Row at bottom of sidebar -->
 <div class="flex justify-between border-y-[1.5px] border-primary py-2 px-6 bg-surface-container-lowest mt-auto">
@@ -266,6 +255,16 @@
 </div>
 </div>
 </div>
+<!-- Footer -->
+<footer class="w-full px-padding-section py-4 flex flex-col md:flex-row justify-between items-center gap-4 bg-background border-t-[1.5px] border-primary mt-auto">
+<div class="font-nav-link text-nav-link font-medium text-primary">SYS_LOG: NETSENTRY_INDIA_V2.0 // PROVENANCE_VERIFIED</div>
+<nav class="flex gap-6 items-center">
+<a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4" href="/soon">DATA_POLICIES</a>
+<a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4" href="/docs">API_DOCS</a>
+<a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4" href="/monitoring">NODE_STATUS</a>
+<a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4" href="/soon">FEEDBACK</a>
+</nav>
+</footer>
 </main>
     <script src="assets/js/main.js"></script>
 </body></html>

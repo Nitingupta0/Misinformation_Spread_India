@@ -1,4 +1,3 @@
-import pytest
 from ml.eval.metrics import compute_metrics, _accuracy, _macro_f1, _mae, _expected_calibration_error
 
 def test_compute_metrics():
@@ -12,7 +11,7 @@ def test_compute_metrics():
         [0.1, 0.6, 0.3],
         [0.2, 0.6, 0.2],
     ]
-    
+
     metrics = compute_metrics(
         y_true_class=y_true,
         y_pred_class=y_pred,
@@ -22,7 +21,7 @@ def test_compute_metrics():
         n_classes=3,
         n_bins=10
     )
-    
+
     assert "accuracy" in metrics
     assert metrics["accuracy"] == 0.75 # 3/4 correct
     assert "macro_f1" in metrics

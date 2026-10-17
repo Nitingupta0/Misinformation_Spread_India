@@ -1,26 +1,27 @@
 <!DOCTYPE html>
 
-<html class="dark" lang="en"><head>
+<html class="light" lang="en"><head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>NetSentry | Public Site</title>
+<meta content="#f7f5ed" name="theme-color"/>
 <!-- Material Symbols -->
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
 <!-- Google Fonts -->
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link crossorigin="" href="https://cdn.tailwindcss.com" rel="preconnect"/>
+<link href="https://cdn.jsdelivr.net" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Oswald:wght@400;500;600;700&amp;family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
 <!-- Tailwind CSS -->
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js"></script>
 <script src="assets/js/tailwind-config.js"></script>
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
-<body class="bg-background text-on-background antialiased selection:bg-secondary-container selection:text-on-secondary-container min-h-screen flex flex-col">
-<header class="fixed top-0 w-full z-50 flex justify-between items-center px-padding-section h-16 bg-background border-b-[1.5px] border-primary transition-all duration-300">
+<body class="bg-background text-on-surface antialiased selection:bg-secondary-container selection:text-on-secondary-container min-h-screen flex flex-col">
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-padding-section h-16 bg-background border-b-[1.5px] border-primary transition-colors duration-300">
     <div class="flex items-center h-full">
-        <img src="assets/images/logo-icon-light.png" alt="NetSentry Logo" class="h-10 w-auto mr-3 object-contain drop-shadow-md" />
+        <img src="assets/images/logo-mark.svg" alt="NetSentry Logo" class="h-10 w-auto mr-3 object-contain drop-shadow-md" />
         <div class="font-nav-link text-nav-link font-bold tracking-tighter text-on-surface mr-8">NETSENTRY</div>
         <nav class="hidden md:flex h-full">
             <a class="h-full px-6 flex items-center font-nav-link text-nav-link uppercase bg-bg-sage text-primary font-bold border-l-[1.5px] border-primary transition-colors" href="/">CLAIMS</a>
@@ -34,7 +35,7 @@
             <span class="w-2 h-2 rounded-full bg-secondary-container animate-pulse"></span>
             <span id="api-status-text">LIVE_STATUS</span>
         </div>
-        <button id="menu-btn" class="md:hidden flex items-center justify-center h-full aspect-square border-[1.5px] border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150">
+        <button id="menu-btn" aria-label="Open navigation menu" aria-expanded="false" class="md:hidden flex items-center justify-center h-full aspect-square border-[1.5px] border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150">
             <span class="material-symbols-outlined" data-icon="menu">menu</span>
         </button>
     </div>
@@ -74,12 +75,12 @@
                         </p>
                     </div>
 
-                    <textarea class="w-full bg-transparent border-[1.5px] border-primary p-6 text-xl md:text-2xl font-body-md text-primary focus:outline-none focus:ring-0 focus:border-primary resize-none placeholder:text-primary/60 group-hover:border-surface group-hover:text-on-primary group-hover:placeholder:text-surface-variant transition-colors" id="claim-input" placeholder="Paste a claim, headline, or WhatsApp forward here..." rows="3"></textarea>
+                    <textarea class="w-full bg-transparent border-[1.5px] border-primary p-6 text-xl md:text-2xl font-body-md text-primary focus:border-primary resize-none placeholder:text-primary/60 group-hover:border-surface group-hover:text-on-primary group-hover:placeholder:text-surface-variant transition-colors" id="claim-input" name="claim" autocomplete="off" placeholder="Paste a claim, headline, or WhatsApp forward here..." rows="3"></textarea>
                     
                     <div class="flex flex-col md:flex-row justify-between items-center mt-6 gap-4">
                         <div class="w-full md:w-auto flex items-center border-[1.5px] border-primary bg-background px-4 py-3 group-hover:border-surface group-hover:bg-surface-variant/20 transition-colors relative">
-                            <label class="font-label-mono text-label-mono uppercase text-primary group-hover:text-surface whitespace-nowrap mr-2">Lang_Target</label>
-                            <select id="claim-lang" class="bg-transparent bg-none appearance-none font-label-mono text-label-mono text-center uppercase focus:outline-none focus:ring-0 border-none px-2 py-0 cursor-pointer text-primary group-hover:text-surface text-lg pr-8">
+                            <label class="font-label-mono text-label-mono uppercase text-primary group-hover:text-surface whitespace-nowrap mr-2" for="claim-lang">Lang_Target</label>
+                            <select id="claim-lang" name="lang" class="bg-background bg-none appearance-none font-label-mono text-label-mono text-center uppercase border-none px-2 py-0 cursor-pointer text-on-surface group-hover:text-surface text-lg pr-8">
                                 <option class="text-primary bg-surface text-center" value="en">ENGLISH_UK</option>
                                 <option class="text-primary bg-surface text-center" value="hi">HINDI_IN</option>
                                 <option class="text-primary bg-surface text-center" value="mr">MARATHI_IN</option>
@@ -100,10 +101,6 @@
 
             <div class="flex justify-between items-center w-full max-w-4xl mx-auto mt-4 pt-4">
                 <span class="font-label-mono text-label-mono uppercase opacity-70">SYS. VER 2.4</span>
-                <span class="font-label-mono text-label-mono uppercase text-bg-sage flex items-center gap-2">
-                    <span class="w-2 h-2 bg-bg-sage rounded-full animate-pulse"></span>
-                    ONLINE
-                </span>
             </div>
         </div>
     </div>
@@ -111,7 +108,7 @@
 
 <!-- Result Section -->
 <section id="result-section" class="border-b-[1.5px] border-primary hidden bg-surface-container-low">
-    <div class="px-padding-section py-12" id="result-container"></div>
+    <div class="px-padding-section py-12" id="result-container" aria-live="polite" role="status"></div>
 </section>
 <!-- Recently Processed Section -->
 <section class="border-b-[1.5px] border-primary">
@@ -125,12 +122,12 @@
 <div id="recent-list" class="grid grid-cols-1 md:grid-cols-3 divide-y-[1.5px] md:divide-y-0 md:divide-x-[1.5px] divide-primary bg-background">
 <!-- Card 1 -->
 <article class="group hover:bg-primary hover:text-on-primary transition-colors duration-300 flex flex-col h-full relative overflow-hidden">
-<div class="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-secondary-container opacity-0 scale-0 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300 ease-[cubic-bezier(0.85,0,0.15,1)] flex items-center justify-center">
+<div class="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-secondary-container opacity-0 scale-0 group-hover:opacity-100 group-hover:scale-100 transition duration-300 ease-[cubic-bezier(0.85,0,0.15,1)] flex items-center justify-center">
 <span class="material-symbols-outlined text-on-secondary-container text-sm" data-icon="arrow_forward">arrow_forward</span>
 </div>
 <div class="p-6 flex-grow border-b-[1.5px] border-primary group-hover:border-surface transition-colors">
 <div class="flex justify-between items-start mb-6">
-<span class="font-label-mono text-label-mono uppercase px-2 py-1 bg-error/10 text-error border-[1.5px] border-error group-hover:bg-error group-hover:text-on-error">LIKELY_FALSE</span>
+<span class="font-label-mono text-label-mono uppercase px-2 py-1 bg-error/10 text-error border-[1.5px] border-error group-hover:bg-error group-hover:text-on-error">FAKE</span>
 <span class="font-label-mono text-label-mono text-on-surface-variant group-hover:text-surface-variant">2H AGO</span>
 </div>
 <h3 class="font-headline-lg-mobile text-headline-lg-mobile md:text-[32px] md:leading-tight text-primary uppercase group-hover:text-on-primary mb-4">
@@ -146,7 +143,7 @@
 </article>
 <!-- Card 2 -->
 <article class="group hover:bg-primary hover:text-on-primary transition-colors duration-300 flex flex-col h-full relative overflow-hidden bg-bg-sage/10">
-<div class="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-secondary-container opacity-0 scale-0 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300 ease-[cubic-bezier(0.85,0,0.15,1)] flex items-center justify-center">
+<div class="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-secondary-container opacity-0 scale-0 group-hover:opacity-100 group-hover:scale-100 transition duration-300 ease-[cubic-bezier(0.85,0,0.15,1)] flex items-center justify-center">
 <span class="material-symbols-outlined text-on-secondary-container text-sm" data-icon="arrow_forward">arrow_forward</span>
 </div>
 <div class="p-6 flex-grow border-b-[1.5px] border-primary group-hover:border-surface transition-colors">
@@ -167,12 +164,12 @@
 </article>
 <!-- Card 3 -->
 <article class="group hover:bg-primary hover:text-on-primary transition-colors duration-300 flex flex-col h-full relative overflow-hidden">
-<div class="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-secondary-container opacity-0 scale-0 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300 ease-[cubic-bezier(0.85,0,0.15,1)] flex items-center justify-center">
+<div class="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-secondary-container opacity-0 scale-0 group-hover:opacity-100 group-hover:scale-100 transition duration-300 ease-[cubic-bezier(0.85,0,0.15,1)] flex items-center justify-center">
 <span class="material-symbols-outlined text-on-secondary-container text-sm" data-icon="arrow_forward">arrow_forward</span>
 </div>
 <div class="p-6 flex-grow border-b-[1.5px] border-primary group-hover:border-surface transition-colors">
 <div class="flex justify-between items-start mb-6">
-<span class="font-label-mono text-label-mono uppercase px-2 py-1 bg-outline/10 text-outline border-[1.5px] border-outline group-hover:bg-surface group-hover:text-primary">UNCLEAR</span>
+<span class="font-label-mono text-label-mono uppercase px-2 py-1 bg-outline/10 text-outline border-[1.5px] border-outline group-hover:bg-surface group-hover:text-primary">UNVERIFIED</span>
 <span class="font-label-mono text-label-mono text-on-surface-variant group-hover:text-surface-variant">12H AGO</span>
 </div>
 <h3 class="font-headline-lg-mobile text-headline-lg-mobile md:text-[32px] md:leading-tight text-primary uppercase group-hover:text-on-primary mb-4">
@@ -251,9 +248,9 @@
 </nav>
 </footer>
 <!-- FAB -->
-<button id="fab-search" class="fixed right-12 bottom-32 w-[72px] h-[72px] bg-primary text-on-primary rounded-full flex items-center justify-center z-50 group transition-transform hover:scale-105 active:scale-95 shadow-none border-[1.5px] border-primary">
+<button id="fab-search" aria-label="Focus the claim input" class="fixed right-12 bottom-32 w-[72px] h-[72px] bg-primary text-on-primary rounded-full flex items-center justify-center z-50 group transition-transform hover:scale-105 active:scale-95 shadow-none border-[1.5px] border-primary">
 <!-- Glow effect -->
-<div class="absolute inset-0 rounded-full bg-[radial-gradient(circle,theme(colors.bg-sage)_0%,transparent_70%)] opacity-0 group-hover:opacity-50 group-hover:bg-[radial-gradient(circle,theme(colors.secondary-container)_0%,transparent_70%)] transition-all duration-300 -z-10 scale-[1.5] blur-md"></div>
+<div class="absolute inset-0 rounded-full bg-[radial-gradient(circle,theme(colors.bg-sage)_0%,transparent_70%)] opacity-0 group-hover:opacity-50 group-hover:bg-[radial-gradient(circle,theme(colors.secondary-container)_0%,transparent_70%)] transition duration-300 -z-10 scale-[1.5] blur-md"></div>
 <span class="material-symbols-outlined text-3xl" data-icon="search">search</span>
 </button>
     <script src="assets/js/main.js"></script>

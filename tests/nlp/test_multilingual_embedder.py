@@ -1,7 +1,6 @@
 import pytest
-import asyncio
 from unittest.mock import patch, MagicMock
-from nlp.multilingual_embedder import embed_texts, get_model, _model_instance
+from nlp.multilingual_embedder import embed_texts, get_model
 
 @pytest.fixture(autouse=True)
 def reset_model_state():
@@ -21,13 +20,13 @@ async def test_embed_texts_empty_list():
 async def test_embed_texts_success(mock_st):
     # Mock the sentence transformer instance
     mock_instance = MagicMock()
-    
+
     # Needs to look like a numpy array with tolist()
     import numpy as np
     mock_instance.encode.return_value = np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]])
-    
+
     mock_st.return_value = mock_instance
-    
+
     res = await embed_texts(["hello", "world"])
     assert res is not None
     assert len(res) == 2
@@ -40,7 +39,7 @@ async def test_get_model_handles_exception(mock_st):
     # When loading fails, it returns None
     model = await get_model()
     assert model is None
-    
+
     res = await embed_texts(["test"])
     assert res is None
 
@@ -50,6 +49,6 @@ async def test_embed_texts_handles_encode_exception(mock_st):
     mock_instance = MagicMock()
     mock_instance.encode.side_effect = Exception("Encode failed")
     mock_st.return_value = mock_instance
-    
+
     res = await embed_texts(["test"])
     assert res is None

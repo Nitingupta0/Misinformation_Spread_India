@@ -1,5 +1,7 @@
 # NetSentry — Deep Analysis Report & Recommended Next Steps
 
+> **Historical analysis (2026-08-18):** The current supported frontend is the API-served vanilla `web/` implementation. Findings and recommendations are retained for traceability; live status is in `docs/progress.md`.
+
 > **Generated:** 2026-08-18
 > **Author:** DeepSeek V4 Flash (analysis agent)
 > **Scope:** Full-codebase deep analysis of the India Fake News Detection Platform
@@ -31,7 +33,7 @@
 1. **Research pipeline** — early virality forecasting from temporal diffusion graphs + coordinated amplification (CIB) detection on the PHEME dataset with leave-one-event-out (LOEO) evaluation.
 2. **Production platform** — a FastAPI backend with RAG-backed fact-checking (Qdrant + Groq), multilingual scoring across 9 Indian languages, a source-credibility tier system, a Streamlit dashboard, a React frontend, and IT Rules 2021 audit compliance.
 
-The codebase is **fully merged and validated**: 119 tests passing, all 8 migration phases signed off in `docs/progress.md`, and a follow-up Nitin feature merge completed (120 tests, 0 failures).
+The codebase is **fully merged and validated**: 119 tests passing (superseded — current: 400), all 8 migration phases signed off in `docs/progress.md`, and a follow-up Nitin feature merge completed (120 tests, 0 failures).
 
 **Overall assessment:** This is an unusually *defensive* and *well-architected* codebase for a capstone. Graceful degradation is everywhere — Postgres, Redis, Qdrant, Groq, and torch all fail-soft. The primary gap between *claims* and *reality* is the **ML layer**: live scoring uses hand-tuned heuristics, not the trained TGN/baseline models. The research ML and production scoring are not yet fully wired together.
 
@@ -53,7 +55,7 @@ The codebase is **fully merged and validated**: 119 tests passing, all 8 migrati
 | **Key services** | FastAPI, PostgreSQL (optional), Redis (optional), Qdrant (vector DB), Groq (LLM) |
 | **Datasets** | PHEME (5-event figshare release), Indian fact-checker feeds (30K+ target) |
 | **ML models** | `paraphrase-multilingual-MiniLM-L12-v2` (384-dim), TGN-style temporal encoder, centroid baseline |
-| **Test suite** | 119–120 pytest tests (0 failures) |
+| **Test suite** | 119–120 pytest tests at the time (0 failures; superseded — current: 400) |
 | **Docs** | `docs/approach.md` (research design), `docs/progress.md` (status), `docs/report.md` (testing) |
 
 ---
@@ -70,7 +72,7 @@ The codebase is **fully merged and validated**: 119 tests passing, all 8 migrati
                                             ▼
 ┌─────────────────────┐        ┌────────────────────────────────────┐
 │ RSS SOURCES         │        │        PIPELINE (pipeline.py)      │
-│ 33 sources, 4 tiers │───────►│ fetch_all_sources → deduplicate →  │
+│ 35 sources, 4 tiers │───────►│ fetch_all_sources → deduplicate →  │
 │ (fact-checkers,     │        │ annotate_language → detect → save  │
 │  mainstream, social)│        └───────────────┬────────────────────┘
 └─────────────────────┘                        │
@@ -125,13 +127,13 @@ The codebase is **fully merged and validated**: 119 tests passing, all 8 migrati
 ### 4.2 `config/sources.py` — Source Registry
 
 - **4-tier credibility system:**
-  - Tier 0: Fact-checkers (AltNews 0.97, BOOM 0.96, Factly 0.95, Vishvas 0.93, Fact Crescendo 0.94, Newschecker 0.93) — hard overrides
+  - Tier 0: Fact-checkers (AltNews 0.97, BOOM 0.96, Factly 0.95, Vishvas 0.93, Fact Crescendo 0.94, Newschecker 0.93) — hard overrides *(resolved 2026-10-16: Newschecker en/hi added to Tier-0, ingester FeedSource keys and TIER0 keys verified identical 14=14 both directions)*
   - Tier 1: High-credibility news (The Hindu 0.92, PTI 0.90, Indian Express 0.88, NDTV 0.82, ANI 0.80)
   - Tier 1.5: PIB Fact Check (0.78, government, signal-only)
   - Tier 2: Moderate/regional (Hindustan Times, TOI, Dainik Bhaskar, + bn/ta/te/mr/gu/pa regional papers)
   - Tier 3: Social/unverified (WhatsApp Forward 0.15, FB 0.20, Twitter 0.30)
 - Regional Tier-2 sources exist specifically to detect story **presence** and cross-source disagreement in weak-coverage languages.
-- 33 total sources, 22 with RSS feeds.
+- 35 total sources, 32 with RSS feeds.
 
 ### 4.3 `sources/fetcher.py` — RSS Ingestion
 
@@ -199,7 +201,7 @@ The codebase is **fully merged and validated**: 119 tests passing, all 8 migrati
 ### 4.10 `actors/` — Coordination Detection
 
 - **`traces.py`** — per-user behavioral traces: hashtags, URLs, domains, mentions, retweeted IDs, active hours.
-- **`cluster.py`** — sparse vectorize → cosine similarity → similarity edges → connected components → clusters with `suspicion_score` (`min(1.0, avg_sim × size_boost)`). Louvain is the documented upgrade path.
+- **`cluster.py`** — sparse vectorize → cosine similarity → similarity edges → connected components → clusters with `suspicion_score` (`min(1.0, avg_sim × size_boost)`). An opt-in Louvain path (`method="louvain"` via `nx.community.greedy_modularity_communities`) is also implemented.
 
 ### 4.11 `graph/` — Temporal Graph Infrastructure
 
@@ -276,7 +278,7 @@ POST /v1/check {text, lang?}
 Modified (24):
   README.MD, actors/cluster.py, actors/traces.py, api/main.py, api/serializers.py,
   config/settings.py, config/sources.py, dashboard/streamlit_app.py, docs/PLAN.md,
-  docs/progress.md, docs/skills2use.md, graph/builder.py, ml/data/loader.py,
+  docs/progress.md, graph/builder.py, ml/data/loader.py,
   ml/eval/loeo.py, ml/eval/virality.py, models/detector.py, pipeline.py,
   rag/backfill.py, rag/ingester.py, rag/knowledge_base.py, rag/rag_scorer.py,
   scripts/train_baseline.py, tests/conftest.py, tests/test_api.py,
@@ -286,10 +288,10 @@ Deleted (7):
   docs/TEAMMATES.md, docs/project_symbols.md, docs/schedule.md, docs/status.md,
   docs/steps.md, docs/todo.md
 
-Untracked (13+):
+Untracked (12+):
   .continue/, TEAMMATES.md (root), api/routes/stats.py, docs/deployment.md,
   docs/merge.md, docs/todos.md, frontend/, node_modules/, package-lock.json,
-  package.json, run.md, skills2use.md, web/
+  package.json, run.md, web/
 ```
 
 ### 7.2 Findings
@@ -297,7 +299,7 @@ Untracked (13+):
 - **`frontend/frontend/` and `web/web/` are duplicate nested copies** left over from the Nitin merge — dead weight, confusing, should be removed.
 - **`node_modules/`, `package.json`, `package-lock.json` are untracked** at repo root — likely a stray `npm install` ran in the wrong directory (there's already a `frontend/package.json`).
 - **`.coverage` (69 KB) and `coverage.xml` (168 KB) are tracked** — should be gitignored.
-- `configs/` was deleted during migration, but `ml/temporal/baseline.py` and `tgn.py` still reference `configs/default.yaml` → silently falls back to defaults (works, but stale).
+- `config/ml_default.yaml` exists and is loaded by `ml/temporal/baseline.py` and `tgn.py` (there is no `configs/default.yaml`); the early-window experiment config is therefore explicit, not a silent fallback.
 - **`docs/TEAMMATES.md` deleted but `TEAMMATES.md` recreated at root** — doc drift between the two.
 
 ---
@@ -322,7 +324,7 @@ Untracked (13+):
 | 🔴 High | **Live "TGNN score" is heuristic, not the trained TGN** — `TemporalInference` uses deterministic graph features (`0.35·rate + 0.40·cascade + 0.25·depth`). The trained TGN/baseline models are not wired into the production scorer. The dashboard label "TGNN Score" overstates what's running. | `ml/temporal/inference.py`, `dashboard/streamlit_app.py` |
 | 🔴 High | **No trained content classifier** — `ContentScorer` falls back to caps/exclamation heuristic when RAG has no match. TEAMMATES.md planned a logistic-regression linear probe on frozen embeddings; not yet built. | `models/detector.py`, `models/train_classifier.py` (planned) |
 | 🟠 Medium | **RAG verdict extraction is keyword heuristics** — `_FAKE_SIGNALS`/`_REAL_SIGNALS` default to "misleading"; real fact-checks may be miscategorized. | `rag/ingester.py` |
-| 🟠 Medium | **`configs/` deleted but still referenced** — `train_baseline.py`/`tgn.py` point to `configs/default.yaml` (falls back to defaults silently). | `ml/temporal/*.py`, `scripts/train_baseline.py` |
+| 🟠 Medium | **ML config resolved** — `config/ml_default.yaml` exists (no `configs/default.yaml`); `baseline.py`/`tgn.py` load it as the committed config. | `ml/temporal/*.py`, `scripts/train_baseline.py` |
 | 🟠 Medium | **Duplicate nested dirs** `frontend/frontend/`, `web/web/` + stray root `node_modules/`, `package*.json`. | repo root |
 | 🟠 Medium | **`requests`-based dashboard is synchronous** — Streamlit blocks on each `requests.get`; no connection pooling. Acceptable for a demo, not for scale. | `dashboard/streamlit_app.py` |
 | 🟡 Low | **`.coverage` and `coverage.xml` committed** (69 KB + 168 KB). | repo root |
@@ -330,7 +332,7 @@ Untracked (13+):
 | 🟡 Low | **Twitter/Telegram/WhatsApp are blind spots** (documented) — paid API / no API / India ban. Honest but limiting for live social coverage. | `sources/` |
 | 🟡 Low | **`extract_verdict` handles only EN/HI signals** — no Devanagari detection for other scripts in feed content. | `rag/ingester.py` |
 | 🟡 Low | **`SourceScorer` normalizes by item count, not weighted** — `sum(cred)/len(items)` ignores that items may come from duplicate sources. | `models/detector.py` |
-| 🟡 Low | **CIB detection uses connected components, not Louvain** — documented as Phase 0 baseline; Louvain upgrade path defined but unimplemented. | `actors/cluster.py` |
+| 🟡 Low | **CIB detection uses connected components by default (Louvain resolved)** — connected components remain the deterministic default (Phase 0 baseline); an opt-in Louvain path (`method="louvain"`) is implemented. | `actors/cluster.py` |
 | 🟡 Low | **Groq prompt sends full claim but caps context at 300 chars/doc** — long fact-checks may lose signal in band-2. | `rag/rag_scorer.py` |
 
 ---
@@ -356,23 +358,23 @@ Untracked (13+):
 
 ### Phase C — Hardening (as time permits)
 
-9. **Restore `configs/default.yaml`** or update `ml/temporal/*.py` defaults so early-window config is explicit again.
-10. **Implement Louvain** in `actors/cluster.py` to replace connected components (networkx is already a dependency).
+9. ~~**Restore `configs/default.yaml`**~~ — DONE: `config/ml_default.yaml` exists and `ml/temporal/*.py` loads it explicitly (there is no `configs/default.yaml`).
+10. ~~**Implement Louvain**~~ — DONE: `actors/cluster.py` supports `method="louvain"` (weighted greedy modularity) while connected components remain the default.
 11. **Add MuRIL embeddings** as an optional path for Hindi/code-mixed (Phase 4 in approach.md).
 12. **Add a benchmark script** comparing the live heuristic scorer vs. the research TGN on a held-out PHEME subset — gives evidence for the report/viva.
 
 ### Phase D — Delivery Polish
 
-13. **Dockerize** the full stack (FastAPI + Qdrant + Postgres + Redis) so the viva demo is reproducible with one command.
+13. ~~**Dockerize** the full stack~~ — DONE: `Dockerfile` + `docker-compose.yml` ship a one-command demo (FastAPI + Qdrant + Postgres + Redis).
 14. **Verify the React frontend** (`npm run build` regenerates `frontend/dist`) and confirm `/` and `/evaluator` serve correctly.
 15. **Document the demo script** in `docs/deployment.md` — a single "run from a clean machine" path.
-16. **Update README** with the current state (119 tests, feature list, known limitations) so it matches the codebase.
+16. **Update README** with the current state (400 tests, feature list, known limitations) so it matches the codebase.
 
 ---
 
 ## 11. Skill/MCP Utilization Map
 
-Per `skills2use.md`, the following tools map to the recommended work:
+The following tools map to the recommended work:
 
 | Task | Skill / MCP | Why |
 |---|---|---|
@@ -394,7 +396,6 @@ Per `skills2use.md`, the following tools map to the recommended work:
 ├── run.py                 ← main entry point (FastAPI + optional pipeline)
 ├── pipeline.py            ← scoring pipeline orchestrator
 ├── run.md                 ← detailed execution guide
-├── skills2use.md          ← agent toolkit reference
 ├── TEAMMATES.md           ← team task assignments
 ├── pyproject.toml / requirements.txt / pytest.ini / .env.example
 ├── api/                   ← FastAPI routes, middleware, serializers
@@ -411,7 +412,7 @@ Per `skills2use.md`, the following tools map to the recommended work:
 ├── rag/                   ← RAG scorer, knowledge base, ingester, backfill
 ├── scripts/               ← CLI entry points (cache, training)
 ├── sources/               ← data source monitors (Twitter, Telegram, RSS)
-├── tests/                 ← full pytest suite (119 tests)
+├── tests/                 ← full pytest suite (119 tests; superseded — current: 400)
 ├── data/                  ← datasets, cache, metrics (gitignored)
 ├── deploy/                ← deployment configs
 ├── frontend/              ← React + Vite static site (built to dist/)

@@ -6,8 +6,8 @@ A unified early-warning system for misinformation cascades, combining temporal g
 
 The codebase is fully unified. The legacy research pipeline (`src/netsentry`) has been merged into the production platform and deleted. All code now lives in the project root.
 
-- **Test suite:** 311 passed, 0 failed
-- **Runtime:** API server, vanilla HTML/JS frontend, and ML training entrypoints all validated
+- **Test suite:** 400 passed, 0 failed (12 non-failing external-service compatibility/deprecation warnings)
+- **Runtime:** API server, canonical vanilla frontend assets, and research modules validate locally; the Docker daemon is reachable and the Compose configuration validates
 - **API fields:** `tgnn_score`, `virality_score`, `cib_detected` are populated in live responses
 - **Deep analysis:** see `docs/report_deepseek.md` for a full component-by-component review and recommended next steps
 
@@ -23,7 +23,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 - FastAPI backend with `/v1/check` (live claim verification), `/v1/stories/top`, and `/v1/stats`
 - Vanilla HTML/JS frontend (`/` landing page, `/evaluator` debug view, `/monitoring` dashboard) served directly by the API
 - Multilingual claim ingestion and content scoring (English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, code-mixed)
-- RAG-backed retrieval using 1,600+ fact-check articles from Indian fact-checkers
+- RAG-backed retrieval using 22,962 fact-check vectors (verified 2026-10-16) from Indian fact-checkers
 - Demo-mode startup for offline evaluation
 
 ## Repository Layout
@@ -55,7 +55,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 ├── rag/                   ← RAG scorer, knowledge base, ingester, backfill
 ├── scripts/               ← CLI entry points (cache, training, coordination)
 ├── sources/               ← data source monitors (Twitter, Telegram, RSS)
-├── tests/                 ← full pytest suite (311 tests)
+├── tests/                 ← full pytest suite (400 tests)
 │   ├── blackbox/          ← API boundary tests
 │   ├── integration/       ← orchestration + batch tests
 │   ├── ml/                ← ML module tests
@@ -67,7 +67,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 └── docs/                  ← research docs, reports, planning artifacts
     ├── AGENTS.md          ← agent instructions
     ├── approach.md        ← research design & system approach
-    ├── PLAN.md            ← completed master merge plan
+    ├── PLAN.md            ← active v2 improvement roadmap
     ├── progress.md        ← progress tracker
     ├── deployment.md      ← deployment & services guide
     ├── report_deepseek.md ← deep analysis report & next steps
@@ -92,7 +92,7 @@ For the temporal GNN path, also install PyTorch and PyG:
 
 ```powershell
 pip install torch --index-url https://download.pytorch.org/whl/cu121
-pip install torch-geometric torch-scatter torch-sparse -f https://data.pyg.org/whl/torch-2.x.x+cu121.html
+pip install torch-geometric torch-scatter torch-sparse -f https://data.pyg.org/whl/torch-2.5.0+cu121.html
 ```
 
 ## Data
@@ -159,10 +159,10 @@ python scripts\train_tgn.py
 Documented design decisions and current gaps (full analysis in `docs/report_deepseek.md`):
 
 - **Live temporal scores are heuristic** — the `tgnn_score`/`virality_score` fields come from deterministic graph features (`ml/temporal/inference.py`), not the trained TGN. The research TGN/baseline training paths exist but are not wired into live scoring. The dashboard therefore labels this signal "Temporal Risk" (B-1b honesty decision) rather than "TGNN Score".
-- **No trained content classifier yet** — `ContentScorer` falls back to a caps/exclamation heuristic when RAG has no signal.
+- **Content classifier** — English-trained logistic regression on `paraphrase-multilingual-MiniLM-L12-v2` embeddings (`GonzaloA/fake_news`, ~40K rows) wired into `ContentScorer` between the Tier-0 fallback and the caps/exclamation heuristic. Non-English support comes from the multilingual embedder's cross-lingual transfer; the caps/exclamation heuristic remains only as a last resort when the artifact is absent.
 - **RAG verdicts** are extracted with keyword heuristics at ingest time; a more accurate extractor is a planned improvement.
 - **Data-source blind spots** — WhatsApp has no public API, Twitter/X API is paid, and Telegram is blocked in India (monitors are built but not live).
-- **Weak-language honesty** — verdicts in Tamil, Marathi, Gujarati, and Punjabi carry reduced confidence and a public `coverage_warning`; they are never presented as falsely confident.
+- **Weak-language honesty** - verdicts in Tamil, Telugu, Bengali, Marathi, Gujarati, and Punjabi carry reduced confidence and a public `coverage_warning`; they are never presented as falsely confident.
 
 ## Agent Workflow
 

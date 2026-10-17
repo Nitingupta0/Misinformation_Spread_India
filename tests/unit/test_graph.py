@@ -2,7 +2,6 @@
 Unit tests for graph.builder and graph.adapters modules.
 """
 
-import pytest
 from graph import builder, adapters
 
 

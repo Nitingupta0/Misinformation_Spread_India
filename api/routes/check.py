@@ -114,7 +114,7 @@ async def check_claim(
         from sources.fetcher import NewsItem
     except Exception as exc:
         logger.error("Pipeline unavailable: %s", exc)
-        raise HTTPException(status_code=503, detail="Detection pipeline unavailable")
+        raise HTTPException(status_code=503, detail="Detection pipeline unavailable") from exc
 
     item_id = hashlib.sha256(f"check:{body.text}".encode()).hexdigest()[:16]
     item = NewsItem(
@@ -134,11 +134,16 @@ async def check_claim(
         result = await process_item(item)
     except Exception as exc:
         logger.error("check_claim detection failed: %s", exc)
-        raise HTTPException(status_code=503, detail="Detection temporarily unavailable")
+        raise HTTPException(status_code=503, detail="Detection temporarily unavailable") from exc
 
     # strict is a request-level mode (works without debug); heuristic/threshold
     # are evaluator what-if tools that require debug=true.
     if strict or (debug and (heuristic or threshold is not None)):
         result = _apply_debug_overrides(result, heuristic, threshold, strict)
 
-    return to_public_dict(result, item.language, debug=debug)
+    return to_public_dict(
+        result,
+        item.language,
+        debug=debug,
+        coverage=item.rag_language_coverage,
+    )

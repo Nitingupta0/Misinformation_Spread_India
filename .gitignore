@@ -26,6 +26,8 @@ pip-wheel-metadata/
 .coverage.*
 htmlcov/
 coverage.xml
+# scripts/qa probes write a findings file next to themselves
+scripts/qa/*_results.json
 .tox/
 .nox/
 
@@ -39,6 +41,9 @@ data/*
 !data/processed/
 data/processed/*
 !data/processed/baseline_metrics.json
+!data/processed/temporal_benchmark.json
+!data/processed/content_classifier_metrics.json
+!data/processed/virality_benchmark.json
 data/pheme/
 qdrant_data/
 *.tar
@@ -47,9 +52,11 @@ qdrant_data/
 *.zip
 *.pkl
 *.pickle
-models/trained/
+models/trained/*
+!models/trained/virality_logistic.joblib
 
 # Logs and temporary files
+logs/
 *.log
 *.tmp
 tmp/
@@ -68,3 +75,14 @@ desktop.ini
 
 # Frontend dependencies
 node_modules/
+
+# Node/V8 heap dumps (multi-hundred-MB debug artifacts; never commit these)
+*.heapsnapshot
+graphify-out/cache/
+
+# Local agent/editor tool state (per-machine, not project source)
+.agents/
+.commandcode/
+.continue/
+.freebuff/
+.planning/

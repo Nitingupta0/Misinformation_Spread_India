@@ -4,7 +4,6 @@ Validates module imports, package structure, and repository integrity.
 """
 
 import importlib
-import os
 from pathlib import Path
 
 import pytest

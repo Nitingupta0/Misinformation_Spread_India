@@ -29,7 +29,6 @@ import logging
 import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Optional
 
 import aiohttp
 import feedparser
@@ -199,7 +198,7 @@ async def upsert_items(
                 "ingested_at": it.ingested_at,
             },
         )
-        for it, vec in zip(items, vectors)
+        for it, vec in zip(items, vectors, strict=False)
     ]
 
     try:
@@ -207,9 +206,8 @@ async def upsert_items(
         if result.status == UpdateStatus.COMPLETED:
             logger.info("Upserted %d points into Qdrant", len(points))
             return len(points)
-        else:
-            logger.warning("Qdrant upsert status: %s", result.status)
-            return 0
+        logger.warning("Qdrant upsert status: %s", result.status)
+        return 0
     except Exception as exc:
         logger.error("Qdrant upsert failed: %s", exc)
         return 0
