@@ -299,7 +299,8 @@ Standing rules: best-fit skills/MCP, 95%+ confidence or ask, step todos, section
   frontend checks are served by FastAPI `TestClient` + the live static-page assertions U23-U27 instead.
 - [x] O-9 Docs: §O above + a new `§O Defect fixes + app/UX hardening (2026-10-17, arpan)` section in
   `docs/progress.md` (section-only appends; no rewrites).
-- [ ] O-10 Commit + push to `arpan`; confirm CI green.
+- [x] O-10 Commit + push to `arpan`; confirm CI green. Committed as `0293dfe` (16 files, +410/−112)
+  and pushed `3bed91a..0293dfe` to `origin/arpan`.
 
 ## Changelog
 
