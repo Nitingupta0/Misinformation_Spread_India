@@ -13,6 +13,7 @@ from rag.backfill import (
     strip_html,
     verdict_from_wp_categories,
 )
+from rag.ingester import FactCheckItem
 
 
 class _FakeResp:
@@ -43,6 +44,24 @@ def _wp_source() -> BackfillSource:
     return BackfillSource(
         "test", "Test Source", "en", 0.9, 0,
         wp_api_url="https://example.com/wp-json/wp/v2/posts",
+    )
+
+
+def _wp_item(item_id: str) -> FactCheckItem:
+    """A real item — production fetch_wp_page always returns FactCheckItems."""
+    return FactCheckItem(
+        id=item_id,
+        title="A headline",
+        content="Body text",
+        url=f"https://example.com/{item_id}",
+        source_key="test",
+        source_name="Test Source",
+        verdict="fake",
+        language="en",
+        rag_language_coverage="strong",
+        credibility=0.9,
+        tier=0,
+        date="2026-01-01T00:00:00",
     )
 
 
@@ -122,7 +141,7 @@ async def test_backfill_source_wp_upserts_and_checkpoints(monkeypatch, tmp_path:
 
     async def fake_fetch_wp_page(session, src, page, per_page=100):
         fetched_pages.append(page)
-        return ([object()], 1)  # one page, one item
+        return ([_wp_item("first")], 1)  # one page, one item
 
     async def fake_upsert(qdrant, model, items):
         return len(items)
@@ -136,6 +155,39 @@ async def test_backfill_source_wp_upserts_and_checkpoints(monkeypatch, tmp_path:
     )
     assert count == 1
     assert fetched_pages == [1]
+    assert checkpoint["test"] == 1
+
+
+@pytest.mark.asyncio
+async def test_backfill_source_wp_stops_when_pagination_repeats(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """A page of entirely already-seen items means the API is not advancing.
+
+    The WP branch has no consecutive-empty counter (unlike RSS), so without the
+    guard the walk re-upserts the same page until max_pages runs out. This locks
+    the behaviour added with the origin/main ingestion work.
+    """
+    monkeypatch.setattr("rag.backfill.CHECKPOINT_PATH", tmp_path / "ck.json")
+    fetched_pages: list[int] = []
+    repeated = _wp_item("repeat")
+
+    async def fake_fetch_wp_page(session, src, page, per_page=100):
+        fetched_pages.append(page)
+        return ([repeated], 99)  # claims 99 pages but never advances
+
+    async def fake_upsert(qdrant, model, items):
+        return len(items)
+
+    monkeypatch.setattr("rag.backfill.fetch_wp_page", fake_fetch_wp_page)
+    monkeypatch.setattr("rag.backfill.upsert_items", fake_upsert)
+
+    checkpoint: dict = {}
+    count = await backfill_source(
+        None, None, None, _wp_source(), checkpoint, max_pages=5, delay=0
+    )
+    assert count == 1
+    assert fetched_pages == [1, 2]  # page 2 is entirely seen -> stop
     assert checkpoint["test"] == 1
 
 
