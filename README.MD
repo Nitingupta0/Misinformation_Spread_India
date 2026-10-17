@@ -162,7 +162,7 @@ Documented design decisions and current gaps (full analysis in `docs/report_deep
 - **Content classifier** — English-trained logistic regression on `paraphrase-multilingual-MiniLM-L12-v2` embeddings (`GonzaloA/fake_news`, ~40K rows) wired into `ContentScorer` between the Tier-0 fallback and the caps/exclamation heuristic. Non-English support comes from the multilingual embedder's cross-lingual transfer; the caps/exclamation heuristic remains only as a last resort when the artifact is absent.
 - **RAG verdicts** are extracted with keyword heuristics at ingest time; a more accurate extractor is a planned improvement.
 - **Data-source blind spots** — WhatsApp has no public API, Twitter/X API is paid, and Telegram is blocked in India (monitors are built but not live).
-- **Weak-language honesty** — verdicts in Tamil, Marathi, Gujarati, and Punjabi carry reduced confidence and a public `coverage_warning`; they are never presented as falsely confident.
+- **Weak-language honesty** - verdicts in Tamil, Telugu, Bengali, Marathi, Gujarati, and Punjabi carry reduced confidence and a public `coverage_warning`; they are never presented as falsely confident.
 
 ## Agent Workflow
 

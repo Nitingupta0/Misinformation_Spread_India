@@ -266,7 +266,7 @@ Standing rules: best-fit skills/MCP, 95%+ confidence or ask, step todos, section
 - [x] O-1 Diagnosis (skill: `diagnosing-bugs` — root cause before any fix):
   - [x] O-1a **Marathi misdetected as Hindi.** `nlp/language_detector.py:74-91` returns `"hi"` for ANY Devanagari text and does so BEFORE the hint is consulted (the hint is only read at step 3, line 98). Devanagari is shared by Hindi and Marathi (acknowledged in the line-23 comment), so an explicit `lang="mr"` is silently discarded and hint-less Marathi is mislabelled. Test gap: `tests/unit/test_nlp.py` + `tests/test_pipeline.py` cover Hindi/Bengali/Tamil/Telugu/Gujarati/Punjabi script detection but contain **no Marathi case**.
   - [x] O-1b **Tamil (and bn/te/gu) get no `coverage_warning`.** `LANG_COVERAGE_MAP["ta"]="partial"` (`config/settings.py:108`), but `_COVERAGE_WARNINGS` (`api/serializers.py:29-38`) defines only `weak`/`none` → `partial` maps to `None`. This contradicts `api/routes/check.py:7` ("a Tamil claim automatically receives its weak-coverage warning") and `api/main.py:66` (lists Tamil/Gujarati/Punjabi as warning languages).
-- [x] O-2 Red-capable regression loop (tests written first and watched fail). Command: `pytest tests/unit/test_nlp.py tests/unit/test_serializers.py tests/test_api.py -q -o addopts=""` → **6 failed / 66 passed** (exit 1). Failures were exactly the new tests: `test_marathi_text`, `test_marathi_hint_wins_over_ambiguous_devanagari`, `test_marathi_coverage_is_weak`, `test_coverage_warning_set_for_partial_coverage`, `test_check_tamil_claim_gets_coverage_warning`, `test_check_marathi_claim_detected_as_marathi` (that one asserted `'hi' == 'mr'`). Two guard tests (`test_ambiguous_devanagari_without_hint_defaults_to_hindi`, `test_hindi_hint_still_hindi`) passed both before and after. 8 regression tests added across the 3 files.
+- [x] O-2 Red-capable regression loop (tests written first and watched fail). Command: `pytest tests/unit/test_nlp.py tests/unit/test_serializers.py tests/test_api.py -q -o addopts=""` → **6 failed / 66 passed** (exit 1). Failures were exactly the new tests: `test_marathi_text`, `test_marathi_hint_wins_over_ambiguous_devanagari`, `test_marathi_coverage_is_weak`, `test_coverage_warning_set_for_partial_coverage`, `test_check_tamil_claim_gets_coverage_warning`, `test_check_marathi_claim_detected_as_marathi` (that one asserted `'hi' == 'mr'`). Two guard tests (`test_ambiguous_devanagari_without_hint_defaults_to_hindi`, `test_hindi_hint_still_hindi`) passed both before and after. 15 regression tests added across the 3 files.
 - [x] O-3 Fixed `nlp/language_detector.py`: added `_MARATHI_CHAR_RE` (ळ U+0933) + `_MARATHI_MARKERS` (आहे/आहेत/आणि/मध्ये/नाही/साठी/झाले/त्यांनी/यांनी/प्रमाणे/करून/च्या/होणार/असल्याचा) + `_is_marathi(text)` (ळ, or ≥2 markers). Devanagari is now resolved as: Marathi-only evidence first, then an explicit `hi`/`mr` hint, then Hindi. `होते/होता/होती` were deliberately excluded (valid Hindi too).
 - [x] O-4 Fixed the coverage-warning gap: added a softer `partial` entry to `_COVERAGE_WARNINGS` in `api/serializers.py` (Tamil/Bengali/Telugu/Gujarati) and updated the module docstring rule to `partial/weak/none`. Message-only — no confidence change (partial keeps its 0.90 multiplier).
 - [x] O-4b Loop now GREEN: same command → **72 passed** (was 6 failed / 66 passed). No `[DEBUG-…]` instrumentation was ever added, so nothing to clean up.
@@ -301,6 +301,88 @@ Standing rules: best-fit skills/MCP, 95%+ confidence or ask, step todos, section
   `docs/progress.md` (section-only appends; no rewrites).
 - [x] O-10 Commit + push to `arpan`; confirm CI green. Committed as `0293dfe` (16 files, +410/−112)
   and pushed `3bed91a..0293dfe` to `origin/arpan`.
+
+## P — Pre-merge analysis, CI/CD hardening + app-specific gates (2026-10-17)
+
+Instruction this round: run another analysis pass first; if it finds nothing, commit and push to
+`arpan`; update CI/CD *before* committing and make it more intense and specialised to this app so it
+catches even small errors and issues; report once CI is green. Dark mode explicitly parked.
+
+- [x] P-1 Two-axis `code-review` of the §O delta (`git diff 3bed91a...HEAD`, 16 files, +411/−112,
+  commits `0293dfe` + `154d7bb`), run as two parallel sub-agents (Standards + Spec) so neither pollutes
+  the other's context.
+  - Standards axis, 1 real bug: `_DEVANAGARI_TOKEN_RE` = `[\u0900-\u097F]+` also swallows U+0964
+    (danda) and U+0965 (double danda), which sit *inside* that block, so a sentence-final `आहे।`
+    tokenised as the single token `आहे।`, missed the Marathi marker and fell through to the `hi`
+    default. Verified directly: ASCII `.` → `mr`, danda → `hi`. Fixed by excluding U+0964/U+0965 from
+    the character class.
+  - Standards axis, 1 falsified claim: `updateHealthStatus` cannot clobber `/soon`'s `IN_DEV`
+    placeholder, because `soon.html` never loads `main.js` (it ships only the CDN + config scripts).
+    No edit made; the invariant is now locked by `tests/test_frontend_static.py` instead.
+  - Spec axis, 11 findings. Triage: 4 real (the `es` option, two surviving focus-ring suppressors,
+    the `STORIES_TRACKED` caption), 1 falsified (`#claims-scanned` *is* filled on load — `initMonitoring`
+    calls `void loadFlaggedStories()` unconditionally), 4 were documentation/traceability gaps against
+    the §O-1b/§O-4 wording (fixed in this section rather than in code), 2 were doc precision.
+- [x] P-2 Danda regression test added to `tests/unit/test_nlp.py::TestDetectLanguage` (`… आहे।` → `mr`),
+  and the now-misleading comment on the ASCII-dot sibling test corrected — the Standards axis had
+  noted that only the ASCII full stop was covered.
+- [x] P-3 `web/monitoring.html`: `value="es"` removed — Spanish is absent from `LANG_COVERAGE_MAP`, so
+  the UI implied support while silently imposing the `none` multiplier and the "no fact-checker
+  coverage" warning. The option set is now the eight graded languages (en/hi/ta/te/bn/mr/gu/pa).
+  `focus:ring-0` on `#mon-lang` and `focus:outline-none` on `#mon-input` deleted, so the global
+  `:focus-visible { outline: 3px solid #d9893b; }` actually applies — the §O-7 accessibility claim is
+  now true rather than aspirational. Caption corrected `STORIES_TRACKED` → `STORIES_IN_VIEW`, because
+  the number is the current `/v1/stories/top?n=` view size, not a lifetime total.
+- [x] P-4 The two QA harnesses are committed as `scripts/qa/ns_testset2.py` and
+  `scripts/qa/probe_lang.py`, so the §O "28/28 unseen" evidence is reproducible instead of living in
+  `%TEMP%`. Both carry a header stating they need the live stack and are deliberately not run in CI
+  (no live stack there); `scripts/qa/*_results.json` is gitignored. U23 follows the new caption, and
+  `probe_lang.py` no longer hardcodes an absolute Windows path (it derives the repo root from
+  `__file__`).
+- [x] P-5 New `tests/test_frontend_static.py` — 36 app-specific static-contract tests that need no
+  server, no network and no JS engine: every local asset reference resolves on disk, ids are unique per
+  page, every `label[for]` has a target, every icon-only button carries `aria-label`, all 37 ids
+  `main.js` looks up exist somewhere, pages opt into the light palette, no page uses a `dark:` utility
+  while `tailwind-config.js` defines no `darkMode`, no page suppresses the focus ring, every
+  `#mon-lang` option is a graded language, and `/soon` stays a standalone placeholder. This file alone
+  would have caught all three P-3 fixes.
+- [x] P-6 Ruff widened from `["E4","E7","E9","F"]` to
+  `["E4","E7","E9","F","W","B","C4","RET","SIM","S","RUF100"]` with a documented ignore list (`E402`,
+  `B008`, `S101`, `S104`, `S301`, `S310`, `S311`, `S603` — each with an inline reason). Sweep: 13
+  `B905` + 43 other autofixes + 1 `SIM117`, then 30 hand edits — `B904` `raise … from exc`/`from None`
+  in `check.py`/`stories.py`/`virality.py`/`run_supervised.py`; `S110`/`SIM105` bare
+  `try/except/pass` replaced with `contextlib.suppress` or a `logger.debug`
+  (`audit_log.py`, `redis_cache.py`, `knowledge_base.py`, `fetcher.py`, `run_supervised.py`); `SIM115`
+  bare `open()` wrapped in `mt_batch.py`/`mt_probe.py`; plus `C416`, `B007`, `C408` in tests/scripts.
+  The `strict=False` the `B905` autofix inserted was kept everywhere except `ml/eval/metrics.py`, where
+  all 7 sites became `strict=True` (predictions vs labels — a length mismatch there is unambiguously a
+  bug). `uvx ruff@0.17.0 check .` → `All checks passed!`.
+- [x] P-7 CI/CD rebuilt as six gated jobs in `.github/workflows/ci.yml`, cheapest-first, every job
+  depending on `lint`: `lint` (ruff) → `syntax` (`compileall` over `$APP_SOURCES`) · `security`
+  (`uvx --python 3.11 bandit@1.8.6` at medium severity and above; `B104`/`B301`/`B403` skipped with
+  comments explaining why) · `frontend` (`node --check` on both browser scripts + the static-contract
+  tests, installing only pytest because that file needs no application dependencies) · `test` (3.11 and
+  3.12, smoke run, then the full suite with the 60% gate, `--cov-report=xml`, codecov, now also
+  `--strict-markers` so a typo'd marker fails instead of silently deselecting a test) · `docker` (build,
+  `docker compose config`, then the image is asked to `compileall` its own baked source and to prove all
+  seven frontend assets exist). One workflow-level `APP_SOURCES` env keeps the three source-scanning
+  gates in step, and `tests/test_ci_workflow.py` grew 9 tests locking the whole thing in — including one
+  that fails if an `APP_SOURCES` entry stops existing in the repo. Bandit context: 11 findings before
+  the lint sweep, all reviewed benign (`B301`/`B403` are pickle on self-trained artefacts, `B104` is the
+  container's required `0.0.0.0` bind); after the sweep only two Low `B101` asserts remain, which is why
+  the gate sits at medium severity.
+- [x] P-8 Doc precision: `README.MD:165` "weak-language honesty" now names Tamil, Telugu, Bengali,
+  Marathi, Gujarati *and* Punjabi (it under-reported the warning set), and §O-2's "8 regression tests"
+  is corrected to 15.
+- [x] P-9 Verification: `uvx ruff@0.17.0 check .` clean; **461 passed, 0 failed** (276 + 165 + 20) with
+  combined coverage **65.16%** (3892 stmts / 1356 missed) against the 60% gate. The three-way split is
+  the documented workaround for the intermittent Windows `0xC0000409` native crash on single-process
+  coverage runs. Focused run: `pytest tests/test_ci_workflow.py tests/test_frontend_static.py
+  tests/quality -q` → 120 passed.
+- [x] P-10 Docs: this §P plus a `§P` section in `docs/progress.md` (section-only edits, no rewrites).
+- [ ] P-11 Commit + push to `arpan`; confirm the CI run is green.
+- [ ] P-12 Parked by explicit user instruction: dark mode. `tailwind-config.js` still defines a single
+  light palette and no `darkMode` key; a real dark theme is separate design work.
 
 ## Changelog
 
