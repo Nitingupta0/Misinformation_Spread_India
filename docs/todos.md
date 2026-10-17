@@ -239,7 +239,7 @@ Standing rules: best-fit skills/MCP, 95%+ confidence or ask, step todos, section
 - [x] L-1 Root cause: CI Lint (ruff) red on three consecutive pushes (73b0ec8 J-6, 6cf8a2c, 9a3dc65). Repo-wide lint had not been run before those pushes, so it had been failing since J-6. 5 errors in 3 files: `ml/temporal/tgn.py:161` F401 unused `math`; `scripts/mt_batch.py:2` E401 multiple imports + `:3` F401 unused `Path`; `scripts/mt_probe.py:2` E401 multiple imports + `:2` F401 unused `sys`.
 - [x] L-2 Fix: `uvx ruff@0.17.0 check . --fix` → 5 fixed, 0 remaining; re-check → `All checks passed!` (ruff 0.17.0 matches the CI pin). Verified safe: `py_compile` clean on all 3 files, `tests/ml/test_tgn_model.py` + `tests/test_script_entrypoints.py` → 10 passed.
 - [x] L-3 Docs: this §L section + progress.md header status note.
-- [ ] L-4 Commit + push to `arpan`; confirm the Lint job is green via `gh run list`.
+- [x] L-4 Commit + push to `arpan`; confirm the Lint job is green via `gh run list`. (Committed `41efa8c`, pushed `9a3dc65..41efa8c`; run 39005090729 = completed/success in 1m29s — all jobs ✓.)
 
 ## Changelog
 
