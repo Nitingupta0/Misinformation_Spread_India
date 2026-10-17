@@ -92,7 +92,10 @@ jobs:
         # stdlib LANG_COVERAGE_MAP, so it needs no application dependencies.
         run: uv pip install pytest
       - name: DOM, asset and a11y contract tests
-        run: .venv/bin/python -m pytest tests/test_frontend_static.py -q -o addopts=""
+        # --noconftest: tests/conftest.py imports the whole application stack and
+        # installs an autouse embedder fixture, which would drag torch into this
+        # otherwise dependency-free job. The contract tests use no fixtures.
+        run: .venv/bin/python -m pytest tests/test_frontend_static.py -q --noconftest -o addopts=""
 
   test:
     name: Test (Python ${{ matrix.python-version }})

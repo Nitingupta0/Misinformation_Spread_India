@@ -129,6 +129,12 @@ def test_ci_runs_the_frontend_contract_tests():
     assert "tests/test_frontend_static.py" in _content()
 
 
+def test_ci_frontend_job_skips_the_heavy_conftest():
+    # The job installs pytest only; tests/conftest.py pulls in the application
+    # stack and an autouse embedder fixture, so it must not be loaded there.
+    assert "--noconftest" in _content()
+
+
 def test_ci_fails_on_unknown_pytest_markers():
     assert "--strict-markers" in _content()
 
