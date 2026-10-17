@@ -1,5 +1,7 @@
 """MT probe v3: NLLB-200 direct generate() (no pipeline — v5 dropped task aliases)."""
-import csv, json, sys, time
+import csv
+import json
+import time
 from pathlib import Path
 
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer

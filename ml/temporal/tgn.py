@@ -158,7 +158,6 @@ def train_tgn(
     structure. Missing joins fall back to zeros.
     """
     torch, nn = _require_torch()
-    import math
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(message)s")
     cache_path = Path(cache_path)

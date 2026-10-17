@@ -1,6 +1,7 @@
 """Batched NLLB translation: 500 EN rows -> hi/ta/bn (~1500 rows). Run in background."""
-import csv, json, time
-from pathlib import Path
+import csv
+import json
+import time
 
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 import torch
