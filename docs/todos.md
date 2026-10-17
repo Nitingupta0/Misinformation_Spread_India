@@ -380,7 +380,19 @@ catches even small errors and issues; report once CI is green. Dark mode explici
   coverage runs. Focused run: `pytest tests/test_ci_workflow.py tests/test_frontend_static.py
   tests/quality -q` → 120 passed.
 - [x] P-10 Docs: this §P plus a `§P` section in `docs/progress.md` (section-only edits, no rewrites).
-- [ ] P-11 Commit + push to `arpan`; confirm the CI run is green.
+- [x] P-11 Commit + push to `arpan`; confirm the CI run is green.
+  - `7e1dd7d` (fix + gates), `a5b2f87` (docs), `b7ff20a` (frontend job conftest
+    fix). Pushed `154d7bb..b7ff20a`.
+  - Run 39019686020 failed on the new `Frontend contract` job only: the job
+    installs pytest alone, but `tests/conftest.py` imports `sources.fetcher`
+    (aiohttp) at module scope and registers an autouse embedder fixture, so
+    collection died with `ModuleNotFoundError: No module named 'aiohttp'`
+    (exit 4). Fixed with `--noconftest`; `tests/test_frontend_static.py` uses no
+    fixtures. A new test in `tests/test_ci_workflow.py` pins the flag.
+  - Run 39019893797 on `b7ff20a` is green: Lint (ruff)=success,
+    Syntax (compileall)=success, Security (bandit)=success,
+    Frontend contract=success, Docker (build + compose validation)=success,
+    Test (Python 3.11)=success, Test (Python 3.12)=success.
 - [ ] P-12 Parked by explicit user instruction: dark mode. `tailwind-config.js` still defines a single
   light palette and no `darkMode` key; a real dark theme is separate design work.
 
