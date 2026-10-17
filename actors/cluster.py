@@ -93,6 +93,7 @@ def detect_coordination(
     *,
     min_similarity: float = 0.5,
     top_frac: float | None = None,
+    max_edges: int | None = None,
     min_cluster_size: int = 2,
     method: str = "components",
 ) -> list[dict]:
@@ -111,7 +112,9 @@ def detect_coordination(
     else:
         traces = build_user_traces(traces_or_events)
 
-    edges = build_similarity_edges(traces, min_similarity=min_similarity, top_frac=top_frac)
+    edges = build_similarity_edges(
+        traces, min_similarity=min_similarity, top_frac=top_frac, max_edges=max_edges
+    )
     if method == "components":
         components = _connected_components(edges)
     else:

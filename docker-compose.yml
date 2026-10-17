@@ -63,6 +63,21 @@ services:
       start_period: 300s
       retries: 5
 
+  ingester:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # Recurring KB refresh: one ingestion pass every 6h (matches
+    # rag/ingester.py schedule note). URL-hash dedup makes re-runs safe.
+    command: ["sh", "-c", "while true; do python -m rag.ingester; sleep 21600; done"]
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   redis_data:

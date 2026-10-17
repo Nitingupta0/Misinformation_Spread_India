@@ -196,6 +196,14 @@
         const element = $(selector);
         if (element) element.textContent = String(value);
       });
+      const weights = data.fusion_weights || {};
+      const weightIds = { content: "#wt-content", temporal: "#wt-temporal", source: "#wt-source", cross_source: "#wt-cross" };
+      Object.entries(weightIds).forEach(([key, selector]) => {
+        const element = $(selector);
+        if (element && weights[key] !== undefined && weights[key] !== null) {
+          element.textContent = `${Math.round(Number(weights[key]) * 100)}%`;
+        }
+      });
     } catch {
       // Existing static values remain usable in offline/demo-degraded mode.
     }
@@ -216,11 +224,39 @@
     }
   }
 
+  function evidenceDetails(result) {
+    const parts = [];
+    const breakdown = result.score_breakdown;
+    if (breakdown && typeof breakdown === "object") {
+      const rows = ["content_score", "temporal_score", "source_score", "cross_source_score"]
+        .filter((key) => breakdown[key] !== undefined && breakdown[key] !== null)
+        .map((key) => `${key.replace("_score", "")}: ${breakdown[key]}`);
+      if (rows.length) parts.push(`<div>FUSION { ${escapeHtml(rows.join(" // "))} }</div>`);
+      if (breakdown.rag_verdict) parts.push(`<div>RAG: ${escapeHtml(String(breakdown.rag_verdict))} @ ${escapeHtml(String(breakdown.rag_confidence ?? "?"))}</div>`);
+      if (breakdown.fact_checker_verdict) parts.push(`<div>TIER0: ${escapeHtml(String(breakdown.fact_checker_verdict))}</div>`);
+    }
+    if (Array.isArray(result.sources) && result.sources.length) {
+      const names = result.sources.map((s) => `${s.name || "?"}(T${s.tier ?? "?"})`).join(", ");
+      parts.push(`<div>SOURCES: ${escapeHtml(names)}</div>`);
+    }
+    if (result.fact_check_source) {
+      const title = result.fact_check_title || result.fact_check_source;
+      parts.push(result.fact_check_url
+        ? `<div>FACT_CHECK: <a class="underline" href="${escapeHtml(result.fact_check_url)}" target="_blank" rel="noopener">${escapeHtml(title)}</a></div>`
+        : `<div>FACT_CHECK: ${escapeHtml(title)}</div>`);
+    }
+    if (result.tgnn_score !== undefined && result.tgnn_score !== null) parts.push(`<div>TEMPORAL_RISK: ${escapeHtml(String(result.tgnn_score))}${result.cib_detected ? " // CIB_DETECTED" : ""}</div>`);
+    else if (result.cib_detected) parts.push(`<div>CIB_DETECTED</div>`);
+    if (!parts.length) return "";
+    return `<details class="col-span-full opacity-80"><summary class="cursor-pointer uppercase">Evidence</summary><div class="pt-1 space-y-1">${parts.join("")}</div></details>`;
+  }
+
   function executionRow(result) {
     return `<article class="grid grid-cols-1 md:grid-cols-[10rem_1fr_auto] gap-3 border-b-[1.5px] border-primary p-4 font-label-mono text-label-mono">
       <span data-verdict="${verdictClass(result.label)}">${escapeHtml(result.label)}</span>
       <span>${escapeHtml(result.headline)}</span>
       <span>${Math.round(Number(result.confidence || 0) * 100)}%</span>
+      ${evidenceDetails(result)}
     </article>`;
   }
 
@@ -286,6 +322,7 @@
     });
 
     $("#ingest-vol")?.addEventListener("change", () => void loadFlaggedStories());
+    void loadFlaggedStories();
   }
 
   function renderMonitoringVerdict(result) {
@@ -299,8 +336,8 @@
       verdict.textContent = `DETECTED: ${label}`;
     }
     if (confidence) confidence.innerHTML = `${Math.round(Number(result.confidence || 0) * 100)}<span class="text-4xl">%</span>`;
-    if (analysis) analysis.innerHTML = `<p>${escapeHtml(result.explanation)}</p>${result.coverage_warning ? `<p class="font-label-mono text-sm border-l-4 border-secondary-container pl-3 py-1">${escapeHtml(result.coverage_warning)}</p>` : ""}`;
-    if (timestamp) timestamp.textContent = `T_STAMP: ${new Date().toISOString().slice(11, 19)}Z`;
+    if (analysis) analysis.innerHTML = `<p>${escapeHtml(result.explanation)}</p>${result.coverage_warning ? `<p class="font-label-mono text-sm border-l-4 border-secondary-container pl-3 py-1">${escapeHtml(result.coverage_warning)}</p>` : ""}${evidenceDetails(result)}`;
+    if (timestamp) timestamp.textContent = `T_STAMP: ${result.checked_at ? escapeHtml(result.checked_at) : "—"}`;
   }
 
   function renderMonitoringError(message) {

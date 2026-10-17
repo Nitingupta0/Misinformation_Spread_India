@@ -52,6 +52,7 @@ qdrant_data/
 models/trained/
 
 # Logs and temporary files
+logs/
 *.log
 *.tmp
 tmp/

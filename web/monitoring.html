@@ -68,7 +68,7 @@
         </div>
         <!-- Ingestion Volume -->
         <div class="flex items-center gap-3 flex-1 max-w-xs">
-            <label class="font-label-mono text-label-mono uppercase text-on-surface-variant">Ingest_Vol</label>
+            <label class="font-label-mono text-label-mono uppercase text-on-surface-variant">Result_Count</label>
             <input id="ingest-vol" class="flex-1" max="100" min="0" type="range" value="85"/>
             <span class="font-label-mono text-label-mono text-primary font-bold">MAX</span>
         </div>
@@ -91,8 +91,8 @@
 </div>
 </div>
 <div class="hidden md:flex flex-col items-end">
-<span class="font-stat-number text-4xl leading-none text-primary" id="claims-scanned">8,402</span>
-<span class="font-label-mono text-label-mono uppercase" id="claims-scanned-label">CLAIMS SCANNED 24H</span>
+<span class="font-stat-number text-4xl leading-none text-primary" id="claims-scanned">50</span>
+<span class="font-label-mono text-label-mono uppercase" id="claims-scanned-label">SEEDED_STORIES</span>
 </div>
 </header>
 <!-- Main Tab Navigation -->
@@ -143,28 +143,22 @@
 <div class="flex flex-col gap-6 min-w-[200px]">
 <div>
 <div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-1">VERDICT</div>
-<div class="font-nav-link text-nav-link font-bold text-4xl text-secondary-container uppercase leading-none tracking-tight" id="mon-verdict">DETECTED:<br/>FALSE</div>
+<div class="font-nav-link text-nav-link font-bold text-4xl text-secondary-container uppercase leading-none tracking-tight" id="mon-verdict">AWAITING<br/>SCAN</div>
 </div>
 <div class="w-full h-[1.5px] bg-primary my-2"></div>
 <div>
 <div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-[-10px]">CONFIDENCE</div>
-<div class="font-stat-number text-stat-number text-primary" id="mon-confidence">94<span class="text-4xl">%</span></div>
-</div>
-<div class="flex gap-2">
-<span class="px-2 py-1 bg-primary text-on-primary font-label-mono text-[10px] uppercase">SYNTACTIC</span>
-<span class="px-2 py-1 border-[1.5px] border-primary text-primary font-label-mono text-[10px] uppercase">SEMANTIC</span>
+<div class="font-stat-number text-stat-number text-primary" id="mon-confidence">—</div>
 </div>
 </div>
 <!-- Right: Detailed Analysis text -->
 <div class="flex-1 border-l-0 md:border-l-[1.5px] border-primary md:pl-8 pt-4 md:pt-0">
 <div class="flex justify-between items-center border-b-[1.5px] border-primary pb-2 mb-4">
 <span class="font-label-mono text-label-mono uppercase font-bold">ANALYSIS_LOG</span>
-<span class="font-label-mono text-label-mono uppercase text-on-surface-variant" id="mon-timestamp">T_STAMP: 14:02:55Z</span>
+<span class="font-label-mono text-label-mono uppercase text-on-surface-variant" id="mon-timestamp">T_STAMP: —</span>
 </div>
 <div id="mon-analysis" class="font-body-md text-primary leading-relaxed space-y-4">
-<p><span class="font-label-mono bg-surface-container-high px-1 mr-2">SYS.OUT</span> The core proposition conflicts with verified temporal data regarding the referenced event. Cross-referencing 4 primary Tier-1 node sources indicates a timeline divergence of approximately 48 hours.</p>
-<p><span class="font-label-mono bg-surface-container-high px-1 mr-2">IMG.CHK</span> Embedded media hashes flag against known manipulated databases (Ref: DB-77A). Artifacts detected near structural edges suggest generative fill intervention.</p>
-<p class="font-label-mono text-sm border-l-4 border-secondary-container pl-3 py-1 bg-surface-container-high">RECOMMENDATION: Flag for human review &amp; suppress algorithmic boosting.</p>
+<p class="font-label-mono text-label-mono uppercase text-on-surface-variant">Run a deep scan to populate this panel with a live verdict.</p>
 </div>
 </div>
 </div>
@@ -217,7 +211,7 @@
 <span>Source Credibility Index</span>
 <span class="material-symbols-outlined text-[18px]">verified_user</span>
 </h3>
-<div class="font-label-mono text-label-mono mt-2 opacity-80">LIVE VOLUME METRICS</div>
+<div class="font-label-mono text-label-mono mt-2 opacity-80">SOURCE TIERS</div>
 </div>
 <!-- Tier List -->
 <div class="flex-1 overflow-y-auto">
@@ -228,10 +222,6 @@
 <span class="font-label-mono text-label-mono uppercase text-bg-sage font-bold">VERIFIED_AGENCY</span>
 </div>
 <div class="font-body-md text-on-surface-variant text-sm mb-4">Institutional grade sources, government feeds, primary databanks.</div>
-<div class="flex justify-between items-center bg-background border-[1.5px] border-primary p-2">
-<span class="font-label-mono text-label-mono uppercase">Vol_Processed</span>
-<span class="font-nav-link text-nav-link">1.2M</span>
-</div>
 </div>
 <!-- T2 Row -->
 <div class="p-6 border-b-[1.5px] border-primary group hover:bg-surface-container-high transition-colors cursor-default">
@@ -240,10 +230,6 @@
 <span class="font-label-mono text-label-mono uppercase text-primary font-bold">EST_MEDIA</span>
 </div>
 <div class="font-body-md text-on-surface-variant text-sm mb-4">Secondary reporting, established editorial boards, vetted syndicates.</div>
-<div class="flex justify-between items-center bg-background border-[1.5px] border-primary p-2">
-<span class="font-label-mono text-label-mono uppercase">Vol_Processed</span>
-<span class="font-nav-link text-nav-link">845K</span>
-</div>
 </div>
 <!-- T3 Row -->
 <div class="p-6 border-b-[1.5px] border-primary group hover:bg-surface-container-high transition-colors cursor-default bg-surface-container-highest">
@@ -252,10 +238,6 @@
 <span class="font-label-mono text-label-mono uppercase text-secondary-container font-bold">UGC_HIGH_RISK</span>
 </div>
 <div class="font-body-md text-on-surface-variant text-sm mb-4">Social feeds, unverified blogs, anonymous aggregators. Highest manipulation risk.</div>
-<div class="flex justify-between items-center bg-background border-[1.5px] border-secondary-container p-2">
-<span class="font-label-mono text-label-mono uppercase text-secondary-container">Vol_Processed</span>
-<span class="font-nav-link text-nav-link text-secondary-container">3.4M</span>
-</div>
 </div>
 <!-- Mini Sys Code Row at bottom of sidebar -->
 <div class="flex justify-between border-y-[1.5px] border-primary py-2 px-6 bg-surface-container-lowest mt-auto">

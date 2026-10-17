@@ -14,7 +14,15 @@ SCRIPTS_DIR = PROJECT_ROOT / "scripts"
 
 @pytest.mark.parametrize(
     "script_name",
-    ["build_cache.py", "run_coordination.py", "train_baseline.py", "train_tgn.py", "benchmark_temporal.py"],
+    [
+        "build_cache.py",
+        "run_coordination.py",
+        "train_baseline.py",
+        "train_tgn.py",
+        "benchmark_temporal.py",
+        "baseline_stronger.py",
+        "run_supervised.py",
+    ],
 )
 def test_research_cli_imports_without_legacy_namespace(monkeypatch, script_name: str) -> None:
     """Loading a CLI must not require the deleted ``netsentry`` package."""
@@ -32,8 +40,8 @@ def test_temporal_training_uses_a_committed_ml_config() -> None:
 
     expected = PROJECT_ROOT / "config" / "ml_default.yaml"
     assert expected.exists()
-    assert baseline.DEFAULT_CONFIG_PATH == Path("config/ml_default.yaml")
-    assert tgn.DEFAULT_CONFIG_PATH == Path("config/ml_default.yaml")
+    assert baseline.DEFAULT_CONFIG_PATH == expected
+    assert tgn.DEFAULT_CONFIG_PATH == expected
 
 
 def test_active_run_documents_do_not_reference_removed_streamlit_dashboard() -> None:

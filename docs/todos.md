@@ -190,6 +190,41 @@ Step-by-step before the mentor session:
 - [x] F-4 Close remaining PLAN deferred items (exit boxes ticked for all verified items; counts updated 384→387).
 - [x] F-5 Full verification (suite + metrics + docs), commit + push. 387/387 green via split halves (325+62).
 
+## G — Road-to-100 workstreams 3/4/5/6/7 (2026-10-16, in progress)
+- [x] G-0 Analysis: 5 parallel research agents scope one item each (multilingual data, temporal-in-prod, research validation, KB depth, UI dead ends) against code + local data; synthesize into plan.
+- [x] G-1 User approved per-item approach (all recommended paths, 2026-10-16): local-MT + gold slice; full TGN retrain with fake-label gate; E1-E4 bundle; compose ingester service; UI Tier 1.
+- [ ] G-2 Execute approved items with tests + docs updates. Order: (a) KB count verify + E1 baseline re-run (background), (b) UI Tier 1 wiring, (c) temporal artifact/seam/calibration dev, (d) TGN full retrain (background, days), (e) MT subset + classifier retrain with F1 gate, (f) E2/E3, (g) backfill resume + compose service, (h) E4 covered by TGN retrain.
+- [ ] G-3 Full verification, commit + push.
+  - G-2a E1 done 2026-10-16: LOEO baseline re-ran clean (30 splits: 5 events × 6 windows). Best window time-30 macro-F1 0.4894 (matches committed claim 0.489); time windows 0.44–0.49 clearly beat count windows 0.30–0.33. Baseline reproduced, early-window thesis holds.
+  - G-2b UI Tier 1 done 2026-10-16: evidence details in execution rows, live fusion weights, honest relabels/empty states, server checked_at, IMG.CHK + fake volumes + dead chips removed; `node --check` clean; pages/structure/api 96 passed.
+  - G-2c BLOCKED→RESOLVED 2026-10-16: Docker Desktop started post-reboot; stack + ingester service up.
+  - G-2d/e/f RESTARTED post-reboot 2026-10-16 (venv 3.11.9 OK, MT CSVs + NLLB cache intact): TGN + E2 + MT batch relaunched with -u, machine stays awake.
+  - G-2e MT retrain DONE 2026-10-16: 41,883 rows → acc 0.9345, macro-F1 0.9341 (fake 0.9290/real 0.9392) vs 0.940 baseline → REJECTED per keep-rule (production stays 0.940 English-only; weak-language honesty rule stands). Temp artifacts kept local (gitignored). Item 3 closed as attempted+rejected unless rule relaxed.
+  - G-2g DONE 2026-10-16: KB = 22,962 points live (supersedes stale probes). Compose `ingester` service added (6h loop, qdrant-gated, test-pinned); image built fresh; container netsentry-demo-ingester-1 UP. Item 6 (KB depth) live on continuous refresh.
+  - G-2f E3 done 2026-10-16: fusion ablation (400 rows, seed 7, RAG off) → full 0.333, no_content 0.333, no_temporal 0.333, no_source 0.407, no_cross 0.712. no_cross gain is a single-source rescaling artifact (CrossSourceScorer returns 0.0 for <2 items by definition); sign of cross term verified intentional (disagreement→faker). NO weight change; fake recall comes from Tier-0/RAG floors, not fusion. Evidence in data/processed/e3_fusion_ablation.json.
+
+## H — Crash-team handover log (2026-10-16 18:14, done 18:17)
+- [x] H-0 Re-analyse approach + full repo via parallel evidence agents (approach/research track, runtime inventory, job-death forensics) — all 3 completed 2026-10-16.
+- [x] H-1 Write root `log.md` for external senior crash team (zero-context primer + full situation + ruled-out causes + open questions + proposed next actions) — written + line-refs verified (tgn.py:241 single write, no no_grad/flush; e2 prints at 83-84).
+- [x] H-2 Verify log.md claims against code, update progress.md, report done.
+
+## I — Team analyses → proper fix (2026-10-16 18:31, in progress; next_1.md MISSING from repo, proceeding on next_2.md)
+- [x] I-0 Setup: `logs/` dir + `.gitignore` + timestamped run log; next_2.md claims verified vs code (raw entities present in cache; fix placed in script).
+- [x] I-1 E2 remediation: traces raw passthrough + feature-count assert + min_events>=2 filter + max_edges cap (wired through, default None) + flush logs; actor tests 14/14 green. Supervised E2 run pending (I-5 batch).
+- [x] I-2 TGN remediation: no_grad eval + log1p targets + SmoothL1 + grad-clip 1.0 + per-combo tgn_partial.json resume + only_splits pilot flag + flush heartbeats + repo-absolute default paths. TGN tests green. (_to_device in-place judged non-issue on CPU; left as-is.)
+- [x] I-3 Pilot: germanwings-crash 1-epoch pilot 6/6 (time 0.174/0.174/0.387, count 0.170/0.174/0.206); 5-epoch gate 6/6 → ALL combos 0.17-0.19 incl time=120 collapse 0.387→0.170 (6th combo count|50 = 0.179, landed with the orphan job — consistent). GATE FAILED — more epochs hurt; nowhere near 0.489 baseline. Full LOEO cancelled (would burn 8-12h to confirm).
+- [x] I-4 Full TGN LOEO — CANCELLED per gate verdict (I-3): TGN F1 flat at ~0.17 regardless of epochs; baseline 0.489 stands. Production keeps honest heuristic per B-1. Remediation infra (resume/checkpoints/SmoothL1/no_grad) retained in tgn.py. **Hybrid head gate (2026-10-17):** sydneysiege 4 combos = 0.287/0.181/0.325/0.245 (mean 0.259) vs pure-graph 0.17–0.19 → hybrid adds real signal (~+40%) but still < baseline 0.489; full LOEO not worth 8–12h for a sub-baseline mean. Graph confirmed as auxiliary, not a replacement.
+- [x] I-5 Verify: split-half suite 222+168 = **390 passed**, coverage **63.62%** (gate 60%); docs section edits applied (progress.md J-round entry, approach.md 1B result, counts 387→390); commit on order.
+
+## J — Continuation: stronger baseline model + req sync + supervision tooling (2026-10-17)
+Standing rules: best-fit skills/MCP, 95%+ confidence or ask, step todos, section-only doc edits.
+- [x] J-1 Stronger model on baseline features — **WON**. `scripts/baseline_stronger.py` reuses identical LOEO folds: centroid ref mean 0.3935 (best window 0.489); **logistic mean 0.6900** (+75%), **gb mean 0.6659**. Logistic wins every window (count=25 0.302→0.769, time=30 0.489→0.627, time=120 0.445→0.690; best fold ferguson count=50 0.925). Artifact `data/processed/baseline_stronger_metrics.json`. NOTE: predicts virality class, NOT veracity — advances approach.md 1B; production detector unchanged (honest heuristic per B-1).
+- [x] J-2 Requirements sync: declared `psutil>=5.9` under new "Tooling (dev/ops)" section (imported by run_supervised.py). Investigated sentencepiece/sacremoses — no direct import anywhere in the tree (MT scripts use only transformers+torch), so NOT declared (adding them would be speculative). scipy is transitive via scikit-learn, no direct import → no action.
+- [x] J-3 Built `scripts/run_supervised.py` (next_2.md §3.1): unbuffered child env, timestamped `flush=True` lines → `logs/<job>_<ts>.log`, 15s `psutil` tree-RSS poll, `logs/<job>_status.json` tombstone on all exits. Smoke-tested (ok→completed, fail→error_exit). `logs/` added to `.gitignore`; both new scripts added to the entrypoint import-guard test.
+- [x] J-4 Verify: split-half pytest 222 + 168 = **390 passed**, coverage **63.62%** (gate 60% reached). I-5 ticked here.
+- [x] J-5 Docs section edits: progress.md J-round entry, approach.md Phase 1B verified result, PLAN/§I counts 387→390. (todos J-4/J-5 + I-5 ticked.)
+- [ ] J-6 Commit + push to `arpan` when green (user-approved 2026-10-17).
+
 ## Changelog
 
 - **2026-09-28** — Committed the full uncommitted work-set (Phases B-3 → D-5) as `d88b408` and tagged `phase-d-complete`; added a `.gitignore` exception so `data/processed/temporal_benchmark.json` (C-3 evidence) is tracked; working tree clean; suite re-verified at **337 passed, 0 failed**. Pushed to `origin/arpan` on 2026-09-29.

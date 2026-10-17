@@ -1,9 +1,18 @@
 # NetSentry — Progress Tracker
 
-> Last updated: 2026-10-15
+> Last updated: 2026-10-17
+> Status: §J complete — baseline strengthened (logistic **0.690** vs centroid 0.3935 on identical LOEO folds); supervisor `scripts/run_supervised.py` built; requirements synced; suite **390 passed**, coverage **63.62%** (gate 60%). TGN/graph closed as auxiliary (pure-graph 0.17–0.19, hybrid 0.18–0.33).
 > Status: ✅ Mentor-demo readiness assessed on `arpan` at `92f20ad`; test suite 384 passed, 64.26% coverage. The API accepts user-submitted text, but one fictional RAG-disabled input returned `REAL` without a fact-check match, so this is not yet reliable unseen-claim verification.
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: define an honest mentor demo and distinguish a runnable prototype from completion of the original research scope.
+
+## J round — baseline strength, requirements, supervisor (2026-10-17) — complete
+
+- **J-1 Headline:** logistic regression on the *same* handcrafted baseline features beats the nearest-centroid reference: overall mean macro-F1 **0.3935 → 0.6900** (+75%); GB 0.6659. Logistic wins every LOEO window (count=25 0.302→0.769, time=30 0.489→0.627, time=120 0.445→0.690; best fold ferguson count=50 **0.925**). Artifact `data/processed/baseline_stronger_metrics.json`, script `scripts/baseline_stronger.py`. Advances **approach.md Phase 1B** (virality-class forecasting) — does **not** change the production detector (honest heuristic per decision B-1). Predicts virality, not veracity.
+- **J-2 Requirements:** added `psutil>=5.9` (Tooling) for the supervisor; sentencepiece/sacremoses/scipy deliberately not declared (no direct import in the tree).
+- **J-3 `scripts/run_supervised.py`:** rebuilt the team-plan supervisor — unbuffered child, wall-clock-timestamped flushed log lines, 15s psutil tree-RSS peak tracking, `logs/<job>_status.json` tombstone on every exit path. `logs/` gitignored.
+- Path-consistency fix: `ml/temporal/baseline.py` now uses repo-absolute `DEFAULT_*` (matching `tgn.py`); the entrypoint test asserts both resolve to `config/ml_default.yaml`.
+- TGN closure: pure-graph gate 0.17–0.19; hybrid head 0.287/0.181/0.325/0.245 → graph is auxiliary, not a replacement.
 
 ## STATUS reconcile + floors + RAG enable (2026-10-15) — complete
 

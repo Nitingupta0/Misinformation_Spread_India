@@ -15,9 +15,10 @@ from ml.eval.virality import assign_virality_bins
 
 LOGGER = logging.getLogger(__name__)
 
-DEFAULT_CACHE_PATH = Path("data/processed/pheme_cache.pkl")
-DEFAULT_OUTPUT_PATH = Path("data/processed/baseline_metrics.json")
-DEFAULT_CONFIG_PATH = Path("config/ml_default.yaml")
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CACHE_PATH = _REPO_ROOT / "data/processed/pheme_cache.pkl"
+DEFAULT_OUTPUT_PATH = _REPO_ROOT / "data/processed/baseline_metrics.json"
+DEFAULT_CONFIG_PATH = _REPO_ROOT / "config/ml_default.yaml"
 DEFAULT_TIME_WINDOWS = [30, 60, 120]
 DEFAULT_COUNT_WINDOWS = [10, 25, 50]
 

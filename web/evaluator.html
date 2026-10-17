@@ -101,7 +101,7 @@
                     </div>
                     <div>
                         <div class="font-label-mono text-label-mono text-on-surface-variant mb-2">TOTAL_FACTS</div>
-                        <div class="font-stat-number text-stat-number text-primary" id="stat-total-facts">84.2K</div>
+                        <div class="font-stat-number text-stat-number text-primary" id="stat-total-facts">—</div>
                     </div>
                 </article>
                 <!-- Stat Card 2 -->
@@ -130,8 +130,8 @@
                         </div>
                     </div>
                     <div>
-                        <div class="font-label-mono text-label-mono text-on-surface-variant mb-2">LIVE_SOURCES</div>
-                        <div class="font-stat-number text-stat-number text-primary" id="stat-live-sources">1.2K</div>
+                        <div class="font-label-mono text-label-mono text-on-surface-variant mb-2">REG_SOURCES</div>
+                        <div class="font-stat-number text-stat-number text-primary" id="stat-live-sources">33</div>
                     </div>
                 </article>
                 <!-- Stat Card 4 -->
@@ -145,10 +145,10 @@
                         </div>
                     </div>
                     <div>
-                        <div class="font-label-mono text-label-mono text-on-secondary-container mb-2">INGEST_STREAM
+                        <div class="font-label-mono text-label-mono text-on-secondary-container mb-2">RSS_FEEDS
                         </div>
                         <div class="font-stat-number text-stat-number text-on-secondary-container"
-                            id="stat-ingest-stream">48.2K</div>
+                            id="stat-ingest-stream">30</div>
                     </div>
                 </article>
             </div>
@@ -215,12 +215,14 @@
                             class="absolute top-2 right-2 font-label-mono text-label-mono opacity-50">formula.rs</span>
                         <pre
                             class="font-label-mono text-label-mono overflow-x-auto whitespace-pre-wrap leading-relaxed">fn calculate_truth_score(v: &amp;Vectors) -&gt; f32 {
+    // ILLUSTRATIVE — live weights in the table below are authoritative;
+    // there is no age-decay term in the running detector.
     let base = (v.content * 0.35) + 
                (v.source  * 0.30);
     let ctx  = (v.temporal * 0.20) + 
                (v.cross   * 0.15);
-               
-    apply_decay(base + ctx, v.age_ms)
+
+    base + ctx
 }
                         </pre>
                     </div>
@@ -236,25 +238,25 @@
                         <div
                             class="grid grid-cols-3 border-b-[1.5px] border-primary px-4 py-3 hover:bg-surface-container transition-colors">
                             <span class="font-label-mono text-label-mono text-primary">Content Syn</span>
-                            <span class="font-label-mono text-label-mono text-primary font-bold text-right">35%</span>
+                            <span class="font-label-mono text-label-mono text-primary font-bold text-right" id="wt-content">35%</span>
                             <span class="font-label-mono text-label-mono text-bg-sage text-right">ACTIVE</span>
                         </div>
                         <div
                             class="grid grid-cols-3 border-b-[1.5px] border-primary px-4 py-3 hover:bg-surface-container transition-colors">
                             <span class="font-label-mono text-label-mono text-primary">Source Rep</span>
-                            <span class="font-label-mono text-label-mono text-primary font-bold text-right">30%</span>
+                            <span class="font-label-mono text-label-mono text-primary font-bold text-right" id="wt-source">30%</span>
                             <span class="font-label-mono text-label-mono text-bg-sage text-right">ACTIVE</span>
                         </div>
                         <div
                             class="grid grid-cols-3 border-b-[1.5px] border-primary px-4 py-3 hover:bg-surface-container transition-colors">
                             <span class="font-label-mono text-label-mono text-primary">Temporal Dec</span>
-                            <span class="font-label-mono text-label-mono text-primary font-bold text-right">20%</span>
+                            <span class="font-label-mono text-label-mono text-primary font-bold text-right" id="wt-temporal">20%</span>
                             <span
-                                class="font-label-mono text-label-mono text-secondary-container text-right">WARN</span>
+                                class="font-label-mono text-label-mono text-secondary-container text-right">HEURISTIC</span>
                         </div>
                         <div class="grid grid-cols-3 px-4 py-3 hover:bg-surface-container transition-colors">
                             <span class="font-label-mono text-label-mono text-primary">Cross-Ref</span>
-                            <span class="font-label-mono text-label-mono text-primary font-bold text-right">15%</span>
+                            <span class="font-label-mono text-label-mono text-primary font-bold text-right" id="wt-cross">15%</span>
                             <span class="font-label-mono text-label-mono text-bg-sage text-right">ACTIVE</span>
                         </div>
                     </div>

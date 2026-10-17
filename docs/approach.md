@@ -95,6 +95,7 @@ Phase 1B: Temporal GNN upgrade
 - Replace the baseline encoder with TGN/TGAT after the baseline metrics are recorded.
 - Add multi-head outputs for virality class and time-to-peak.
 - Validate early-window performance and calibrate thresholds against the Phase 1A baseline.
+- **Result (2026-10-17):** the graph encoder underperformed (pure-graph LOEO macro-F1 0.17–0.19; hybrid head 0.181–0.325, mean 0.259) while a plain logistic regression on the existing handcrafted features reached mean 0.690 — so the cheapest real upgrade is a stronger *classifier* on the current features (`scripts/baseline_stronger.py`), not a temporal GNN. Any GNN work must first beat 0.690 on the identical folds.
 
 Phase 2: Coordination detection
 - Implement trace extraction, similarity graph, and Louvain clustering [4].

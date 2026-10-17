@@ -27,6 +27,16 @@ def test_compose_demo_declares_required_services_and_healthchecks() -> None:
     ]
 
 
+def test_compose_ingester_refreshes_kb_on_schedule() -> None:
+    compose = yaml.safe_load((PROJECT_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    ingester = compose["services"]["ingester"]
+    assert ingester["environment"]["QDRANT_URL"] == "http://qdrant:6333"
+    assert ingester["depends_on"]["qdrant"]["condition"] == "service_healthy"
+    command = " ".join(ingester["command"])
+    assert "python -m rag.ingester" in command
+    assert "sleep 21600" in command  # 6h cadence per rag/ingester.py schedule note
+
+
 def test_dockerfile_and_ignore_file_support_the_python_app() -> None:
     dockerfile = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
     ignored = (PROJECT_ROOT / ".dockerignore").read_text(encoding="utf-8")

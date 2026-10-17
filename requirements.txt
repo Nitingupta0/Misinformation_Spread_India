@@ -50,3 +50,7 @@ httpx>=0.23
 python-dotenv>=1.0
 pydantic>=2.7
 numpy>=1.26
+
+# Tooling (dev/ops)
+# psutil: RSS sampling + process supervision in scripts/run_supervised.py
+psutil>=5.9

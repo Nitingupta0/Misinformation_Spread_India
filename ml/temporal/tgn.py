@@ -7,6 +7,7 @@ import pickle
 from pathlib import Path
 from typing import Any, Iterable
 
+from ml.data.baseline_dataset import build_baseline_examples
 from ml.data.temporal_dataset import build_temporal_examples
 from ml.eval.loeo import build_loeo_splits
 from ml.eval.metrics import compute_metrics
@@ -15,9 +16,10 @@ from ml.temporal.heads import MultiTaskHead
 
 LOGGER = logging.getLogger(__name__)
 
-DEFAULT_CACHE_PATH = Path("data/processed/pheme_cache.pkl")
-DEFAULT_OUTPUT_PATH = Path("data/processed/tgn_metrics.json")
-DEFAULT_CONFIG_PATH = Path("config/ml_default.yaml")
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CACHE_PATH = _REPO_ROOT / "data/processed/pheme_cache.pkl"
+DEFAULT_OUTPUT_PATH = _REPO_ROOT / "data/processed/tgn_metrics.json"
+DEFAULT_CONFIG_PATH = _REPO_ROOT / "config/ml_default.yaml"
 DEFAULT_TIME_WINDOWS = [30, 60, 120]
 DEFAULT_COUNT_WINDOWS = [10, 25, 50]
 
@@ -138,13 +140,31 @@ def train_tgn(
     lr: float = 1e-3,
     reg_weight: float = 0.1,
     device: str = "cpu",
+    checkpoint_dir: Path | str | None = None,
+    only_splits: list[str] | None = None,
+    heartbeat: bool = True,
+    use_baseline_features: bool = True,
 ) -> dict:
-    """Train the TGN encoder and write LOEO metrics."""
+    """Train the TGN encoder and write LOEO metrics.
+
+    Incremental resume: when ``checkpoint_dir`` is given, each completed
+    (held-out-event, window) combo is recorded to ``tgn_partial.json`` there
+    and skipped on re-runs, so a killed run resumes instead of restarting.
+    ``only_splits`` restricts training to named held-out events (pilot runs).
+    ``heartbeat`` prints a flushed progress line per completed combo.
+    ``use_baseline_features`` concatenates the handcrafted baseline
+    ``feature_vector`` (joined on ``thread_id``) to the learned embedding
+    before the head — hybrid model: proven count/rate signal + learned
+    structure. Missing joins fall back to zeros.
+    """
     torch, nn = _require_torch()
+    import math
+
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(message)s")
     cache_path = Path(cache_path)
     output_path = Path(output_path)
     config_path = Path(config_path)
+    checkpoint_path = Path(checkpoint_dir) / "tgn_partial.json" if checkpoint_dir else None
 
     time_windows, count_windows = _resolve_windows(
         config_path,
@@ -155,10 +175,40 @@ def train_tgn(
     threads = _load_cache(cache_path)
     labeled_threads = assign_virality_bins(threads)
     splits = build_loeo_splits(labeled_threads)
+    if only_splits:
+        wanted = set(only_splits)
+        splits = [s for s in splits if s["held_out_event"] in wanted]
+        if not splits:
+            available = sorted({s["held_out_event"] for s in build_loeo_splits(labeled_threads)})
+            raise ValueError(f"only_splits={only_splits!r} matched no held-out events; available: {available}")
 
+    done_combos: set[str] = set()
     results: list[dict] = []
+    if checkpoint_path and checkpoint_path.exists():
+        try:
+            prior = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+            done_combos = set(prior.get("done", []))
+            results = list(prior.get("results", []))
+        except (OSError, ValueError):
+            done_combos = set()
+            results = []
+
+    combos = [
+        (split["held_out_event"], window_type, window_value)
+        for split in splits
+        for window_type, window_value in _iter_windows(time_windows, count_windows)
+    ]
+    total_combos = len(combos)
+    combo_index = 0
+
     for split in splits:
         for window_type, window_value in _iter_windows(time_windows, count_windows):
+            combo_index += 1
+            combo_key = f"{split['held_out_event']}|{window_type}|{window_value}"
+            if combo_key in done_combos:
+                if heartbeat:
+                    print(f"[tgn] combo {combo_index}/{total_combos} {combo_key} skipped (checkpoint)", flush=True)
+                continue
             train_examples = build_temporal_examples(
                 split["train"],
                 window_type=window_type,
@@ -173,6 +223,30 @@ def train_tgn(
             if not train_examples:
                 continue
 
+            feat_dim = 0
+            if use_baseline_features:
+                base_train = {
+                    ex["thread_id"]: list(ex.get("feature_vector") or [])
+                    for ex in build_baseline_examples(
+                        split["train"],
+                        window_type=window_type,
+                        window_value=window_value,
+                    )
+                }
+                base_test = {
+                    ex["thread_id"]: list(ex.get("feature_vector") or [])
+                    for ex in build_baseline_examples(
+                        split["test"],
+                        window_type=window_type,
+                        window_value=window_value,
+                    )
+                }
+                feat_dim = len(next(iter(base_train.values()), []))
+                for ex in train_examples:
+                    ex["base_features"] = list(base_train.get(ex.get("thread_id")) or [0.0] * feat_dim)
+                for ex in test_examples:
+                    ex["base_features"] = list(base_test.get(ex.get("thread_id")) or [0.0] * feat_dim)
+
             sample_data = train_examples[0]["data"]
             encoder = TGNEncoder(
                 node_feature_dim=sample_data.x.shape[1],
@@ -180,14 +254,14 @@ def train_tgn(
                 hidden_dim=hidden_dim,
             )
             encoder.to(device)
-            head = MultiTaskHead(input_dim=hidden_dim, num_classes=3).to(device)
+            head = MultiTaskHead(input_dim=hidden_dim + feat_dim, num_classes=3).to(device)
 
             optimizer = torch.optim.Adam(
                 list(encoder.parameters()) + list(head.parameters()),
                 lr=lr,
             )
             cls_loss = nn.CrossEntropyLoss()
-            reg_loss = nn.MSELoss()
+            reg_loss = nn.SmoothL1Loss()
 
             _train_loop(
                 encoder,
@@ -198,10 +272,11 @@ def train_tgn(
                 reg_loss,
                 epochs=epochs,
                 reg_weight=reg_weight,
+                feat_dim=feat_dim,
                 device=device,
             )
 
-            metrics = _evaluate(encoder, head, test_examples, device=device)
+            metrics = _evaluate(encoder, head, test_examples, feat_dim=feat_dim, device=device)
             results.append(
                 {
                     "held_out_event": split["held_out_event"],
@@ -221,6 +296,19 @@ def train_tgn(
                 metrics["accuracy"],
                 metrics["mae"],
             )
+            done_combos.add(combo_key)
+            if checkpoint_path:
+                checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+                checkpoint_path.write_text(
+                    json.dumps({"done": sorted(done_combos), "results": results}, indent=2),
+                    encoding="utf-8",
+                )
+            if heartbeat:
+                print(
+                    f"[tgn] combo {combo_index}/{total_combos} {combo_key} done "
+                    f"(macro_f1={metrics['macro_f1']:.3f})",
+                    flush=True,
+                )
 
     summary = _summarize_results(results)
     report = {
@@ -232,6 +320,7 @@ def train_tgn(
             "epochs": epochs,
             "lr": lr,
             "reg_weight": reg_weight,
+            "reg_loss": "SmoothL1Loss on log1p(time_to_peak_hours)",
         },
         "results": results,
         "summary": summary,
@@ -253,9 +342,13 @@ def _train_loop(
     *,
     epochs: int,
     reg_weight: float,
+    feat_dim: int = 0,
     device: str,
 ) -> None:
     torch, _ = _require_torch()
+    import math
+
+    params = list(encoder.parameters()) + list(head.parameters())
     for _ in range(epochs):
         encoder.train(True)
         head.train(True)
@@ -265,14 +358,19 @@ def _train_loop(
             target_class = example.get("virality_class")
             if target_class is None:
                 continue
-            target_reg = float(example.get("time_to_peak_hours", 0.0))
+            target_reg = math.log1p(float(example.get("time_to_peak_hours", 0.0)))
 
             optimizer.zero_grad()
             embedding = encoder(data)
-            logits, reg = head(embedding.view(1, -1))
+            embedding = torch.cat(
+                [embedding.view(1, -1), _base_features_tensor(example, feat_dim, torch, device)],
+                dim=-1,
+            )
+            logits, reg = head(embedding)
             loss = cls_loss(logits, torch.tensor([int(target_class)], device=logits.device))
             loss = loss + reg_weight * reg_loss(reg.view(-1), torch.tensor([target_reg], device=logits.device))
             loss.backward()
+            torch.nn.utils.clip_grad_norm_(params, 1.0)
             optimizer.step()
 
 
@@ -281,9 +379,12 @@ def _evaluate(
     head: MultiTaskHead,
     examples: list[dict],
     *,
+    feat_dim: int = 0,
     device: str,
 ) -> dict:
     torch, _ = _require_torch()
+    import math
+
     encoder.eval()
     head.eval()
 
@@ -293,21 +394,26 @@ def _evaluate(
     y_true_reg: list[float] = []
     y_pred_reg: list[float] = []
 
-    for example in examples:
-        target_class = example.get("virality_class")
-        if target_class is None:
-            continue
-        data = _to_device(example["data"], device)
-        embedding = encoder(data)
-        logits, reg = head(embedding.view(1, -1))
-        probabilities = torch.softmax(logits, dim=-1).view(-1).tolist()
-        pred_class = int(torch.argmax(logits, dim=-1).item())
+    with torch.no_grad():
+        for example in examples:
+            target_class = example.get("virality_class")
+            if target_class is None:
+                continue
+            data = _to_device(example["data"], device)
+            embedding = encoder(data)
+            embedding = torch.cat(
+                [embedding.view(1, -1), _base_features_tensor(example, feat_dim, torch, device)],
+                dim=-1,
+            )
+            logits, reg = head(embedding)
+            probabilities = torch.softmax(logits, dim=-1).view(-1).tolist()
+            pred_class = int(torch.argmax(logits, dim=-1).item())
 
-        y_true_class.append(int(target_class))
-        y_pred_class.append(pred_class)
-        y_pred_proba.append(probabilities)
-        y_true_reg.append(float(example.get("time_to_peak_hours", 0.0)))
-        y_pred_reg.append(float(reg.view(-1).item()))
+            y_true_class.append(int(target_class))
+            y_pred_class.append(pred_class)
+            y_pred_proba.append(probabilities)
+            y_true_reg.append(float(example.get("time_to_peak_hours", 0.0)))
+            y_pred_reg.append(float(math.expm1(reg.view(-1).item())))
 
     return compute_metrics(
         y_true_class=y_true_class,
@@ -317,6 +423,13 @@ def _evaluate(
         y_pred_proba=y_pred_proba,
         n_classes=3,
     )
+
+
+def _base_features_tensor(example: dict, feat_dim: int, torch: Any, device: str) -> Any:
+    """Baseline feature row for hybrid concat (zeros when join missed)."""
+    vec = example.get("base_features") or [0.0] * feat_dim
+    vec = (list(vec) + [0.0] * feat_dim)[:feat_dim] if feat_dim else []
+    return torch.tensor([vec], dtype=torch.float32, device=device)
 
 
 def _to_device(data: Any, device: str) -> Any:
@@ -341,8 +454,8 @@ def _resolve_windows(
     time_windows: list[int] | None,
     count_windows: list[int] | None,
 ) -> tuple[list[int], list[int]]:
-    resolved_time = list(time_windows) if time_windows else []
-    resolved_count = list(count_windows) if count_windows else []
+    resolved_time = list(time_windows) if time_windows is not None else []
+    resolved_count = list(count_windows) if count_windows is not None else []
 
     if resolved_time and resolved_count:
         return resolved_time, resolved_count
