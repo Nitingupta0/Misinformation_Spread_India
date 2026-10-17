@@ -35,7 +35,7 @@ Current gaps to keep visible:
 
 - Live `tgnn_score`/`virality_score` remain **heuristic**, not trained-TGN outputs.
 - The English content classifier is trained and works on this machine, but its data/model are Git-ignored and the Docker build excludes the model artifact.
-- RAG verdict extraction still uses rules; the Compose demo sets `RAG_ENABLED=false` and does not demonstrate a populated knowledge base.
+- RAG verdict extraction still uses rules; the Compose demo sets `RAG_ENABLED=true` and the knowledge base is populated (≈22,962 vectors, verified 2026-10-16).
 - Coordination clustering has code, but known-campaign validation and several planned research evaluations are incomplete.
 
 **The goal of this plan** is to keep the project honest and reproducible for the mentor/viva demo while tracking remaining evidence needed for the original research scope.
@@ -44,7 +44,7 @@ Current gaps to keep visible:
 
 The immediate deliverable is a mentor demo, not completion of the original research roadmap. The home/evaluator claim form submits arbitrary single text to `POST /v1/check` (10–5,000 characters) and displays a verdict, confidence, and any direct fact-check match. A successful response is not proof that an unseen claim was verified: a local smoke request for a fictional claim returned `REAL` with no fact-check match when RAG was disabled.
 
-The seeded story list is separate from user submissions. `--seed-demo` adds fifty sample stories; it does not restrict `/v1/check` to those stories. The current Compose setup disables RAG and `.dockerignore` excludes the locally trained classifier, so do not present a clean container run as knowledge-base-backed verification. The original `approach.md` phases 0 and 1A have evidence; phases 1B, 2, 3, and 4 are partial or awaiting validation. By a strict whole-phase count, 2 of 6 phases are complete (~33%); this is not a weighted completion metric because several remaining phases have code prototypes. See `progress.md` and `todos.md` for the mentor run checklist and caveats.
+The seeded story list is separate from user submissions. `--seed-demo` adds fifty sample stories; it does not restrict `/v1/check` to those stories. The current Compose setup enables RAG (`RAG_ENABLED=true`) but `.dockerignore` excludes the locally trained classifier, so a clean container run falls back to the heuristic content scorer — do not present a clean container run as classifier-backed verification. The original `approach.md` phases 0 and 1A have evidence; phases 1B, 2, 3, and 4 are partial or awaiting validation. By a strict whole-phase count, 2 of 6 phases are complete (~33%); this is not a weighted completion metric because several remaining phases have code prototypes. See `progress.md` and `todos.md` for the mentor run checklist and caveats.
 
 ### What "done" looks like
 
