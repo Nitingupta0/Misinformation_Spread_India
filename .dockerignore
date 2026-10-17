@@ -11,7 +11,11 @@ htmlcov
 data/pheme
 data/processed/*.pkl
 data/backfill_checkpoint.json
-models/trained
+# Ship the trained heads so a container run is model-backed, not heuristic-only.
+# Everything else under models/trained (e.g. rejected MT experiment artifacts) stays out.
+models/trained/*
+!models/trained/content_classifier.joblib
+!models/trained/virality_logistic.joblib
 qdrant_data
 postgres_data
 redis_data

@@ -76,6 +76,10 @@ services:
     depends_on:
       qdrant:
         condition: service_healthy
+    # Batch loop, not an HTTP server: the image's /v1/health probe can never pass
+    # here, so the inherited healthcheck is disabled to avoid a false "unhealthy".
+    healthcheck:
+      disable: true
     restart: unless-stopped
 
 volumes:

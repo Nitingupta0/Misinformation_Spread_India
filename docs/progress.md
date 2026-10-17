@@ -1,10 +1,21 @@
 # NetSentry — Progress Tracker
 
 > Last updated: 2026-10-17
+> Status: §N — pre-merge verification + live site bring-up complete: suite **400 passed / 0 failed / 0 skipped**, coverage **64.88%** (gate 60%), repo-wide ruff clean. `.dockerignore` now ships the two trained heads so a container run is model-backed rather than heuristic-only, and the ingester's impossible HTTP healthcheck is disabled — both pinned by `tests/test_docker_delivery.py`. Stack rebuilt 2026-10-17 12:07 and smoke-verified end-to-end (`/v1/check` → `UNVERIFIED`, `/v1/virality` → `high` P=0.989, benchmark + stats + every page 200) and browser-verified. **Running at http://localhost:8001 (key `demo-key-2026`) for manual testing; not merged yet.**
 > Status: §K complete — virality model shipped to a live surface (logistic **0.690** vs centroid 0.3935 on identical LOEO folds; committed artifact + `POST /v1/virality` + `GET /v1/virality/benchmark` + /evaluator panel); supervisor `scripts/run_supervised.py` built; requirements synced; suite **400 passed**, coverage **64.86%** (gate 60%). TGN/graph closed as auxiliary (pure-graph 0.17–0.19, hybrid 0.18–0.33). CI lint remediated (§L): 5 ruff errors auto-fixed (`scripts/mt_batch.py`, `scripts/mt_probe.py`, `ml/temporal/tgn.py`).
 > Status: ✅ Mentor-demo readiness assessed on `arpan` at `92f20ad`; test suite 384 passed (superseded — current: 400), 64.26% coverage. The API accepts user-submitted text, but one fictional RAG-disabled input returned `REAL` without a fact-check match, so this is not yet reliable unseen-claim verification.
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: define an honest mentor demo and distinguish a runnable prototype from completion of the original research scope.
+
+## N round — pre-merge verification + live site bring-up (2026-10-17) — complete
+
+- **N-1/N-2:** recon (`arpan` @ `a641a63`, clean tree, `.venv311` = Python 3.11.9) + repo-wide `uvx ruff@0.17.0 check .` → `All checks passed!`.
+- **N-3:** split-half suite with `--cov-append` (dodges the Windows `0xC0000409` native flake that kills single-process full runs): 222 + 178 = **400 passed**, coverage **64.88%** (gate 60% reached).
+- **N-4 (user-approved):** `.dockerignore` excluded `models/trained`, so a container ran the heuristic content scorer and `/v1/virality` returned 503 even though the code shipped. It now whitelists `content_classifier.joblib` (2 517 B) + `virality_logistic.joblib` (9 276 B); the 254 MB `pheme_cache.pkl` stays excluded. Separately, the ingester inherited the image's `/v1/health` healthcheck but runs no web server, so it always reported `(unhealthy)` — now `healthcheck.disable: true`.
+- **N-5:** rebuilt (image 2.87 GB, 12:07) and brought up with `API_MASTER_KEY=demo-key-2026` so the static frontend's built-in localhost demo key matches (shell env overrides `.env`; the file itself is untouched). All 5 services Up. Cold start is ~275 s: 50 demo stories are seeded, then MiniLM is fetched from HF — compose defines no shared HF-cache volume, so every recreate re-downloads.
+- **N-6/N-7 evidence:** `/v1/health` ok / postgres up / redis up; `/v1/check` 401 without a key, `label=UNVERIFIED conf=0.078` with one; `/v1/virality/benchmark` 200 with a non-null `model`; `POST /v1/virality` → `high`, P=0.989, 14 features; `/v1/stats` 22 978 KB entries; every page 200. In a real browser: the claim checker rendered `UNVERIFIED`, the evaluator's cascade probe rendered `SPREAD_FORECAST: LOW (class 0)` / `P: low 0.734 · medium 0.246 · high 0.020` with its disclaimer, and the monitoring dashboard loaded with `/v1/stats` + `/v1/stories/top?n=85` 200.
+- **N-8:** handed to the user at http://localhost:8001 (key `demo-key-2026`) for manual testing; merge still deferred per standing instruction.
+- **Files touched:** `.dockerignore`, `docker-compose.yml`, `tests/test_docker_delivery.py`, `docs/todos.md`, `docs/progress.md`.
 
 ## J round — baseline strength, requirements, supervisor (2026-10-17) — complete
 

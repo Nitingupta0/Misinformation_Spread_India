@@ -35,6 +35,8 @@ def test_compose_ingester_refreshes_kb_on_schedule() -> None:
     command = " ".join(ingester["command"])
     assert "python -m rag.ingester" in command
     assert "sleep 21600" in command  # 6h cadence per rag/ingester.py schedule note
+    # It is a batch loop with no web server, so the inherited HTTP healthcheck is off.
+    assert ingester["healthcheck"]["disable"] is True
 
 
 def test_dockerfile_and_ignore_file_support_the_python_app() -> None:
@@ -48,3 +50,8 @@ def test_dockerfile_and_ignore_file_support_the_python_app() -> None:
     assert '"--seed-demo"' in dockerfile
     assert ".env" in ignored
     assert "data/pheme" in ignored
+    assert "data/processed/*.pkl" in ignored
+    # Trained heads ship in the image so a container run is model-backed.
+    assert "models/trained/*" in ignored
+    assert "!models/trained/content_classifier.joblib" in ignored
+    assert "!models/trained/virality_logistic.joblib" in ignored
