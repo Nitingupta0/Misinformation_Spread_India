@@ -223,7 +223,7 @@ Standing rules: best-fit skills/MCP, 95%+ confidence or ask, step todos, section
 - [x] J-3 Built `scripts/run_supervised.py` (next_2.md §3.1): unbuffered child env, timestamped `flush=True` lines → `logs/<job>_<ts>.log`, 15s `psutil` tree-RSS poll, `logs/<job>_status.json` tombstone on all exits. Smoke-tested (ok→completed, fail→error_exit). `logs/` added to `.gitignore`; both new scripts added to the entrypoint import-guard test.
 - [x] J-4 Verify: split-half pytest 222 + 168 = **390 passed**, coverage **63.62%** (gate 60% reached). I-5 ticked here.
 - [x] J-5 Docs section edits: progress.md J-round entry, approach.md Phase 1B verified result, PLAN/§I counts 387→390. (todos J-4/J-5 + I-5 ticked.)
-- [ ] J-6 Commit + push to `arpan` when green (user-approved 2026-10-17).
+- [x] J-6 Commit + push to `arpan` when green — `73b0ec8` (c683ff1..73b0ec8), in sync. 25 paths (incl. STATUS.md removal; team files next1.md/next_2.md left untracked).
 
 ## Changelog
 
