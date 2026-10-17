@@ -1,6 +1,6 @@
 # Active Task Tracker (todos.md)
 
-> **Last updated:** 2026-10-15
+> **Last updated:** 2026-10-17
 > **Source of truth:** `docs/PLAN.md` (v2 improvement roadmap)
 > **Status legend:** `[ ]` open · `[x]` done · `[~]` in progress · `[!]` blocked
 > **Live status:** `docs/progress.md`
@@ -395,6 +395,67 @@ catches even small errors and issues; report once CI is green. Dark mode explici
     Test (Python 3.11)=success, Test (Python 3.12)=success.
 - [ ] P-12 Parked by explicit user instruction: dark mode. `tailwind-config.js` still defines a single
   light palette and no `darkMode` key; a real dark theme is separate design work.
+
+## Q — Branch integration: merge `origin/main` into `arpan` (2026-10-17)
+
+Instruction this round: go through both `arpan` and `main`, understand them properly, and merge with
+senior-team protocol; use the best-fit skills for the job; ≥95% confidence before any change else ask;
+step-by-step todos; docs kept current with section-only edits.
+
+- [x] Q-1 Recon of both branches (`git-advanced-workflows` + `graphify`; a knowledge graph of this repo
+  already exists in `graphify-out/graph.json` from an earlier run).
+  - `git fetch --all --prune`. Heads: `origin/main` = `563c4e8`, `origin/arpan` = `962f7df`,
+    `origin/Nitin` = `ca5b46b`; there is no local `main`.
+  - `git merge-base origin/main origin/arpan` = `d34ea2f` (2026-08-18). `git merge-base --is-ancestor`
+    returns exit 1 **in both directions**, so the earlier recorded note — "`arpan` is a strict superset
+    of `origin/main`; a merge would fast-forward with zero conflicts" — was **wrong**. The branches had
+    diverged: 30 commits on `arpan`, 6 on `main`. A real merge is required.
+  - The six main-only commits are PR #1, PR #2, PR #3 (Nitin), a Nitin→main sync, and
+    `448156b`/`8dc30c8` from `ngupta3_be23@thapar.edu`. The PRs labelled "from arpan" are not ancestors
+    of today's `arpan` — the branch was evidently reset from `d34ea2f` at some point.
+- [x] Q-2 Conflict pre-flight before touching anything:
+  `git merge-tree --write-tree --name-only origin/arpan origin/main` → exit 0, tree `c7054c9` →
+  textually conflict-free. Three files are modified on *both* sides, so those were reviewed by hand
+  instead of trusting the auto-merge:
+  - `config/sources.py` — main added per-feed dead-source annotations and one real fix
+    (`hindustan_times` RSS URL); arpan dropped the now-unused `field` import and added the two
+    `newschecker_en`/`newschecker_hi` Tier-0 fact-checker sources. Disjoint regions, both retained.
+  - `rag/backfill.py` — main raised `max_rss_pages` 50 → 2000 and added seen-ID pagination guards;
+    arpan moved the heavy `sentence_transformers`/`qdrant_client` imports behind `TYPE_CHECKING` and
+    dropped `ssl=False` from the connector. Both retained.
+  - `docs/deployment.md` — main added one Services-table row for the new ingester; arpan rewrote the
+    file around the local Compose demo. Both retained.
+  - Main's delta since the merge-base is 4 files, +298/−13 (the new `rag/general_ingester.py` is +274 of
+    it); arpan's is 131 files, +48516/−1287. `general_ingester.py`'s imports
+    (`extract_topic_tags`, `_item_id` from `rag/ingester.py`) were verified to still exist on arpan.
+- [x] Q-3 Merge executed behind a safety branch: `backup/arpan-pre-merge` at `962f7df`, then
+  `git merge origin/main` (ort strategy) → `805d71c`. Nothing on either side was dropped, proven by diff:
+  `origin/arpan..HEAD` equals main's 4-file delta, and `origin/main..HEAD` equals arpan's 131-file
+  footprint.
+  - The four `logo-*-dark/light.png` files exist only on `main` because arpan's redesign deleted them
+    (it ships `assets/images/logo-mark.svg`). The merge keeps arpan's deletion and no page references a
+    missing asset — checked across all four pages.
+- [x] Q-4 Post-merge gates and the two adaptations the merge required.
+  - The §P ruff select flagged three findings in main's never-linted `rag/general_ingester.py`:
+    `F401` unused `typing.Optional`, `B905` `zip()` without `strict=`, `RET505` else-after-return.
+    Autofixed with the §P posture — `strict=False`, preserving existing truncation semantics.
+  - Import smoke on the merge result: the module imports, `GENERAL_NEWS_SOURCES` builds from arpan's
+    config (5 Tier 1 + 1 Tier 1.5 + 12 Tier 2), `extract_topic_tags`/`_item_id` resolve.
+  - The suite caught one real integration defect: `tests/rag/test_backfill.py` handed main's new guard a
+    bare `object()`, while production `fetch_wp_page` always returns a `FactCheckItem`, so
+    `all(it.id in seen_ids …)` raised `AttributeError`. The stale double was made realistic **and a new
+    test was added to lock main's previously-unverified pagination-stall guard**: a page composed
+    entirely of already-seen ids must stop the walk.
+- [x] Q-5 Verification: `pytest tests/rag -q` → **21 passed**;
+  `uvx ruff@0.17.0 check .` → `All checks passed!`; three-way split with the CI coverage flags →
+  **463 passed, 0 failed** (276 + 166 + 21), combined coverage **62.84%** (4029 stmts / 1497 missed)
+  against the 60% gate.
+- [x] Q-6 Commit + push to `arpan`: `805d71c` (the merge) and `ba1c420` (the two adaptations); pushed
+  `962f7df..ba1c420`. `arpan` is only ever added to, never rewritten.
+- [ ] Q-7 Open the PR `arpan` → `main` following the repo's own precedent (PRs #1–#3), let the PR CI run
+  green, then merge. `main` carries no branch protection.
+- [ ] Q-8 Docs: this §Q plus a matching `§Q` section in `docs/progress.md`, and a correction of the
+  stale "strict superset / fast-forward" claim recorded in the §O section of that file.
 
 ## Changelog
 
