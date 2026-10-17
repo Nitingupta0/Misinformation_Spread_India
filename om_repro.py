@@ -3,7 +3,10 @@
 Usage:  python om_repro.py [base_url] [api_key]
 Live demo: python om_repro.py http://localhost:8001 demo_self@2026
 """
-import json, os, sys, urllib.request
+import json
+import os
+import sys
+import urllib.request
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("NS_BASE", "http://localhost:8001")
 KEY = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("NS_KEY", "")
