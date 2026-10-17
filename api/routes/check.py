@@ -141,4 +141,9 @@ async def check_claim(
     if strict or (debug and (heuristic or threshold is not None)):
         result = _apply_debug_overrides(result, heuristic, threshold, strict)
 
-    return to_public_dict(result, item.language, debug=debug)
+    return to_public_dict(
+        result,
+        item.language,
+        debug=debug,
+        coverage=item.rag_language_coverage,
+    )

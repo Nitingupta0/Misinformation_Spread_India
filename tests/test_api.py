@@ -213,6 +213,36 @@ class TestCheck:
         assert resp.status_code == 200
         assert resp.json()["coverage_warning"] is not None
 
+    def test_check_tamil_claim_gets_coverage_warning(self, client):
+        resp = client.post(
+            "/v1/check",
+            json={
+                "text": "கொரோனா தடுப்பூசி கருவுறுதலைத் தடுக்கிறது என்று வைரல் பதிவு கூறுகிறது"
+            },
+            headers=HEADERS,
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["language"] == "ta"
+        assert body["coverage_warning"] is not None
+
+    def test_check_marathi_claim_detected_as_marathi(self, client):
+        resp = client.post(
+            "/v1/check",
+            json={
+                "text": (
+                    "मुंबईत उद्यापासून संपूर्ण लॉकडाउन लागू होणार असल्याचा दावा "
+                    "सोशल मीडियावर व्हायरल होत आहे."
+                ),
+                "lang": "mr",
+            },
+            headers=HEADERS,
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["language"] == "mr"
+        assert body["coverage_warning"] is not None
+
 
 # ---------------------------------------------------------------------------
 # Debug evaluation overrides (heuristic / threshold / strict) — unit tests

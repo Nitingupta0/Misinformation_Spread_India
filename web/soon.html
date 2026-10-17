@@ -1,23 +1,26 @@
 <!DOCTYPE html>
 
-<html class="dark" lang="en"><head>
+<html class="light" lang="en"><head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>NetSentry | Coming Soon</title>
+<meta content="#f7f5ed" name="theme-color"/>
 <!-- Material Symbols -->
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
 <!-- Google Fonts -->
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link crossorigin="" href="https://cdn.tailwindcss.com" rel="preconnect"/>
+<link href="https://cdn.jsdelivr.net" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Oswald:wght@400;500;600;700&amp;family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&amp;display=swap" rel="stylesheet"/>
 <!-- Tailwind CSS -->
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 <script src="assets/js/tailwind-config.js"></script>
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
-<body class="bg-background text-on-background antialiased selection:bg-secondary-container selection:text-on-secondary-container min-h-screen flex flex-col">
+<body class="bg-background text-on-surface antialiased selection:bg-secondary-container selection:text-on-secondary-container min-h-screen flex flex-col">
 <!-- TopNavBar -->
-<header class="fixed top-0 w-full z-50 flex justify-between items-center px-padding-section h-16 bg-background border-b-[1.5px] border-primary transition-all duration-300">
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-padding-section h-16 bg-background border-b-[1.5px] border-primary transition-colors duration-300">
     <div class="flex items-center h-full">
         <img src="assets/images/logo-mark.svg" alt="NetSentry Logo" class="h-10 w-auto mr-3 object-contain drop-shadow-md" />
         <div class="font-nav-link text-nav-link font-bold tracking-tighter text-on-surface mr-8">NETSENTRY</div>
@@ -31,9 +34,9 @@
     <div class="flex items-center gap-4 h-full py-3">
         <div class="hidden md:flex font-label-mono text-label-mono uppercase border-[1.5px] border-primary px-3 h-full items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-secondary-container animate-pulse"></span>
-            <span>IN_DEV</span>
+            <span id="api-status-text">IN_DEV</span>
         </div>
-        <button id="menu-btn" class="md:hidden flex items-center justify-center h-full aspect-square border-[1.5px] border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150">
+        <button id="menu-btn" aria-label="Open navigation menu" aria-expanded="false" class="md:hidden flex items-center justify-center h-full aspect-square border-[1.5px] border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150">
             <span class="material-symbols-outlined" data-icon="menu">menu</span>
         </button>
     </div>
@@ -43,7 +46,7 @@
     <a class="font-nav-link text-nav-link text-on-surface-variant border-b-[1.5px] border-transparent hover:border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150 px-padding-section py-4" href="/">CLAIMS</a>
     <a class="font-nav-link text-nav-link text-on-surface-variant border-b-[1.5px] border-transparent hover:border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150 px-padding-section py-4" href="/evaluator">BREAKDOWN</a>
     <a class="font-nav-link text-nav-link text-on-surface-variant border-b-[1.5px] border-transparent hover:border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150 px-padding-section py-4" href="/monitoring">MONITOR</a>
-    <a class="font-nav-link text-nav-link bg-bg-sage text-primary font-bold px-padding-section py-4" href="/soon">ARCHIVE</a>
+    <a class="font-nav-link text-nav-link bg-bg-sage text-primary font-bold border-b-[1.5px] border-primary px-padding-section py-4" href="/soon">ARCHIVE</a>
 </nav>
 <main class="pt-16 flex-grow flex items-center justify-center px-padding-section">
 <section class="w-full max-w-4xl border-[1.5px] border-primary bg-bg-stone">
@@ -53,7 +56,7 @@
 </div>
 <div class="p-padding-section py-24 flex flex-col items-center justify-center text-center gap-8">
 <p class="font-label-mono text-label-mono uppercase text-on-surface-variant">// SECTION_IN_ACTIVE_DEVELOPMENT</p>
-<h1 class="font-headline-lg-mobile md:text-6xl text-primary uppercase leading-tight tracking-tighter max-w-3xl">Way too eager for our product ? You will have to wait as it is in active developement !!</h1>
+<h1 class="font-headline-lg-mobile md:text-6xl text-primary uppercase leading-tight tracking-tighter max-w-3xl">Way too eager for our product? You will have to wait — it is still in active development.</h1>
 <a class="inline-block bg-primary text-on-primary font-nav-link text-nav-link uppercase px-8 py-4 border-[1.5px] border-primary hover:bg-bg-stone hover:text-primary transition-colors duration-150" href="/">RETURN_TO_CLAIMS</a>
 </div>
 <div class="border-t-[1.5px] border-primary px-6 py-3 flex justify-between items-center bg-background">

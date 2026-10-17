@@ -11,6 +11,10 @@
     "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", "\"": "&quot;"
   }[character]));
 
+  const fmtNum = (value, digits = 2) => (value === null || value === undefined || Number.isNaN(Number(value)) ? "—" : Number(value).toFixed(digits));
+
+  const timestampFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
   const apiKey = () => {
     const configuredKey = window.localStorage.getItem("netsentry-api-key");
     if (configuredKey) return configuredKey;
@@ -36,11 +40,12 @@
     return payload;
   }
 
-  function setBusy(button, busy, idleText, busyText = "ANALYZING...") {
+  function setBusy(button, busy, idleText, busyText = "ANALYZING…") {
     if (!button) return;
     button.disabled = busy;
     const label = $("span[id$='btn-text']", button) || $("#check-btn-text, #deep-scan-btn-text, #inject-btn-text", button) || button;
-    label.textContent = busy ? busyText : idleText;
+    if (label.dataset.label === undefined) label.dataset.label = label.textContent;
+    label.textContent = busy ? busyText : (label.dataset.label ?? idleText);
   }
 
   function verdictClass(label) {
@@ -84,13 +89,16 @@
   }
 
   async function updateHealthStatus() {
-    const statusText = $("#api-status-text") || $("#sys-ok");
-    if (!statusText) return;
+    const statusText = $("#api-status-text");
+    const feedStatus = $("#feed-status");
     try {
       const health = await request("/v1/health");
-      statusText.textContent = health.status === "ok" ? "SYS_OK" : "DEGRADED";
+      const operational = health.status === "ok";
+      if (statusText) statusText.textContent = operational ? "SYS_OK" : "DEGRADED";
+      if (feedStatus) feedStatus.textContent = operational ? "SYSTEMS_OPERATIONAL" : "DEGRADED";
     } catch {
-      statusText.textContent = "OFFLINE";
+      if (statusText) statusText.textContent = "OFFLINE";
+      if (feedStatus) feedStatus.textContent = "DEGRADED";
     }
   }
 
@@ -111,7 +119,7 @@
       }
       setBusy(button, true, "VERIFY NOW");
       resultSection.classList.remove("hidden");
-      resultContainer.innerHTML = "<p class='font-label-mono text-label-mono uppercase'>VERIFYING_CLAIM...</p>";
+      resultContainer.innerHTML = "<p class='font-label-mono text-label-mono uppercase'>VERIFYING_CLAIM…</p>";
       try {
         const result = await request("/v1/check", {
           method: "POST",
@@ -138,15 +146,19 @@
   async function loadRecentStories() {
     const container = $("#recent-list");
     if (!container) return;
+    const emptyState = `<p class="p-8 text-center font-label-mono text-label-mono uppercase text-on-surface-variant">NO_PROCESSED_STORIES_YET</p>`;
     try {
       const data = await request("/v1/stories/top?n=3");
-      if (!data.stories?.length) return;
+      if (!data.stories?.length) {
+        container.innerHTML = emptyState;
+        return;
+      }
       container.innerHTML = data.stories.map((story) => `<a href="/evaluator" class="group hover:bg-primary hover:text-on-primary transition-colors duration-300 flex flex-col min-h-56 p-6 border-primary">
         <div class="flex justify-between gap-4 mb-6"><span class="font-label-mono text-label-mono border border-primary px-2 py-1" data-verdict="${verdictClass(story.label)}">${escapeHtml(story.label)}</span><span class="font-label-mono text-label-mono">${Math.round(Number(story.confidence || 0) * 100)}%</span></div>
         <h3 class="font-headline-lg-mobile text-headline-lg-mobile md:text-[32px] leading-tight uppercase">${escapeHtml(story.headline)}</h3>
       </a>`).join("");
     } catch {
-      // The static cards are a useful offline fallback.
+      container.innerHTML = emptyState;
     }
   }
 
@@ -211,8 +223,8 @@
       }
       container.innerHTML = rows
         .map(({ row, logistic: lg }) => {
-          const c = Number(row.macro_f1).toFixed(2);
-          const l = lg ? Number(lg.macro_f1).toFixed(2) : "—";
+          const c = fmtNum(row.macro_f1);
+          const l = lg ? fmtNum(lg.macro_f1) : "—";
           return `<div class="grid grid-cols-3 px-4 py-2 border-b-[1.5px] border-primary last:border-b-0">
             <span class="font-label-mono text-label-mono text-primary">${escapeHtml(row.window_type)}=${escapeHtml(row.window_value)}</span>
             <span class="font-label-mono text-label-mono text-on-surface-variant text-right">${c}</span>
@@ -223,7 +235,7 @@
       const overall = data.overall_mean_macro_f1 || {};
       const overallEl = $("#virality-overall");
       if (overallEl && overall.logistic != null) {
-        overallEl.textContent = `${Number(overall.logistic).toFixed(4)} (centroid ${Number(overall.centroid).toFixed(4)})`;
+        overallEl.textContent = `${fmtNum(overall.logistic, 4)} (centroid ${fmtNum(overall.centroid, 4)})`;
       }
       const noteEl = $("#virality-model-note");
       if (noteEl && data.model) {
@@ -307,7 +319,7 @@
         if (element) element.textContent = String(value);
       });
       const weights = data.fusion_weights || {};
-      const weightIds = { content: "#wt-content", temporal: "#wt-temporal", source: "#wt-source", cross_source: "#wt-cross" };
+      const weightIds = { content: "#wt-content", temporal: "#wt-temporal", source_credibility: "#wt-source", cross_source_disagreement: "#wt-cross" };
       Object.entries(weightIds).forEach(([key, selector]) => {
         const element = $(selector);
         if (element && weights[key] !== undefined && weights[key] !== null) {
@@ -315,7 +327,10 @@
         }
       });
     } catch {
-      // Existing static values remain usable in offline/demo-degraded mode.
+      ["#stat-trust-orgs", "#stat-live-sources", "#stat-ingest-stream"].forEach((selector) => {
+        const element = $(selector);
+        if (element) element.textContent = "—";
+      });
     }
   }
 
@@ -396,17 +411,28 @@
       knob?.classList.toggle("left-[3px]", !strict);
     });
 
-    $$(".mon-tab").forEach((tab) => tab.addEventListener("click", () => {
-      const selected = tab.dataset.tab;
-      $$(".mon-tab").forEach((item) => item.classList.toggle("bg-bg-sage", item === tab));
+    const activateTab = (selected, updateHash = true) => {
+      $$(".mon-tab").forEach((item) => {
+        const active = item.dataset.tab === selected;
+        item.classList.toggle("bg-bg-sage", active);
+        item.setAttribute("aria-selected", String(active));
+      });
       $$(".mon-panel").forEach((panel) => {
         const active = panel.id === `tab-${selected}`;
         panel.classList.toggle("hidden", !active);
         panel.classList.toggle("flex", active);
       });
+      if (updateHash && window.location.hash !== `#${selected}`) {
+        window.history.replaceState(null, "", `#${selected}`);
+      }
       if (selected === "flagged") void loadFlaggedStories();
       if (selected === "overview") void loadOverview();
-    }));
+    };
+
+    $$(".mon-tab").forEach((tab) => tab.addEventListener("click", () => activateTab(tab.dataset.tab)));
+
+    const hashTab = window.location.hash.slice(1);
+    activateTab(document.getElementById(`tab-${hashTab}`) ? hashTab : "checker", false);
 
     const input = $("#mon-input");
     const scan = $("#deep-scan-btn");
@@ -447,7 +473,11 @@
     }
     if (confidence) confidence.innerHTML = `${Math.round(Number(result.confidence || 0) * 100)}<span class="text-4xl">%</span>`;
     if (analysis) analysis.innerHTML = `<p>${escapeHtml(result.explanation)}</p>${result.coverage_warning ? `<p class="font-label-mono text-sm border-l-4 border-secondary-container pl-3 py-1">${escapeHtml(result.coverage_warning)}</p>` : ""}${evidenceDetails(result)}`;
-    if (timestamp) timestamp.textContent = `T_STAMP: ${result.checked_at ? escapeHtml(result.checked_at) : "—"}`;
+    if (timestamp) {
+      const checkedAt = result.checked_at ? new Date(result.checked_at) : null;
+      const valid = checkedAt && !Number.isNaN(checkedAt.getTime());
+      timestamp.textContent = `T_STAMP: ${valid ? timestampFormatter.format(checkedAt) : "—"}`;
+    }
   }
 
   function renderMonitoringError(message) {
@@ -460,12 +490,16 @@
     if (!container) return;
     const range = Number($("#ingest-vol")?.value || 20);
     const n = Math.max(1, Math.min(100, range));
+    const scanned = $("#claims-scanned");
     try {
       const data = await request(`/v1/stories/top?n=${n}`);
-      container.innerHTML = data.stories?.length
-        ? data.stories.map((story) => executionRow(story)).join("")
+      const stories = data.stories || [];
+      if (scanned) scanned.textContent = String(stories.length);
+      container.innerHTML = stories.length
+        ? stories.map((story) => executionRow(story)).join("")
         : "<p class='font-label-mono text-label-mono uppercase text-on-surface-variant p-8 text-center'>NO_FLAGGED_STORIES</p>";
     } catch (error) {
+      if (scanned) scanned.textContent = "—";
       container.innerHTML = renderError(error.message);
     }
   }

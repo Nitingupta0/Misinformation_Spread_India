@@ -55,7 +55,7 @@ async def top_stories(
         raise HTTPException(status_code=503, detail="Storage temporarily unavailable")
 
     body = {
-        "stories": [to_public_dict(r, lang or "en", debug=debug) for r in results],
+        "stories": [to_public_dict(r, debug=debug) for r in results],
         "count": len(results),
         "api_version": "v1",
     }
