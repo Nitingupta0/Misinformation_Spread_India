@@ -22,7 +22,7 @@ The test suite now covers significantly more of the critical path orchestration 
 | `nlp/multilingual_embedder.py` | 0% | **46%** (Core encode paths) |
 | `rag/ingester.py` | 0% | **47%** |
 
-*Note (2026-10-15): CI-scoped coverage was 64.26% at the time; the **current** figure is **64.86%** (gate 60%). The per-module table above is the historical expansion-era snapshot. Much of the remaining missing coverage lies in external daemon sources (`sources/twitter_stream.py`, `sources/telegram_monitor.py`), direct PostgreSQL integrations (`db/postgres_store.py`), and deeply nested temporal modeling (`ml/temporal/tgn.py`) which require full mock datasets to hit completely.*
+*Note (2026-10-15): CI-scoped coverage was 64.26% at the time; the **current** figure is **63%** (gate 60%). The per-module table above is the historical expansion-era snapshot. Much of the remaining missing coverage lies in external daemon sources (`sources/twitter_stream.py`, `sources/telegram_monitor.py`), direct PostgreSQL integrations (`db/postgres_store.py`), and deeply nested temporal modeling (`ml/temporal/tgn.py`) which require full mock datasets to hit completely.*
 
 ## Key Findings
 

@@ -241,6 +241,24 @@ class TemporalScorer:
         return score
 
 
+def _unique_source_items(items: list) -> list:
+    """Collapse duplicate sources to one entry per (key, name, tier).
+
+    User submissions are appended to a cluster on every /v1/check call, so the
+    same claim re-submitted repeatedly would otherwise add duplicate entries
+    that shift its own source and cross-source scores (audit NEW-2).
+    """
+    seen: set = set()
+    unique = []
+    for item in items:
+        key = (getattr(item, "source_key", ""), item.source_name, item.source_tier)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(item)
+    return unique
+
+
 class SourceScorer:
     """
     Scores based on source credibility.
@@ -249,7 +267,7 @@ class SourceScorer:
 
     def score(self, cluster: StoryCluster) -> tuple[float, list[dict]]:
         """Returns (source_score, breakdown_list)."""
-        items = cluster.items
+        items = _unique_source_items(cluster.items)
         total_weight = sum(it.source_credibility for it in items)
         if total_weight == 0:
             return 0.5, []
@@ -275,7 +293,7 @@ class CrossSourceScorer:
     """
 
     def score(self, cluster: StoryCluster) -> float:
-        items = cluster.items
+        items = _unique_source_items(cluster.items)
         if len(items) < 2:
             return 0.0
 

@@ -6,8 +6,8 @@ A unified early-warning system for misinformation cascades, combining temporal g
 
 The codebase is fully unified. The legacy research pipeline (`src/netsentry`) has been merged into the production platform and deleted. All code now lives in the project root.
 
-- **Test suite:** 400 passed, 0 failed (12 non-failing external-service compatibility/deprecation warnings)
-- **Runtime:** API server, canonical vanilla frontend assets, and research modules validate locally; the Docker daemon is reachable and the Compose configuration validates
+- **Test suite:** 473 passed, 0 failed (non-failing external-service and deprecation warnings only)
+- **Runtime & CI:** API server, canonical vanilla frontend assets, and research modules validate locally; the Docker daemon is reachable and the Compose configuration validates. GitHub Actions runs six gated jobs on every push — ruff lint, `compileall` syntax, bandit security, a frontend DOM/asset/a11y contract job, the full suite on Python 3.11 and 3.12 behind a 60% coverage gate, and a Docker build + Compose validation (`.github/workflows/ci.yml`)
 - **API fields:** `tgnn_score`, `virality_score`, `cib_detected` are populated in live responses
 - **Deep analysis:** see `docs/report_deepseek.md` for a full component-by-component review and recommended next steps
 
@@ -20,10 +20,10 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 - Baseline metrics produced; temporal GNN upgrade path defined
 
 ### Production Platform
-- FastAPI backend with `/v1/check` (live claim verification), `/v1/stories/top`, and `/v1/stats`
-- Vanilla HTML/JS frontend (`/` landing page, `/evaluator` debug view, `/monitoring` dashboard) served directly by the API
+- FastAPI backend with `/v1/check` (live claim verification), `/v1/stories/top`, `/v1/stats`, and a `/v1/virality` research surface (spread forecasting with a committed LOEO benchmark endpoint)
+- Vanilla HTML/JS frontend (`/` landing page, `/evaluator` debug view, `/monitoring` dashboard, `/soon` placeholder for unwired buttons) served directly by the API
 - Multilingual claim ingestion and content scoring (English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, code-mixed)
-- RAG-backed retrieval using 22,962 fact-check vectors (verified 2026-10-16) from Indian fact-checkers
+- RAG-backed retrieval using 22,978 fact-check vectors (verified 2026-10-17) from Indian fact-checkers
 - Demo-mode startup for offline evaluation
 
 ## Repository Layout
@@ -31,6 +31,9 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 ```text
 .
 ├── README.MD              ← this file
+├── GUIDE.md               ← architecture & design guide
+├── Dockerfile             ← API container image
+├── docker-compose.yml     ← api + qdrant + postgres + redis stack
 ├── pyproject.toml
 ├── requirements.txt
 ├── run.py                 ← main entry point (FastAPI + optional pipeline)
@@ -52,16 +55,18 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 │   └── temporal/          ← TGN encoder, heads, baseline trainer, inference
 ├── models/                ← detection engine (FakeNewsDetector, scorers)
 ├── nlp/                   ← language detection, multilingual embeddings
-├── rag/                   ← RAG scorer, knowledge base, ingester, backfill
-├── scripts/               ← CLI entry points (cache, training, coordination)
+├── rag/                   ← RAG scorer, knowledge base, ingester, general_ingester, backfill
+├── scripts/               ← CLI entry points (cache, training, coordination) + qa/ probes
 ├── sources/               ← data source monitors (Twitter, Telegram, RSS)
-├── tests/                 ← full pytest suite (400 tests)
+├── tests/                 ← full pytest suite (473 tests)
 │   ├── blackbox/          ← API boundary tests
 │   ├── integration/       ← orchestration + batch tests
 │   ├── ml/                ← ML module tests
 │   ├── nlp/               ← NLP module tests
 │   ├── rag/               ← RAG module tests
-│   └── smoke/             ← environment + health tests
+│   ├── smoke/             ← environment + health tests
+│   ├── unit/              ← focused unit tests for the core modules
+│   └── quality/           ← structure + repository-integrity tests
 ├── data/                  ← datasets, cache, metrics (gitignored)
 ├── web/                   ← vanilla HTML/JS static frontend assets
 └── docs/                  ← research docs, reports, planning artifacts
@@ -88,12 +93,7 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-For the temporal GNN path, also install PyTorch and PyG:
-
-```powershell
-pip install torch --index-url https://download.pytorch.org/whl/cu121
-pip install torch-geometric torch-scatter torch-sparse -f https://data.pyg.org/whl/torch-2.5.0+cu121.html
-```
+`requirements.txt` already pulls in the CPU build of `torch` (`>=2.3`) and `torch-geometric` (`>=2.5.0`), which is all the temporal-GNN research path needs — no separate PyG install step. CI pins the CPU wheel explicitly (`--index-url https://download.pytorch.org/whl/cpu torch==2.5.1`); switch to a CUDA build only if you intend to train on a GPU. `torch-scatter`/`torch-sparse` are not used anywhere in the project.
 
 ## Data
 

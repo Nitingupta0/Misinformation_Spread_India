@@ -101,6 +101,38 @@ class TestToPublic:
         assert "Limited" in verdict.coverage_warning
 
 
+class TestSubmittedIdentity:
+    """NEW-1: the public id/headline describe the SUBMITTED text, not the
+    cluster anchor item reused by a cross-request cluster match."""
+
+    def test_submitted_identity_wins_over_cluster_anchor(self):
+        verdict = to_public(
+            _make_result(),
+            submitted_id="abcdef0123456789",
+            submitted_headline="The text the caller actually sent",
+        )
+        assert verdict.id == "abcdef0123456789"
+        assert verdict.headline == "The text the caller actually sent"
+        # the reused cluster is still reported, but separately
+        assert verdict.cluster_id == "test_cluster_1"
+
+    def test_cluster_identity_used_when_nothing_submitted(self):
+        verdict = to_public(_make_result())
+        assert verdict.id == "test_cluster_1"
+        assert verdict.headline == "Test headline for serializer"
+        assert verdict.cluster_id == "test_cluster_1"
+
+    def test_to_public_dict_forwards_submitted_identity(self):
+        d = to_public_dict(
+            _make_result(),
+            submitted_id="abcdef0123456789",
+            submitted_headline="The text the caller actually sent",
+        )
+        assert d["id"] == "abcdef0123456789"
+        assert d["headline"] == "The text the caller actually sent"
+        assert d["cluster_id"] == "test_cluster_1"
+
+
 class TestToPublicDict:
     def test_returns_dict(self):
         result = _make_result()

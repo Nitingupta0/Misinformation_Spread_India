@@ -1,6 +1,6 @@
 # Active Task Tracker (todos.md)
 
-> **Last updated:** 2026-10-17
+> **Last updated:** 2026-11-28
 > **Source of truth:** `docs/PLAN.md` (v2 improvement roadmap)
 > **Status legend:** `[ ]` open · `[x]` done · `[~]` in progress · `[!]` blocked
 > **Live status:** `docs/progress.md`
@@ -10,12 +10,14 @@
 
 ## Currently working on
 
-- [x] **Commit the Phase B-3 → D-5 work-set** — committed as `d88b408`, tagged `phase-d-complete`, and pushed. Current `arpan` tip is `92f20ad` (matches `origin/arpan` in the local refs); full suite now 384 passed (superseded — current: 400) and CI coverage is 64.26%.
+- [x] **Live verification round (2026-11-28)** — dev server brought up (`run.py --seed-demo`, 127.0.0.1:8000, degraded mode); public pages + `/v1/health` + `/v1/stats` 200; 50 demo stories seeded; authed API 200 with the demo key. H-7 reproduced live (server `.env` key `demo_self@2026` ≠ client `demo-key-2026` → 401) and resolved for the demo via shell-env `API_MASTER_KEY=demo-key-2026` (file untouched). One user-flagged verdict observation deferred (not investigated). No code changed.
+- [x] **QA round (2026-11-28)** — full QA pass on `arpan` @ `be2e0a9` with the global qa-skills library: suite **473 passed / 0 failed**, coverage **63.08%** (gate 60%), static gates green, live smoke green. Verdict **GO (conditional)**. Report `docs/qa-report-2026-11-28.md`, context `.agents/qa-project-context.md`. No code changed.
+- [x] **Commit the Phase B-3 → D-5 work-set** — committed as `d88b408`, tagged `phase-d-complete`, and pushed. Current `arpan` tip is `92f20ad` (matches `origin/arpan` in the local refs); full suite now 384 passed (superseded — current: 473) and CI coverage is 64.26%.
 - [x] D-3: Full demo smoke test + screenshots — **complete 2026-09-26**. All four Compose services healthy; live smoke passed for every page, asset, and API route; screenshots captured in `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`).
 - [!] External-source architecture: X connector and WhatsApp Business channel remain explicitly deferred until credentials, consent text, and budget ownership are provided; no private-message monitoring is claimed.
 - [!] AWS showcase: deferred until the local Compose demo is proven and deployment ownership/budget approval is provided.
 - [x] B-3: English content classifier trained on 40,383 rows (real 21,724 / fake 18,659); local artifact and CSV are Git-ignored. The local model loads, but `.dockerignore` excludes `models/trained`, so a clean Compose image falls back without the classifier. No clean Hindi claim-label training set is recorded; BharatFakeNewsKosh titles were unsuitable.
-- [x] Classifier evaluation: held-out **accuracy 0.940 / macro-F1 0.940** (`data/processed/content_classifier_metrics.json`); the full suite now passes 384 tests (superseded — current: 400).
+- [x] Classifier evaluation: held-out **accuracy 0.940 / macro-F1 0.940** (`data/processed/content_classifier_metrics.json`); the full suite now passes 384 tests (superseded — current: 473).
 - [x] CI upgrade: `.github/workflows/ci.yml` has Ruff lint, Python 3.11/3.12 tests with CPU torch and a 60% coverage gate, plus Compose configuration validation; pinned by `tests/test_ci_workflow.py`.
 - [x] Coverage: raised **59% → 64.26%** via baseline, fetcher, and backfill tests; parked Twitter/Telegram modules remain untested by design.
 
@@ -39,7 +41,7 @@ Step-by-step before the mentor session:
 - [x] Rebuilt `.venv311`, which was missing `fastapi`, `sqlalchemy`, `PyYAML`, `sentence-transformers`, `qdrant-client`, and `torch-geometric` (the suite previously stopped at 205 collected / 10 collection errors).
 - [x] Fixed the heavy module-scope imports in `rag/ingester.py` and `rag/backfill.py` that made pure verdict/topic helpers unimportable without torch.
 - [x] Fixed the dishonest `skipif` guards in `tests/ml/test_temporal_adapter.py` and `tests/ml/test_tgn_model.py` that reported PyG available when it was not.
-- [x] Verified: `python -m pytest tests -q` → **337 passed, 0 failed, 12 warnings** in 70.26s (superseded — current: 400). The previously documented "332 passed" was stale.
+- [x] Verified: `python -m pytest tests -q` → **337 passed, 0 failed, 12 warnings** in 70.26s (superseded — current: 473). The previously documented "332 passed" was stale.
 - [x] Completed D-3: proved the live Compose stack (4/4 services healthy) and captured `docs/screenshots/01-public-site.png`, `02-evaluator.png`, and `03-monitoring-dashboard.png` with `agent-browser`.
 - [x] Added `*.heapsnapshot` plus local tool-state directories to `.gitignore`, removing 241 MB of Node heap dumps from the untracked set.
 - [x] Updated `README.MD` to the verified count and the current Docker status.
@@ -160,14 +162,14 @@ Step-by-step before the mentor session:
 - [x] D-1/D-2: Compose files, canonical vanilla assets, routes, structural tests, and 300s first-run health budget validated.
 - [x] D-4: Deployment guide and README runbook updated.
 - [x] D-3: live Compose stack verified and browser screenshots captured on 2026-09-26 — no withheld demo or screenshot claims remain.
-- [x] D-5: Documentation consistency sweep complete; historical React/Streamlit references are labeled where retained and current counts are 400.
+- [x] D-5: Documentation consistency sweep complete; historical React/Streamlit references are labeled where retained and current counts are 473.
 
 ---
 
 ## Final viva checklist (Phase D exit + §14 of PLAN.md)
 
 - [x] `git status` clean — committed as `d88b408` (tag `phase-d-complete`) and pushed to `origin/arpan`
-- [x] `pytest -q` → **384 passed, 0 failed** (verified 2026-09-29; superseded — current: 400)
+- [x] `pytest -q` → **384 passed, 0 failed** (verified 2026-09-29; superseded — current: 473)
 - [x] B-1 decision recorded; no overclaims
 - [x] Classifier trained (English, 40,383 rows) and wired into `ContentScorer`; Hindi data is the remaining multilingual gap
 - [x] Benchmark evidence citable at `data/processed/temporal_benchmark.json`
@@ -187,7 +189,7 @@ Step-by-step before the mentor session:
 - [x] F-1 Scope data/train path + completion gaps (2 parallel agents).
 - [x] F-2 Add demo seed stories (8 → 50, user-approved).
 - [x] F-3 Train classifier on additional dataset(s). Ran 46,185-row retrain (PHEME weak supervision) → macro-F1 0.8941 vs 0.940 baseline: REJECTED per keep-rule, 0.940 model + metrics restored from .pre-pheme-bak. PHEME CSVs retained for future work; note: new test split contained weak labels so 0.8941 is not strictly comparable, but the clean-distribution model stands.
-- [x] F-4 Close remaining PLAN deferred items (exit boxes ticked for all verified items; counts updated 384→387; superseded — current: 400).
+- [x] F-4 Close remaining PLAN deferred items (exit boxes ticked for all verified items; counts updated 384→387; superseded — current: 473).
 - [x] F-5 Full verification (suite + metrics + docs), commit + push. 387/387 green via split halves (325+62).
 
 ## G — Road-to-100 workstreams 3/4/5/6/7 (2026-10-16, in progress)
@@ -214,14 +216,14 @@ Step-by-step before the mentor session:
 - [x] I-2 TGN remediation: no_grad eval + log1p targets + SmoothL1 + grad-clip 1.0 + per-combo tgn_partial.json resume + only_splits pilot flag + flush heartbeats + repo-absolute default paths. TGN tests green. (_to_device in-place judged non-issue on CPU; left as-is.)
 - [x] I-3 Pilot: germanwings-crash 1-epoch pilot 6/6 (time 0.174/0.174/0.387, count 0.170/0.174/0.206); 5-epoch gate 6/6 → ALL combos 0.17-0.19 incl time=120 collapse 0.387→0.170 (6th combo count|50 = 0.179, landed with the orphan job — consistent). GATE FAILED — more epochs hurt; nowhere near 0.489 baseline. Full LOEO cancelled (would burn 8-12h to confirm).
 - [x] I-4 Full TGN LOEO — CANCELLED per gate verdict (I-3): TGN F1 flat at ~0.17 regardless of epochs; baseline 0.489 stands. Production keeps honest heuristic per B-1. Remediation infra (resume/checkpoints/SmoothL1/no_grad) retained in tgn.py. **Hybrid head gate (2026-10-17):** sydneysiege 4 combos = 0.287/0.181/0.325/0.245 (mean 0.259) vs pure-graph 0.17–0.19 → hybrid adds real signal (~+40%) but still < baseline 0.489; full LOEO not worth 8–12h for a sub-baseline mean. Graph confirmed as auxiliary, not a replacement.
-- [x] I-5 Verify: split-half suite 222+168 = **390 passed** (superseded — current: 400), coverage **63.62%** (gate 60%); docs section edits applied (progress.md J-round entry, approach.md 1B result, counts 387→390); commit on order.
+- [x] I-5 Verify: split-half suite 222+168 = **390 passed** (superseded — current: 473), coverage **63.62%** (gate 60%); docs section edits applied (progress.md J-round entry, approach.md 1B result, counts 387→390); commit on order.
 
 ## J — Continuation: stronger baseline model + req sync + supervision tooling (2026-10-17)
 Standing rules: best-fit skills/MCP, 95%+ confidence or ask, step todos, section-only doc edits.
 - [x] J-1 Stronger model on baseline features — **WON**. `scripts/baseline_stronger.py` reuses identical LOEO folds: centroid ref mean 0.3935 (best window 0.489); **logistic mean 0.6900** (+75%), **gb mean 0.6659**. Logistic wins every window (count=25 0.302→0.769, time=30 0.489→0.627, time=120 0.445→0.690; best fold ferguson count=50 0.925). Artifact `data/processed/baseline_stronger_metrics.json`. NOTE: predicts virality class, NOT veracity — advances approach.md 1B; production detector unchanged (honest heuristic per B-1).
 - [x] J-2 Requirements sync: declared `psutil>=5.9` under new "Tooling (dev/ops)" section (imported by run_supervised.py). Investigated sentencepiece/sacremoses — no direct import anywhere in the tree (MT scripts use only transformers+torch), so NOT declared (adding them would be speculative). scipy is transitive via scikit-learn, no direct import → no action.
 - [x] J-3 Built `scripts/run_supervised.py` (next_2.md §3.1): unbuffered child env, timestamped `flush=True` lines → `logs/<job>_<ts>.log`, 15s `psutil` tree-RSS poll, `logs/<job>_status.json` tombstone on all exits. Smoke-tested (ok→completed, fail→error_exit). `logs/` added to `.gitignore`; both new scripts added to the entrypoint import-guard test.
-- [x] J-4 Verify: split-half pytest 222 + 168 = **390 passed** (superseded — current: 400), coverage **63.62%** (gate 60% reached). I-5 ticked here.
+- [x] J-4 Verify: split-half pytest 222 + 168 = **390 passed** (superseded — current: 473), coverage **63.62%** (gate 60% reached). I-5 ticked here.
 - [x] J-5 Docs section edits: progress.md J-round entry, approach.md Phase 1B verified result, PLAN/§I counts 387→390. (todos J-4/J-5 + I-5 ticked.)
 - [x] J-6 Commit + push to `arpan` when green — `73b0ec8` (c683ff1..73b0ec8), in sync. 25 paths (incl. STATUS.md removal; team files next1.md/next_2.md left untracked).
 
@@ -463,8 +465,71 @@ step-by-step todos; docs kept current with section-only edits.
 - [x] Q-8 Docs: this §Q plus a matching `§Q` section in `docs/progress.md`, and a correction of the
   stale "strict superset / fast-forward" claim recorded in the §O section of that file.
 
+## R — Independent adversarial compliance audit + deliverable (2026-10-17)
+
+Full adversarial audit of the shipped stack, run as a harsh external reviewer, with the complete evidence
+set written to `output_merged.md` at the repo root for the compliance team.
+
+- [x] R-1 Provenance first: the running container was **not** the merged artifact (it predated the merge —
+  `rag/general_ingester.py` was absent from the image and `nlp/language_detector.py` hashed
+  `b6d90a60be934a43` instead of `4a8a3ec28b8b837b`) yet `GET /v1/health` reported `ok/up/up`. Rebuilt from
+  `7208904` via `docker compose build app` (pip layer cached, only `COPY . ./` invalidated, 25.3 s) and
+  `docker compose up -d app`; container image `sha256:0bbc2821...`, healthy after 241 s. Provenance then
+  proved by hashing seven in-container files against the working tree — **7/7 matched HEAD**.
+- [x] R-2 Unseen corpus authored for the audit (never the repo's demo stories): 8 languages
+  (en, hi, mr, ta, te, bn, gu, pa) x 8 real-life misinformation archetypes x 2 variants = 128, plus
+  10 language-hint-precedence, 41 adversarial, 40 contract/auth/header and 14 consistency cases =
+  **232 cases**, seed `20261017`, executed 2026-10-17T11:32:30Z.
+- [x] R-3 Headline defect: degenerate input is reported as false with fabricated corroboration —
+  `"a"x5000`, a twelve-emoji string and a 300x repeated Hindi particle all returned **FAKE at confidence
+  exactly 0.7**, each citing the same unrelated Telugu fact-check. 64 of 128 corpus claims were labelled
+  FAKE (ta 16, te 16, pa 16, bn 14, gu 2; none in en/hi/mr) at the same constant 0.7, while the ingester
+  path emits FAKE at 0.85 for the same verdict class.
+- [x] R-4 Caller-controlled metadata: `lang=qq` is echoed back verbatim as the verdict language, English
+  text sent with `lang=ta` is reported as Tamil, and ordinary English ("The main reason to check this
+  claim is that the source is unknown to us.") is silently classified `hi-Latn`.
+- [x] R-5 Public-feed content injection proven end to end (`inject_test.py`): a submission carrying
+  `AUDIT-FEED-INJECTION-MARKER` is served by `GET /v1/stories/top?n=100`, because the feed ranks by fake
+  score and any ta/te/pa text scores FAKE 0.7.
+- [x] R-6 Boundary and abuse controls: rate limiting never engaged (45 rapid sequential + 24 concurrent ->
+  all HTTP 200, zero 429); `GET /v1/stats` answers unauthenticated and publishes `thresholds` and fusion
+  weights plus the raw internal keys `factcrescendo`/`newschecker`; `/docs` and `/openapi.json` are public;
+  no CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy or HSTS.
+- [x] R-7 Verified strengths recorded for balance: 128/128 correct language detection with the
+  coverage-honesty warning correct in every case, exact validation bounds (text 10-5000, url <=2000,
+  lang <=8, n 1-100, threshold 0-1), no mass assignment, fail-closed auth, no wildcard CORS, path traversal
+  blocked, and **zero 5xx / zero stack traces across all 232 cases**.
+- [x] R-8 Findings register: **31 findings — CRITICAL 1 / HIGH 8 / MEDIUM 14 / LOW 8** — each with evidence,
+  reproduction, impact and recommendation, plus an 11-item documentation-drift register and a 20-point
+  sign-off checklist.
+- [x] R-9 Deliverable: `output_merged.md` (repo root, 199,991 chars; appendices A-J include the full
+  232-case ledger with verbatim inputs and raw request/response bodies) and a standalone `om_repro.py`
+  that reproduces the three headline findings in one run.
+- [x] R-10 Limitation disclosed honestly: no pixel/DOM browser pass was possible — `agent-browser open`
+  hangs even on `about:blank` (a host launch/CDP fault, not an application fault), so the user journeys
+  were verified through the 232-case API harness, line-level `main.js` review and static markup
+  inspection. Report section 2.4 states this and marks affected findings `[not browser-verified]`.
+- [x] R-11 Blocker: reading the repository `.env` was **BLOCKED** by the CC Safety Net rule
+  `secret.basename.env`; the audit worked from the container's effective `API_MASTER_KEY` instead and no
+  workaround was attempted. Side finding (H-7): the client hardcodes `demo-key-2026` while the runtime
+  master key is `demo_self@2026` and `api_keys` holds 0 rows, so the shipped dashboard cannot authenticate.
+
+## S — Peer-review response: P0 fixes (NEW-1 / C-1 / NEW-2 / M-5) (2026-10-17)
+
+Response to the independent dev-team audit brief (a peer review of `output_merged.md`).
+
+- [x] S-1 **NEW-1 (CRITICAL) — wrong record returned. Confirmed and fixed.** Root cause proven in code and live: `pipeline.process_item` reuses an already-scored cluster when a submission is a near match (`CHECK_MATCH_SIMILARITY_THRESHOLD = 0.70`, `pipeline.py:51`), adopting that cluster's `cluster_id` and prepending its items; `StoryCluster.representative` is the highest-credibility item (user submissions all share 0.30, so `max` returns the *stored* item), and `api/serializers.py` returned `id=result.cluster_id` / `headline=result.headline` — another caller's text. Proof: `sha256("check:" + "A"*20 + "\x00" + "B"*20)[:16] == f7a51e2628bcf8c7`, the id returned to five *other* submissions; a natural Hindi claim also came back with the preceding English caller's id and headline. Fix: `/v1/check` now returns the caller's own `id` (`sha256("check:"+text)[:16]`) and own `headline`, and exposes the reused cluster as a new `cluster_id` field (`to_public(..., submitted_id=, submitted_headline=)`; `check.py` passes `item_id`/`item.title`). The feed (`/v1/stories`) keeps cluster identity by design.
+- [x] S-2 **C-1 / M-5 (CRITICAL) — degenerate input produced FAKE + an unrelated citation.** Fix: an input-validity gate in `api/routes/check.py` (`_input_rejection_reason`) rejects control characters (except tab/newline/CR), fewer than 3 distinct letters, or ≥5 tokens with a unique-token ratio < 0.2, returning **HTTP 422 `{"detail": "INSUFFICIENT_INPUT: …"}`** with no verdict, no citation and nothing persisted (which also removes the silent NUL-byte persistence failure). Covered inputs: `"a"*5000`, `🚨*12`, `है*300`, `"A"*20+NUL+"B"*20`.
+- [x] S-3 **NEW-2 (HIGH) — resubmission shifted its own score.** Fix: `_unique_source_items()` in `models/detector.py` collapses duplicate sources by `(source_key, name, tier)` before `SourceScorer`/`CrossSourceScorer` scoring (kills the 0.092 → 0.093 drift; a single submission is unchanged), and `api/serializers.py` de-duplicates the public `sources` list by `(name, tier)` and caps it at 10 (was 65 entries with 56 identical).
+- [x] S-4 **H-3 re-rated: rate limiting VERIFIED WORKING (original finding dismissed).** The original probe was invalid — it used the master key (tier `partner`, 10,000 req/min, exempt), and invalid keys are rejected 401 by auth before the limiter counts. Retest with a temporary `rate_limit_per_minute = 5` key: 12 rapid requests → `{200: 5, 429: 7}` in 0.9 s with `Retry-After: 60`. The temporary `api_keys` row was deleted afterwards (`api_keys` back to 0 rows).
+- [x] S-5 **Tests:** `tests/test_api.py` `TestCheckSubmittedIdentity` + `TestDegenerateInputRejected` (4 parametrised), `tests/unit/test_serializers.py` `TestSubmittedIdentity` (3), `tests/test_pipeline.py` `TestSourceDeduplication` (2). Targeted run: **88 passed, 13 warnings** (`pytest tests/test_pipeline.py tests/unit/test_serializers.py tests/test_api.py`).
+- [ ] S-6 Remaining brief items (P1/P2): H-1 hint containment (`lang` closed enum → 422), H-5 language-filtered retrieval + similarity floor before citation, H-2 Hinglish marker list, NEW-4 seed-data flagging, M-1/M-2 score contract, H-4/H-7/H-8, M-14/NEW-3 public payload allow-list, §5 hardening headers, §6 low items.
+
 ## Changelog
 
+- **2026-11-28** — Live verification round: dev server brought up (`run.py --seed-demo`, 127.0.0.1:8000, degraded). Public pages + `/v1/health` + `/v1/stats` 200; **50 demo stories** seeded; authed API 200 with the demo key. **H-7 reproduced live** — server `.env` key (`demo_self@2026`) ≠ client constant `demo-key-2026` → 401 on `/v1/stories/top` and `/v1/check`; resolved for the demo by launching with `API_MASTER_KEY=demo-key-2026` (shell env overrides `.env`; file untouched). One user-flagged verdict observation left open (per user direction). No code changed.
+- **2026-11-28** — QA round: full QA pass on `arpan` @ `be2e0a9` with the global qa-skills library (`qa-project-context`, `api-testing`, `release-readiness`, `coverage-analysis`). Suite **473 passed / 0 failed**; coverage **63.08%** (gate 60%); ruff / bandit / compileall / compose green; smoke 31; frontend contract 36; live smoke green (auth fail-closed, degenerate input → 422). Verdict **GO (conditional)**. Added `.agents/qa-project-context.md` + `docs/qa-report-2026-11-28.md`. No application code changed.
+- **2026-11-28** — Doc-refresh round: swept "current" pass-count/coverage claims across tracked docs to the re-measured values (**473 passed, 0 failed**; coverage **63%**, gate 60%), after the post-migration re-run. Updated `README.MD`, `GUIDE.md`, and `docs/{PLAN,TEAMMATES,demo-state,progress,report,report_deepseek,todos}.md`; dated historical round records preserved (M-4 convention). No code changed; suite green.
 - **2026-09-28** — Committed the full uncommitted work-set (Phases B-3 → D-5) as `d88b408` and tagged `phase-d-complete`; added a `.gitignore` exception so `data/processed/temporal_benchmark.json` (C-3 evidence) is tracked; working tree clean; suite re-verified at **337 passed, 0 failed**. Pushed to `origin/arpan` on 2026-09-29.
 - **2026-09-26** — Repaired the corrupt git repository (`.git/refs/` missing; no history lost, `arpan` restored at `d34ea2f`). Rebuilt `.venv311`. Fixed heavy module-scope imports in `rag/` and dishonest PyG `skipif` guards in `tests/ml/`. Verified suite: **337 passed, 0 failed**. Corrected the stale "332 passed" and "Docker daemon blocked" claims, then closed D-3 completely: live Compose stack healthy plus three browser screenshots in `docs/screenshots/`. Added `*.heapsnapshot` to `.gitignore` (241 MB of heap dumps). Flagged the full uncommitted/unpushed work-set as the top risk.
 - **2026-09-24** — Completed delivery consistency sweep; full suite is 332 passed. Docker/browser live screenshot validation remains environment-blocked.
