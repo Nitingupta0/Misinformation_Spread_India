@@ -29,7 +29,7 @@
 
 ## 1. Executive Summary & Goal
 
-**NetSentry** is a capstone prototype: a FastAPI claim-checking API and vanilla HTML/JS surfaces alongside a PHEME research pipeline for temporal risk and coordination experiments. At the 2026-10-15 audit, the suite passed 384 tests and the CI-scoped coverage was 64.26% (current suite: **400 passed**, **64.86%** coverage); those checks establish code-path stability, not factual accuracy or production readiness.
+**NetSentry** is a capstone prototype: a FastAPI claim-checking API and vanilla HTML/JS surfaces alongside a PHEME research pipeline for temporal risk and coordination experiments. At the 2026-10-15 audit, the suite passed 384 tests and the CI-scoped coverage was 64.26% (current suite: **473 passed**, **63%** coverage); those checks establish code-path stability, not factual accuracy or production readiness.
 
 Current gaps to keep visible:
 

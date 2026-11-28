@@ -293,7 +293,7 @@ actors/              traces.py · cluster.py · detector.py · adapters.py
 alerts/              placeholder (__init__.py only — nothing implemented)
 scripts/             build_cache.py · train_baseline.py · train_tgn.py · run_coordination.py   (bootstrap via scripts/_bootstrap.py)
 web/                 index/evaluator/monitoring/soon.html + assets/{css,js,images}
-tests/               unit · ml · nlp · rag · smoke · blackbox · integration · quality + root-level suites — 463 tests
+tests/               unit · ml · nlp · rag · smoke · blackbox · integration · quality + root-level suites — 473 tests
 ```
 
 ---
@@ -434,13 +434,13 @@ NetSentry is a two-track system sharing one async Python process. Track one is a
 
 4. **Possible follow-ups:** dedup thresholds (0.82 batch vs 0.70 asymmetric claim-matching — empirical calibration documented in `pipeline.py:44-50`); why auth fails closed while rate limiting fails open; why PIB Fact Check can never trigger overrides (`is_government` flag); idempotent ingestion via URL-hash IDs; the single-process asyncio concurrency model and its limits.
 
-**Impact framing (be careful to stay truthful):** impact = working end-to-end platform + 463 passing tests + committed baseline evidence + honest-uncertainty design, NOT "deployed at scale" or "X users served." Interviewers respect the distinction.
+**Impact framing (be careful to stay truthful):** impact = working end-to-end platform + 473 passing tests + committed baseline evidence + honest-uncertainty design, NOT "deployed at scale" or "X users served." Interviewers respect the distinction.
 
 ---
 
 ## 9. PROJECT STATUS
 
-Verified 2026-10-17 by running `python -m pytest tests/ -q` → **463 passed, 0 failed** (current suite size).
+Verified 2026-11-28 by running `python -m pytest tests/ -q` → **473 passed, 0 failed** (current suite size).
 
 ### Fully built and working
 - FastAPI service: all routes (§4.2), auth/rate-limit/audit middleware, CORS, error contract, OpenAPI docs.
@@ -451,7 +451,7 @@ Verified 2026-10-17 by running `python -m pytest tests/ -q` → **463 passed, 0 
 - Demo mode: `python run.py --seed-demo` works offline (in-memory store, heuristic fallbacks).
 - Research baseline: PHEME loader + cache (253 MB pickle present), LOEO protocol, virality binning, centroid baseline with committed metrics (`docs/baseline_metrics.json`, best Macro-F1 0.489 @ 30-min window).
 - Coordination detection: traces → similarity graph → components, wired into live detection.
-- Test suite: 463 tests across unit/ml/nlp/rag/smoke/blackbox/integration/quality layers, zero network required (conftest mocks all externals).
+- Test suite: 473 tests across unit/ml/nlp/rag/smoke/blackbox/integration/quality layers, zero network required (conftest mocks all externals).
 - CI workflows exist under `.github/` (branches wired per git log; **Open question:** current pass status of the remote CI not verifiable from this machine).
 
 ### Partial
@@ -496,12 +496,12 @@ Evidence base: `git log` (40 commits, two authors), `docs/novelty.txt` (team ros
 - The unified-repo migration: adopting the capstone source into the main repository, merging the implementations, resolving merge conflicts (`chore: adopt capstone source code...`, `merged the implementations`, `Resolve merge conflicts, keep local state`).
 - All CI/CD: GitHub Actions setup and repeated repair (`CI/CD added/fixed`, conditional asset mount fix, branch wiring).
 - The frontend consolidation and redesign: deleting React + Streamlit frontends, the vanilla `web/` redesign, full button-wiring pass, evaluator debug overrides backend + frontend (`frontend redesign done`, progress.md 2026-08-18 entries).
-- Quality infrastructure: expanding the suite from 119 → 463 tests across eight layers, structure-enforcement tests, cleanup passes (duplicate dirs, npm artifacts, doc consolidation).
+- Quality infrastructure: expanding the suite from 119 → 473 tests across eight layers, structure-enforcement tests, cleanup passes (duplicate dirs, npm artifacts, doc consolidation).
 - Process/documentation artifacts: PLAN v2 roadmap, todos tracker, design.md spec, report_deepseek.md analysis verification, skills tooling docs.
 
 **Nitin Gupta built** (his commits): the core production platform Phases 1–4 (`feat: India Fake News Detection Platform — Phases 1-4 complete`, 2026-06-22 — config/NLP/RAG/DB/API/dashboard foundation), the backfill skip-logic and BOOM page-cap fixes, and the RAG-scoring-pipeline overhaul including the dead-feed fixes and dedicated infra (`fix: RAG scoring pipeline, dead fact-checker feeds, dedicated infra`, 2026-08-17). The ML/graph/actors research modules arrived via his merge commit (`Merge remote ML/graph/actors work...`) — **Open question:** whether the underlying module authorship is Nitin's alone or includes other teammates' work absorbed through that merge; the history doesn't say.
 
 **Ansh Mehta & Harsimar Singh Chaggar**: no commits under their identities in this repo. TEAMMATES.md assigns dataset collection (Task 1) to unnamed teammates — **Open question:** their concrete contributions are not visible in git; ask them before claiming division of labor in any report or interview.
 
-**Safe one-line version for interviews/viva:** "I architected the unified repository, owned the research pipeline's evaluation and metrics, built the CI/CD and the final frontend, and grew the test suite to 463 green tests; my teammate Nitin built the original production platform core and the RAG backfill infrastructure, which I then merged, hardened, and validated."
+**Safe one-line version for interviews/viva:** "I architected the unified repository, owned the research pipeline's evaluation and metrics, built the CI/CD and the final frontend, and grew the test suite to 473 green tests; my teammate Nitin built the original production platform core and the RAG backfill infrastructure, which I then merged, hardened, and validated."
 

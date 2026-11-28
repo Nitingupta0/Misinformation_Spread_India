@@ -6,7 +6,7 @@ A unified early-warning system for misinformation cascades, combining temporal g
 
 The codebase is fully unified. The legacy research pipeline (`src/netsentry`) has been merged into the production platform and deleted. All code now lives in the project root.
 
-- **Test suite:** 463 passed, 0 failed (non-failing external-service and deprecation warnings only)
+- **Test suite:** 473 passed, 0 failed (non-failing external-service and deprecation warnings only)
 - **Runtime & CI:** API server, canonical vanilla frontend assets, and research modules validate locally; the Docker daemon is reachable and the Compose configuration validates. GitHub Actions runs six gated jobs on every push — ruff lint, `compileall` syntax, bandit security, a frontend DOM/asset/a11y contract job, the full suite on Python 3.11 and 3.12 behind a 60% coverage gate, and a Docker build + Compose validation (`.github/workflows/ci.yml`)
 - **API fields:** `tgnn_score`, `virality_score`, `cib_detected` are populated in live responses
 - **Deep analysis:** see `docs/report_deepseek.md` for a full component-by-component review and recommended next steps
@@ -58,7 +58,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 ├── rag/                   ← RAG scorer, knowledge base, ingester, general_ingester, backfill
 ├── scripts/               ← CLI entry points (cache, training, coordination) + qa/ probes
 ├── sources/               ← data source monitors (Twitter, Telegram, RSS)
-├── tests/                 ← full pytest suite (463 tests)
+├── tests/                 ← full pytest suite (473 tests)
 │   ├── blackbox/          ← API boundary tests
 │   ├── integration/       ← orchestration + batch tests
 │   ├── ml/                ← ML module tests

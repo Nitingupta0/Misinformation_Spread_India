@@ -1,11 +1,19 @@
 # NetSentry — Progress Tracker
 
-> Last updated: 2026-10-17
+> Last updated: 2026-11-28
+> Status: Doc-refresh round (2026-11-28) — current suite is **473 passed / 0 failed**, coverage **63%** (2564/4065 statements, gate 60%). Pass-count claims swept across tracked docs (README/GUIDE/PLAN/TEAMMATES/demo-state/report_deepseek/todos/progress). No code changed; historical round records preserved.
 > Status: §N — pre-merge verification + live site bring-up complete: suite **400 passed / 0 failed / 0 skipped**, coverage **64.88%** (gate 60%), repo-wide ruff clean. `.dockerignore` now ships the two trained heads so a container run is model-backed rather than heuristic-only, and the ingester's impossible HTTP healthcheck is disabled — both pinned by `tests/test_docker_delivery.py`. Stack rebuilt 2026-10-17 12:07 and smoke-verified end-to-end (`/v1/check` → `UNVERIFIED`, `/v1/virality` → `high` P=0.989, benchmark + stats + every page 200) and browser-verified. **Running at http://localhost:8001 (key `demo-key-2026`) for manual testing; not merged yet.**
 > Status: §K complete — virality model shipped to a live surface (logistic **0.690** vs centroid 0.3935 on identical LOEO folds; committed artifact + `POST /v1/virality` + `GET /v1/virality/benchmark` + /evaluator panel); supervisor `scripts/run_supervised.py` built; requirements synced; suite **400 passed**, coverage **64.86%** (gate 60%). TGN/graph closed as auxiliary (pure-graph 0.17–0.19, hybrid 0.18–0.33). CI lint remediated (§L): 5 ruff errors auto-fixed (`scripts/mt_batch.py`, `scripts/mt_probe.py`, `ml/temporal/tgn.py`).
-> Status: ✅ Mentor-demo readiness assessed on `arpan` at `92f20ad`; test suite 384 passed (superseded — current: 400), 64.26% coverage. The API accepts user-submitted text, but one fictional RAG-disabled input returned `REAL` without a fact-check match, so this is not yet reliable unseen-claim verification.
+> Status: ✅ Mentor-demo readiness assessed on `arpan` at `92f20ad`; test suite 384 passed (superseded — current: 473), 64.26% coverage. The API accepts user-submitted text, but one fictional RAG-disabled input returned `REAL` without a fact-check match, so this is not yet reliable unseen-claim verification.
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: define an honest mentor demo and distinguish a runnable prototype from completion of the original research scope.
+
+## Doc-refresh round (2026-11-28) — complete
+
+- **Trigger:** post-migration verification re-ran the suite and found the tracked docs still cited the pre-`f6f44d1` count (README/GUIDE said 463; several docs said 400). The P0-fix commit `f6f44d1` added tests, so the real suite is now **473**.
+- **Re-measured:** `.venv311` on Python 3.11.18 → `python -m pytest tests/ -q` = **473 passed, 0 failed** (682.54s). CI-equivalent coverage run = **473 passed**, **63%** (2564/4065 statements); `--cov-fail-under=60` satisfied. (Local coverage exits non-zero on Windows per the documented `0xC0000409` teardown flake; the printed summary is valid.)
+- **Docs updated (counts/coverage only):** `README.MD`, `GUIDE.md`, `docs/PLAN.md`, `docs/TEAMMATES.md`, `docs/report_deepseek.md`, `docs/demo-state.md`, `docs/progress.md`, `docs/todos.md`.
+- **Dated historical round records intentionally preserved** (per M-4 convention). No code changed; suite green.
 
 ## N round — pre-merge verification + live site bring-up (2026-10-17) — complete
 
@@ -45,7 +53,7 @@
 Plan / todo:
 - [x] Compare `arpan`, `main`, and `Nitin` ancestry, commits, and changed paths: `arpan` is the current tip (9 ahead / 6 behind `main`; 9 ahead / 5 behind `Nitin`).
 - [x] Inventory project guidance, CI, test layout, data/model artifacts, and ML evidence against `docs/approach.md` and `docs/PLAN.md`; identified doc drift, research performance limits, and non-portable model artifacts.
-- [x] Run full tests, lint, coverage, frontend syntax, compile, CLI help, and Compose validation: smoke 31/31; full/CI coverage suite 384 passed (superseded — current: 400), 22 warnings, 64.26% (threshold 60%); Ruff clean; JS syntax/compile pass; Compose configuration valid. Isolated coverage retry passed.
+- [x] Run full tests, lint, coverage, frontend syntax, compile, CLI help, and Compose validation: smoke 31/31; full/CI coverage suite 384 passed (superseded — current: 473), 22 warnings, 64.26% (threshold 60%); Ruff clean; JS syntax/compile pass; Compose configuration valid. Isolated coverage retry passed.
 - [x] Summarize verified project status, branch divergence, blockers, and recommended next steps.
 
 Verified during this audit: tests pass under Python 3.11.9; Python 3.12 from the CI matrix is not installed locally. Docker Compose configuration parses, but `docker info` cannot reach the Docker Desktop Linux daemon, so this session did not start/build containers. Local `models/trained/content_classifier.joblib` and `data/datasets/combined_train.csv` are ignored by Git; the classifier loads locally (sanity scores: fake 0.859, real 0.047) but `.dockerignore` excludes `models/trained`. Loading the local classifier emitted a scikit-learn 1.9.1→1.9.0 compatibility warning.
@@ -327,7 +335,7 @@ The unification of the research ML pipeline (`src/netsentry`) into the productio
 - The live production app path is working in demo mode.
 - The API is responding at runtime with ML-scored fields populated.
 - The dashboard is rendering successfully.
-- The full test suite passes: **119 tests, 0 failures** (superseded — current: 400).
+- The full test suite passes: **119 tests, 0 failures** (superseded — current: 473).
 - Legacy code (`src/netsentry/`, root `tests/`, root `configs/`) has been removed.
 - All research docs are archived under `docs/`.
 - The `post-merge` tag has been applied.
@@ -477,7 +485,7 @@ The Nitin feature merge (Phase 2) is **complete**:
 - **Frontend Migration**: `nitin/frontend/` and `nitin/web/` successfully copied to root and built using Vite.
 - **Backend Enhancements**: 22 modified backend files successfully copied, including new stats API (`api/routes/stats.py`) and RAG/Pipeline enhancements.
 - **Fact Crescendo Integration**: New Fact Crescendo sources added into `config/sources.py`.
-- **Validation**: Full unified test suite passed (120 tests, 0 failures; superseded — current: 400). `/v1/stats` endpoint is live and returning correct metrics.
+- **Validation**: Full unified test suite passed (120 tests, 0 failures; superseded — current: 473). `/v1/stats` endpoint is live and returning correct metrics.
 - **Cleanup**: The legacy `nitin/` directory has been removed to maintain a unified repository structure.
 
 ---
@@ -487,7 +495,7 @@ The Nitin feature merge (Phase 2) is **complete**:
 > Source of truth: `docs/PLAN.md` (v2). Task tracker: `docs/todos.md`. Deep analysis: `report_deepseek.md`.
 
 ### Overview
-The platform is merged and green (120 tests at Phase A; 125 after the frontend wiring pass; superseded — current: 400). PLAN v2 fixes the gaps identified in the deep analysis — heuristic temporal scores, missing content classifier, repo housekeeping — in a disciplined, test-first order.
+The platform is merged and green (120 tests at Phase A; 125 after the frontend wiring pass; superseded — current: 473). PLAN v2 fixes the gaps identified in the deep analysis — heuristic temporal scores, missing content classifier, repo housekeeping — in a disciplined, test-first order.
 
 ### Phase progress bar
 

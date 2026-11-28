@@ -32,7 +32,7 @@ Viewer/tester perspective: what the app does, what is live, what is preset, and 
 3. **One-command demo** — `docker compose up` → API + Postgres/Redis/Qdrant, RAG on, seed demo.
 4. **Cleaner KB verdicts** — regex + negation-guard + optional Groq verdict extraction in ingester; TLS re-enabled.
 5. **Honest statics** — banner points at `/monitoring`, Streamlit dead-ends removed; raw FAKE/REAL/UNVERIFIED labels, a11y fixes, `localStorage` API-key override.
-6. **Regression armor** — 400 tests, coverage gate 60% (CI), transformer-stack pins + regression test, ruff clean.
+6. **Regression armor** — 473 tests, coverage gate 60% (CI), transformer-stack pins + regression test, ruff clean.
 
 Weights/thresholds/floors identical on both sides; no API route changes.
 

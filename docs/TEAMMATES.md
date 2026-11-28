@@ -10,7 +10,7 @@
 
 ## Current State (as of June 22, 2026)
 
-- Phases 1–4 complete (config, NLP, RAG, DB, API, dashboard, 71 tests passing; superseded — current: 400)
+- Phases 1–4 complete (config, NLP, RAG, DB, API, dashboard, 71 tests passing; superseded — current: 473)
 - Qdrant running with **~22,962 fact-check vectors** as of 2026-10-16 (originally "1,600+"; backfill ongoing → targeting 30K+)
 - FastAPI backend with `/v1/check` (live claim verification) and `/v1/stories/top`
 - Streamlit dashboard with evaluator mode

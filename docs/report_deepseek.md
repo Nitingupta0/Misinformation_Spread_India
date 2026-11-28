@@ -33,7 +33,7 @@
 1. **Research pipeline** — early virality forecasting from temporal diffusion graphs + coordinated amplification (CIB) detection on the PHEME dataset with leave-one-event-out (LOEO) evaluation.
 2. **Production platform** — a FastAPI backend with RAG-backed fact-checking (Qdrant + Groq), multilingual scoring across 9 Indian languages, a source-credibility tier system, a Streamlit dashboard, a React frontend, and IT Rules 2021 audit compliance.
 
-The codebase is **fully merged and validated**: 119 tests passing (superseded — current: 400), all 8 migration phases signed off in `docs/progress.md`, and a follow-up Nitin feature merge completed (120 tests, 0 failures).
+The codebase is **fully merged and validated**: 119 tests passing (superseded — current: 473), all 8 migration phases signed off in `docs/progress.md`, and a follow-up Nitin feature merge completed (120 tests, 0 failures).
 
 **Overall assessment:** This is an unusually *defensive* and *well-architected* codebase for a capstone. Graceful degradation is everywhere — Postgres, Redis, Qdrant, Groq, and torch all fail-soft. The primary gap between *claims* and *reality* is the **ML layer**: live scoring uses hand-tuned heuristics, not the trained TGN/baseline models. The research ML and production scoring are not yet fully wired together.
 
@@ -55,7 +55,7 @@ The codebase is **fully merged and validated**: 119 tests passing (superseded �
 | **Key services** | FastAPI, PostgreSQL (optional), Redis (optional), Qdrant (vector DB), Groq (LLM) |
 | **Datasets** | PHEME (5-event figshare release), Indian fact-checker feeds (30K+ target) |
 | **ML models** | `paraphrase-multilingual-MiniLM-L12-v2` (384-dim), TGN-style temporal encoder, centroid baseline |
-| **Test suite** | 119–120 pytest tests at the time (0 failures; superseded — current: 400) |
+| **Test suite** | 119–120 pytest tests at the time (0 failures; superseded — current: 473) |
 | **Docs** | `docs/approach.md` (research design), `docs/progress.md` (status), `docs/report.md` (testing) |
 
 ---
@@ -368,7 +368,7 @@ Untracked (12+):
 13. ~~**Dockerize** the full stack~~ — DONE: `Dockerfile` + `docker-compose.yml` ship a one-command demo (FastAPI + Qdrant + Postgres + Redis).
 14. **Verify the React frontend** (`npm run build` regenerates `frontend/dist`) and confirm `/` and `/evaluator` serve correctly.
 15. **Document the demo script** in `docs/deployment.md` — a single "run from a clean machine" path.
-16. **Update README** with the current state (400 tests, feature list, known limitations) so it matches the codebase.
+16. **Update README** with the current state (473 tests, feature list, known limitations) so it matches the codebase.
 
 ---
 
@@ -412,7 +412,7 @@ The following tools map to the recommended work:
 ├── rag/                   ← RAG scorer, knowledge base, ingester, backfill
 ├── scripts/               ← CLI entry points (cache, training)
 ├── sources/               ← data source monitors (Twitter, Telegram, RSS)
-├── tests/                 ← full pytest suite (119 tests; superseded — current: 400)
+├── tests/                 ← full pytest suite (119 tests; superseded — current: 473)
 ├── data/                  ← datasets, cache, metrics (gitignored)
 ├── deploy/                ← deployment configs
 ├── frontend/              ← React + Vite static site (built to dist/)

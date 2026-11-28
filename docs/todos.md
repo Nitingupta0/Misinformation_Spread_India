@@ -1,6 +1,6 @@
 # Active Task Tracker (todos.md)
 
-> **Last updated:** 2026-10-17
+> **Last updated:** 2026-11-28
 > **Source of truth:** `docs/PLAN.md` (v2 improvement roadmap)
 > **Status legend:** `[ ]` open · `[x]` done · `[~]` in progress · `[!]` blocked
 > **Live status:** `docs/progress.md`
@@ -10,12 +10,12 @@
 
 ## Currently working on
 
-- [x] **Commit the Phase B-3 → D-5 work-set** — committed as `d88b408`, tagged `phase-d-complete`, and pushed. Current `arpan` tip is `92f20ad` (matches `origin/arpan` in the local refs); full suite now 384 passed (superseded — current: 400) and CI coverage is 64.26%.
+- [x] **Commit the Phase B-3 → D-5 work-set** — committed as `d88b408`, tagged `phase-d-complete`, and pushed. Current `arpan` tip is `92f20ad` (matches `origin/arpan` in the local refs); full suite now 384 passed (superseded — current: 473) and CI coverage is 64.26%.
 - [x] D-3: Full demo smoke test + screenshots — **complete 2026-09-26**. All four Compose services healthy; live smoke passed for every page, asset, and API route; screenshots captured in `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`).
 - [!] External-source architecture: X connector and WhatsApp Business channel remain explicitly deferred until credentials, consent text, and budget ownership are provided; no private-message monitoring is claimed.
 - [!] AWS showcase: deferred until the local Compose demo is proven and deployment ownership/budget approval is provided.
 - [x] B-3: English content classifier trained on 40,383 rows (real 21,724 / fake 18,659); local artifact and CSV are Git-ignored. The local model loads, but `.dockerignore` excludes `models/trained`, so a clean Compose image falls back without the classifier. No clean Hindi claim-label training set is recorded; BharatFakeNewsKosh titles were unsuitable.
-- [x] Classifier evaluation: held-out **accuracy 0.940 / macro-F1 0.940** (`data/processed/content_classifier_metrics.json`); the full suite now passes 384 tests (superseded — current: 400).
+- [x] Classifier evaluation: held-out **accuracy 0.940 / macro-F1 0.940** (`data/processed/content_classifier_metrics.json`); the full suite now passes 384 tests (superseded — current: 473).
 - [x] CI upgrade: `.github/workflows/ci.yml` has Ruff lint, Python 3.11/3.12 tests with CPU torch and a 60% coverage gate, plus Compose configuration validation; pinned by `tests/test_ci_workflow.py`.
 - [x] Coverage: raised **59% → 64.26%** via baseline, fetcher, and backfill tests; parked Twitter/Telegram modules remain untested by design.
 
@@ -39,7 +39,7 @@ Step-by-step before the mentor session:
 - [x] Rebuilt `.venv311`, which was missing `fastapi`, `sqlalchemy`, `PyYAML`, `sentence-transformers`, `qdrant-client`, and `torch-geometric` (the suite previously stopped at 205 collected / 10 collection errors).
 - [x] Fixed the heavy module-scope imports in `rag/ingester.py` and `rag/backfill.py` that made pure verdict/topic helpers unimportable without torch.
 - [x] Fixed the dishonest `skipif` guards in `tests/ml/test_temporal_adapter.py` and `tests/ml/test_tgn_model.py` that reported PyG available when it was not.
-- [x] Verified: `python -m pytest tests -q` → **337 passed, 0 failed, 12 warnings** in 70.26s (superseded — current: 400). The previously documented "332 passed" was stale.
+- [x] Verified: `python -m pytest tests -q` → **337 passed, 0 failed, 12 warnings** in 70.26s (superseded — current: 473). The previously documented "332 passed" was stale.
 - [x] Completed D-3: proved the live Compose stack (4/4 services healthy) and captured `docs/screenshots/01-public-site.png`, `02-evaluator.png`, and `03-monitoring-dashboard.png` with `agent-browser`.
 - [x] Added `*.heapsnapshot` plus local tool-state directories to `.gitignore`, removing 241 MB of Node heap dumps from the untracked set.
 - [x] Updated `README.MD` to the verified count and the current Docker status.
@@ -160,14 +160,14 @@ Step-by-step before the mentor session:
 - [x] D-1/D-2: Compose files, canonical vanilla assets, routes, structural tests, and 300s first-run health budget validated.
 - [x] D-4: Deployment guide and README runbook updated.
 - [x] D-3: live Compose stack verified and browser screenshots captured on 2026-09-26 — no withheld demo or screenshot claims remain.
-- [x] D-5: Documentation consistency sweep complete; historical React/Streamlit references are labeled where retained and current counts are 400.
+- [x] D-5: Documentation consistency sweep complete; historical React/Streamlit references are labeled where retained and current counts are 473.
 
 ---
 
 ## Final viva checklist (Phase D exit + §14 of PLAN.md)
 
 - [x] `git status` clean — committed as `d88b408` (tag `phase-d-complete`) and pushed to `origin/arpan`
-- [x] `pytest -q` → **384 passed, 0 failed** (verified 2026-09-29; superseded — current: 400)
+- [x] `pytest -q` → **384 passed, 0 failed** (verified 2026-09-29; superseded — current: 473)
 - [x] B-1 decision recorded; no overclaims
 - [x] Classifier trained (English, 40,383 rows) and wired into `ContentScorer`; Hindi data is the remaining multilingual gap
 - [x] Benchmark evidence citable at `data/processed/temporal_benchmark.json`
@@ -187,7 +187,7 @@ Step-by-step before the mentor session:
 - [x] F-1 Scope data/train path + completion gaps (2 parallel agents).
 - [x] F-2 Add demo seed stories (8 → 50, user-approved).
 - [x] F-3 Train classifier on additional dataset(s). Ran 46,185-row retrain (PHEME weak supervision) → macro-F1 0.8941 vs 0.940 baseline: REJECTED per keep-rule, 0.940 model + metrics restored from .pre-pheme-bak. PHEME CSVs retained for future work; note: new test split contained weak labels so 0.8941 is not strictly comparable, but the clean-distribution model stands.
-- [x] F-4 Close remaining PLAN deferred items (exit boxes ticked for all verified items; counts updated 384→387; superseded — current: 400).
+- [x] F-4 Close remaining PLAN deferred items (exit boxes ticked for all verified items; counts updated 384→387; superseded — current: 473).
 - [x] F-5 Full verification (suite + metrics + docs), commit + push. 387/387 green via split halves (325+62).
 
 ## G — Road-to-100 workstreams 3/4/5/6/7 (2026-10-16, in progress)
@@ -214,14 +214,14 @@ Step-by-step before the mentor session:
 - [x] I-2 TGN remediation: no_grad eval + log1p targets + SmoothL1 + grad-clip 1.0 + per-combo tgn_partial.json resume + only_splits pilot flag + flush heartbeats + repo-absolute default paths. TGN tests green. (_to_device in-place judged non-issue on CPU; left as-is.)
 - [x] I-3 Pilot: germanwings-crash 1-epoch pilot 6/6 (time 0.174/0.174/0.387, count 0.170/0.174/0.206); 5-epoch gate 6/6 → ALL combos 0.17-0.19 incl time=120 collapse 0.387→0.170 (6th combo count|50 = 0.179, landed with the orphan job — consistent). GATE FAILED — more epochs hurt; nowhere near 0.489 baseline. Full LOEO cancelled (would burn 8-12h to confirm).
 - [x] I-4 Full TGN LOEO — CANCELLED per gate verdict (I-3): TGN F1 flat at ~0.17 regardless of epochs; baseline 0.489 stands. Production keeps honest heuristic per B-1. Remediation infra (resume/checkpoints/SmoothL1/no_grad) retained in tgn.py. **Hybrid head gate (2026-10-17):** sydneysiege 4 combos = 0.287/0.181/0.325/0.245 (mean 0.259) vs pure-graph 0.17–0.19 → hybrid adds real signal (~+40%) but still < baseline 0.489; full LOEO not worth 8–12h for a sub-baseline mean. Graph confirmed as auxiliary, not a replacement.
-- [x] I-5 Verify: split-half suite 222+168 = **390 passed** (superseded — current: 400), coverage **63.62%** (gate 60%); docs section edits applied (progress.md J-round entry, approach.md 1B result, counts 387→390); commit on order.
+- [x] I-5 Verify: split-half suite 222+168 = **390 passed** (superseded — current: 473), coverage **63.62%** (gate 60%); docs section edits applied (progress.md J-round entry, approach.md 1B result, counts 387→390); commit on order.
 
 ## J — Continuation: stronger baseline model + req sync + supervision tooling (2026-10-17)
 Standing rules: best-fit skills/MCP, 95%+ confidence or ask, step todos, section-only doc edits.
 - [x] J-1 Stronger model on baseline features — **WON**. `scripts/baseline_stronger.py` reuses identical LOEO folds: centroid ref mean 0.3935 (best window 0.489); **logistic mean 0.6900** (+75%), **gb mean 0.6659**. Logistic wins every window (count=25 0.302→0.769, time=30 0.489→0.627, time=120 0.445→0.690; best fold ferguson count=50 0.925). Artifact `data/processed/baseline_stronger_metrics.json`. NOTE: predicts virality class, NOT veracity — advances approach.md 1B; production detector unchanged (honest heuristic per B-1).
 - [x] J-2 Requirements sync: declared `psutil>=5.9` under new "Tooling (dev/ops)" section (imported by run_supervised.py). Investigated sentencepiece/sacremoses — no direct import anywhere in the tree (MT scripts use only transformers+torch), so NOT declared (adding them would be speculative). scipy is transitive via scikit-learn, no direct import → no action.
 - [x] J-3 Built `scripts/run_supervised.py` (next_2.md §3.1): unbuffered child env, timestamped `flush=True` lines → `logs/<job>_<ts>.log`, 15s `psutil` tree-RSS poll, `logs/<job>_status.json` tombstone on all exits. Smoke-tested (ok→completed, fail→error_exit). `logs/` added to `.gitignore`; both new scripts added to the entrypoint import-guard test.
-- [x] J-4 Verify: split-half pytest 222 + 168 = **390 passed** (superseded — current: 400), coverage **63.62%** (gate 60% reached). I-5 ticked here.
+- [x] J-4 Verify: split-half pytest 222 + 168 = **390 passed** (superseded — current: 473), coverage **63.62%** (gate 60% reached). I-5 ticked here.
 - [x] J-5 Docs section edits: progress.md J-round entry, approach.md Phase 1B verified result, PLAN/§I counts 387→390. (todos J-4/J-5 + I-5 ticked.)
 - [x] J-6 Commit + push to `arpan` when green — `73b0ec8` (c683ff1..73b0ec8), in sync. 25 paths (incl. STATUS.md removal; team files next1.md/next_2.md left untracked).
 
@@ -525,6 +525,7 @@ Response to the independent dev-team audit brief (a peer review of `output_merge
 
 ## Changelog
 
+- **2026-11-28** — Doc-refresh round: swept "current" pass-count/coverage claims across tracked docs to the re-measured values (**473 passed, 0 failed**; coverage **63%**, gate 60%), after the post-migration re-run. Updated `README.MD`, `GUIDE.md`, and `docs/{PLAN,TEAMMATES,demo-state,progress,report,report_deepseek,todos}.md`; dated historical round records preserved (M-4 convention). No code changed; suite green.
 - **2026-09-28** — Committed the full uncommitted work-set (Phases B-3 → D-5) as `d88b408` and tagged `phase-d-complete`; added a `.gitignore` exception so `data/processed/temporal_benchmark.json` (C-3 evidence) is tracked; working tree clean; suite re-verified at **337 passed, 0 failed**. Pushed to `origin/arpan` on 2026-09-29.
 - **2026-09-26** — Repaired the corrupt git repository (`.git/refs/` missing; no history lost, `arpan` restored at `d34ea2f`). Rebuilt `.venv311`. Fixed heavy module-scope imports in `rag/` and dishonest PyG `skipif` guards in `tests/ml/`. Verified suite: **337 passed, 0 failed**. Corrected the stale "332 passed" and "Docker daemon blocked" claims, then closed D-3 completely: live Compose stack healthy plus three browser screenshots in `docs/screenshots/`. Added `*.heapsnapshot` to `.gitignore` (241 MB of heap dumps). Flagged the full uncommitted/unpushed work-set as the top risk.
 - **2026-09-24** — Completed delivery consistency sweep; full suite is 332 passed. Docker/browser live screenshot validation remains environment-blocked.
