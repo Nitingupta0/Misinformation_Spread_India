@@ -1,12 +1,22 @@
 # NetSentry — Progress Tracker
 
 > Last updated: 2026-11-28
+> Status: QA round (2026-11-28) — full QA pass on `arpan` @ `be2e0a9`: suite **473 passed / 0 failed**, coverage **63.08%** (2,564/4,065 statements, gate 60%), ruff/bandit/compileall/compose green, live smoke green; verdict **GO (conditional)**. No application code changed. Report: `docs/qa-report-2026-11-28.md`.
 > Status: Doc-refresh round (2026-11-28) — current suite is **473 passed / 0 failed**, coverage **63%** (2564/4065 statements, gate 60%). Pass-count claims swept across tracked docs (README/GUIDE/PLAN/TEAMMATES/demo-state/report_deepseek/todos/progress). No code changed; historical round records preserved.
 > Status: §N — pre-merge verification + live site bring-up complete: suite **400 passed / 0 failed / 0 skipped**, coverage **64.88%** (gate 60%), repo-wide ruff clean. `.dockerignore` now ships the two trained heads so a container run is model-backed rather than heuristic-only, and the ingester's impossible HTTP healthcheck is disabled — both pinned by `tests/test_docker_delivery.py`. Stack rebuilt 2026-10-17 12:07 and smoke-verified end-to-end (`/v1/check` → `UNVERIFIED`, `/v1/virality` → `high` P=0.989, benchmark + stats + every page 200) and browser-verified. **Running at http://localhost:8001 (key `demo-key-2026`) for manual testing; not merged yet.**
 > Status: §K complete — virality model shipped to a live surface (logistic **0.690** vs centroid 0.3935 on identical LOEO folds; committed artifact + `POST /v1/virality` + `GET /v1/virality/benchmark` + /evaluator panel); supervisor `scripts/run_supervised.py` built; requirements synced; suite **400 passed**, coverage **64.86%** (gate 60%). TGN/graph closed as auxiliary (pure-graph 0.17–0.19, hybrid 0.18–0.33). CI lint remediated (§L): 5 ruff errors auto-fixed (`scripts/mt_batch.py`, `scripts/mt_probe.py`, `ml/temporal/tgn.py`).
 > Status: ✅ Mentor-demo readiness assessed on `arpan` at `92f20ad`; test suite 384 passed (superseded — current: 473), 64.26% coverage. The API accepts user-submitted text, but one fictional RAG-disabled input returned `REAL` without a fact-check match, so this is not yet reliable unseen-claim verification.
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: define an honest mentor demo and distinguish a runnable prototype from completion of the original research scope.
+
+## QA round (2026-11-28) — complete
+
+- **Scope:** full QA pass on `arpan` @ `be2e0a9` using the global qa-skills library (`qa-project-context`, `api-testing`, `release-readiness`, `coverage-analysis`). No application code changed. Report: `docs/qa-report-2026-11-28.md`; context file: `.agents/qa-project-context.md`.
+- **Static (CI-parity):** ruff clean; `compileall` clean over APP_SOURCES; bandit no issues (7,438 LOC, Low 2 / Med 0 / High 0); `docker compose config` valid; frontend `node --check` clean.
+- **Full suite:** `pytest tests/ -q --strict-markers` → **473 passed, 0 failed, 0 skipped** (410 s). Smoke **31 passed**; frontend contract **36 passed**.
+- **Coverage:** CI-equivalent run → **473 passed**, **63.08 %** (2,564/4,065 statements), gate 60 % reached; ≈ **71.6 %** excluding the 486 parked-connector statements (`twitter_stream`, `telegram_monitor`, `general_ingester`).
+- **Live smoke:** app boots degraded in ~4 s; public pages + `/v1/stats` 200; `/v1/stories/top` + `/v1/check` fail closed (no/bad key → 401) and pass with a key (200); degenerate `"aaaaa"` → 422. Cold first `/v1/check` ~70 s (MiniLM download), warm ~3 s.
+- **Verdict:** **GO (conditional)**. Carried-forward non-blocking gaps: cold-start model download latency; local Windows coverage teardown flake (CI/Linux unaffected).
 
 ## Doc-refresh round (2026-11-28) — complete
 

@@ -10,6 +10,7 @@
 
 ## Currently working on
 
+- [x] **QA round (2026-11-28)** — full QA pass on `arpan` @ `be2e0a9` with the global qa-skills library: suite **473 passed / 0 failed**, coverage **63.08%** (gate 60%), static gates green, live smoke green. Verdict **GO (conditional)**. Report `docs/qa-report-2026-11-28.md`, context `.agents/qa-project-context.md`. No code changed.
 - [x] **Commit the Phase B-3 → D-5 work-set** — committed as `d88b408`, tagged `phase-d-complete`, and pushed. Current `arpan` tip is `92f20ad` (matches `origin/arpan` in the local refs); full suite now 384 passed (superseded — current: 473) and CI coverage is 64.26%.
 - [x] D-3: Full demo smoke test + screenshots — **complete 2026-09-26**. All four Compose services healthy; live smoke passed for every page, asset, and API route; screenshots captured in `docs/screenshots/` (`01-public-site.png`, `02-evaluator.png`, `03-monitoring-dashboard.png`).
 - [!] External-source architecture: X connector and WhatsApp Business channel remain explicitly deferred until credentials, consent text, and budget ownership are provided; no private-message monitoring is claimed.
@@ -525,6 +526,7 @@ Response to the independent dev-team audit brief (a peer review of `output_merge
 
 ## Changelog
 
+- **2026-11-28** — QA round: full QA pass on `arpan` @ `be2e0a9` with the global qa-skills library (`qa-project-context`, `api-testing`, `release-readiness`, `coverage-analysis`). Suite **473 passed / 0 failed**; coverage **63.08%** (gate 60%); ruff / bandit / compileall / compose green; smoke 31; frontend contract 36; live smoke green (auth fail-closed, degenerate input → 422). Verdict **GO (conditional)**. Added `.agents/qa-project-context.md` + `docs/qa-report-2026-11-28.md`. No application code changed.
 - **2026-11-28** — Doc-refresh round: swept "current" pass-count/coverage claims across tracked docs to the re-measured values (**473 passed, 0 failed**; coverage **63%**, gate 60%), after the post-migration re-run. Updated `README.MD`, `GUIDE.md`, and `docs/{PLAN,TEAMMATES,demo-state,progress,report,report_deepseek,todos}.md`; dated historical round records preserved (M-4 convention). No code changed; suite green.
 - **2026-09-28** — Committed the full uncommitted work-set (Phases B-3 → D-5) as `d88b408` and tagged `phase-d-complete`; added a `.gitignore` exception so `data/processed/temporal_benchmark.json` (C-3 evidence) is tracked; working tree clean; suite re-verified at **337 passed, 0 failed**. Pushed to `origin/arpan` on 2026-09-29.
 - **2026-09-26** — Repaired the corrupt git repository (`.git/refs/` missing; no history lost, `arpan` restored at `d34ea2f`). Rebuilt `.venv311`. Fixed heavy module-scope imports in `rag/` and dishonest PyG `skipif` guards in `tests/ml/`. Verified suite: **337 passed, 0 failed**. Corrected the stale "332 passed" and "Docker daemon blocked" claims, then closed D-3 completely: live Compose stack healthy plus three browser screenshots in `docs/screenshots/`. Added `*.heapsnapshot` to `.gitignore` (241 MB of heap dumps). Flagged the full uncommitted/unpushed work-set as the top risk.
