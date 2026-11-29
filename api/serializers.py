@@ -5,8 +5,8 @@ the only shape external API consumers and the widget ever receive.
 Rules enforced here (never bypass):
   - No internal fields: raw embeddings, internal IDs, debug strings,
     source-gate bracket text are stripped.
-  - coverage_warning is REQUIRED when rag_language_coverage is weak/none —
-    the weak-language honesty rule made visible to the outside world.
+  - coverage_warning is REQUIRED when rag_language_coverage is partial/weak/none
+    — the language-coverage honesty rule made visible to the outside world.
   - sources expose name + tier only, never internal source keys.
   - debug=True adds score_breakdown for evaluator/internal use.
   - tgnn_score/virality_score are deterministic heuristic signals from
@@ -27,6 +27,11 @@ API_VERSION = "v1"
 _DEBUG_BRACKET_RE = re.compile(r"\s*\[SOURCE GATE:[^\]]*\]")
 
 _COVERAGE_WARNINGS = {
+    "partial": (
+        "Partial fact-checker coverage in this language. Fact-checking exists "
+        "but is thinner than for English or Hindi, so treat this verdict as "
+        "somewhat less certain."
+    ),
     "weak": (
         "Limited fact-checker coverage in this language. "
         "This verdict relies on weaker signals and has reduced confidence."
@@ -59,11 +64,31 @@ class PublicVerdict:
     cib_detected: bool = False
     actor_cluster_id: Optional[str] = None
     score_breakdown: Optional[dict] = None
+    cluster_id: Optional[str] = None
 
 
-def to_public(result: DetectionResult, language: str = "en", debug: bool = False) -> PublicVerdict:
-    """Serialize an internal DetectionResult into the public schema."""
-    actual_language = getattr(result, "language", None) or language
+def to_public(
+    result: DetectionResult,
+    language: Optional[str] = None,
+    debug: bool = False,
+    coverage: Optional[str] = None,
+    submitted_id: Optional[str] = None,
+    submitted_headline: Optional[str] = None,
+) -> PublicVerdict:
+    """Serialize an internal DetectionResult into the public schema.
+
+    `language`/`coverage` describe the SUBMITTED text and win over the stored
+    verdict's own values, which on a cross-request cluster match can belong to a
+    different-language anchor item.
+
+    `submitted_id`/`submitted_headline` identify the text the CALLER submitted.
+    On a cross-request cluster match, `result.cluster_id`/`result.headline`
+    belong to the cluster's anchor item — another caller's submission — so the
+    public `id`/`headline` are taken from the submitted text instead, and the
+    reused cluster is exposed separately as `cluster_id`. When not supplied the
+    stored values are used unchanged (the feed/`/v1/stories` path).
+    """
+    actual_language = language or getattr(result, "language", None) or "en"
     explanation = _DEBUG_BRACKET_RE.sub("", result.explanation).strip()
 
     if result.awaiting_tier1_confirmation:
@@ -72,12 +97,21 @@ def to_public(result: DetectionResult, language: str = "en", debug: bool = False
             "outlet; the verdict is withheld pending verification."
         )
 
-    coverage_warning = _COVERAGE_WARNINGS.get(result.rag_language_coverage)
+    coverage_warning = _COVERAGE_WARNINGS.get(coverage or result.rag_language_coverage)
 
-    sources = [
-        {"name": s.get("source", ""), "tier": s.get("tier", 3)}
-        for s in result.source_breakdown
-    ]
+    # De-duplicate by (name, tier) and cap the list: repeated calls append the
+    # caller's own submission to the cluster, which previously bloated this to
+    # 65 entries with 56 identical (audit NEW-2).
+    sources = []
+    seen_sources: set = set()
+    for s in result.source_breakdown or []:
+        key = (s.get("source", ""), s.get("tier", 3))
+        if key in seen_sources:
+            continue
+        seen_sources.add(key)
+        sources.append({"name": key[0], "tier": key[1]})
+        if len(sources) >= 10:
+            break
 
     score_breakdown = None
     if debug:
@@ -95,8 +129,8 @@ def to_public(result: DetectionResult, language: str = "en", debug: bool = False
         }
 
     return PublicVerdict(
-        id=result.cluster_id,
-        headline=result.headline,
+        id=submitted_id or result.cluster_id,
+        headline=submitted_headline or result.headline,
         label=result.label,
         confidence=round(result.confidence, 3),
         language=actual_language,
@@ -112,12 +146,22 @@ def to_public(result: DetectionResult, language: str = "en", debug: bool = False
         cib_detected=result.cib_detected,
         actor_cluster_id=result.actor_cluster_id,
         score_breakdown=score_breakdown,
+        cluster_id=result.cluster_id,
     )
 
 
-def to_public_dict(result: DetectionResult, language: str = "en", debug: bool = False) -> dict:
+def to_public_dict(
+    result: DetectionResult,
+    language: Optional[str] = None,
+    debug: bool = False,
+    coverage: Optional[str] = None,
+    submitted_id: Optional[str] = None,
+    submitted_headline: Optional[str] = None,
+) -> dict:
     """PublicVerdict as a JSON-ready dict (FastAPI response body)."""
-    d = asdict(to_public(result, language, debug))
+    d = asdict(
+        to_public(result, language, debug, coverage, submitted_id, submitted_headline)
+    )
     if not debug:
         d.pop("score_breakdown", None)
     return d

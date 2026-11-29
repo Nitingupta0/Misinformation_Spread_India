@@ -28,7 +28,7 @@ def _clone(url: str, target: Path) -> None:
     if target.exists():
         print(f"  already present: {target}")
         return
-    subprocess.run(["git", "clone", "--depth", "1", "--quiet", url, str(target)], check=True)
+    subprocess.run(["git", "clone", "--depth", "1", "--quiet", url, str(target)], check=True)  # noqa: S607 - fixed argv, git resolved from PATH
 
 
 def fetch_hindi() -> Path:

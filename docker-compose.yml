@@ -1,67 +1,88 @@
-# One-command stack:  docker compose up --build
-#   Web app  -> http://localhost:8000/
-#   API docs -> http://localhost:8000/docs
-#
-# Postgres and Redis are optional: the API degrades gracefully to an in-memory
-# store if they are unavailable, but compose starts them so persistence, API-key
-# auth and rate limiting work as they would in production.
+name: netsentry-demo
+
 services:
-  api:
-    build: .
-    ports:
-      - "8000:8000"
-    environment:
-      # CHANGE THIS before exposing the stack beyond your machine. The bundled web
-      # UI ships with the demo key below, so a public deployment should put the UI
-      # behind its own auth or proxy the key server-side.
-      API_MASTER_KEY: ${API_MASTER_KEY:-demo-key-2026}
-      DATABASE_URL: postgresql+asyncpg://fakenews:fakenews_dev_pw@postgres:5432/fakenews
-      REDIS_URL: redis://redis:6379/0
-      QDRANT_URL: http://qdrant:6333
-      GROQ_API_KEY: ${GROQ_API_KEY:-}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-    volumes:
-      - hf_cache:/home/app/.cache/huggingface
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_started
-      qdrant:
-        condition: service_started
-    restart: unless-stopped
-
-  qdrant:
-    image: qdrant/qdrant:latest
-    ports:
-      - "6333:6333"
-    volumes:
-      - qdrant_data:/qdrant/storage
-    restart: unless-stopped
-
   postgres:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: fakenews
       POSTGRES_USER: fakenews
-      POSTGRES_PASSWORD: fakenews_dev_pw
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fakenews_demo_only}
     volumes:
-      - pg_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U fakenews -d fakenews"]
-      interval: 5s
-      timeout: 3s
+      interval: 10s
+      timeout: 5s
       retries: 10
-    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
+    command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  qdrant:
+    image: qdrant/qdrant:v1.13.6
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/6333'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${APP_PORT:-8001}:8000"
+    environment:
+      API_MASTER_KEY: ${API_MASTER_KEY:-demo-key-2026}
+      DATABASE_URL: postgresql+asyncpg://fakenews:${POSTGRES_PASSWORD:-fakenews_demo_only}@postgres:5432/fakenews
+      REDIS_URL: redis://redis:6379/0
+      QDRANT_URL: http://qdrant:6333
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      RAG_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/v1/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 300s
+      retries: 5
+
+  ingester:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # Recurring KB refresh: one ingestion pass every 6h (matches
+    # rag/ingester.py schedule note). URL-hash dedup makes re-runs safe.
+    command: ["sh", "-c", "while true; do python -m rag.ingester; sleep 21600; done"]
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    # Batch loop, not an HTTP server: the image's /v1/health probe can never pass
+    # here, so the inherited healthcheck is disabled to avoid a false "unhealthy".
+    healthcheck:
+      disable: true
     restart: unless-stopped
 
 volumes:
-  hf_cache:
-  qdrant_data:
-  pg_data:
+  postgres_data:
   redis_data:
+  qdrant_data:

@@ -6,5 +6,5 @@
 
 - [ ] `make test` passes
 - [ ] `make lint` passes
-- [ ] If the web UI changed: `make css` was run and `web/assets/css/tailwind.css` is committed
+- [ ] If the web UI changed: `tests/test_frontend_static.py` passes
 - [ ] Docs updated (`README.MD` / `docs/`) where behaviour changed

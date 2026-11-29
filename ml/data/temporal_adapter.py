@@ -1,10 +1,7 @@
 """Adapter to convert temporal graphs into PyG TemporalData."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from torch_geometric.data import TemporalData
+from typing import Any
 
 NODE_FEATURES = [
     "is_user",
@@ -34,7 +31,7 @@ EDGE_TYPE_INDEX = {
 }
 
 
-def build_temporal_data(graph: dict) -> "TemporalData":
+def build_temporal_data(graph: dict) -> "TemporalData":  # noqa: F821 - imported via _require_pyg()
     """Convert a temporal graph dict into a PyG TemporalData object."""
     torch, TemporalData = _require_pyg()
 

@@ -18,8 +18,8 @@ Before starting, ensure you have the following installed:
 
 1. **Clone and navigate to the project directory:**
    ```powershell
-   git clone https://github.com/NobleChicken97/capstone_priv.git
-   cd capstone_priv/capstone
+   git clone https://github.com/Nitingupta0/Misinformation_Spread_India.git
+   cd Misinformation_Spread_India
    ```
 
 2. **Set up the virtual environment and install dependencies:**
@@ -55,14 +55,15 @@ python run.py --seed-demo
 - `--with-pipeline`: Starts a background asynchronous polling pipeline that automatically scores incoming stories.
 - `--host` / `--port`: Defaults to `0.0.0.0:8000`.
 
-### Step 2.4: Open the web app
+### Step 2.4: Open the API-served frontend
 
-The frontend is served by the API itself — no second process is needed:
-
-- `http://localhost:8000/` — claim checker
-- `http://localhost:8000/monitoring` — monitoring dashboard
-- `http://localhost:8000/evaluator` — evaluator / diagnostics view
-- `http://localhost:8000/docs` — interactive API docs
+The frontend is served by FastAPI from `web/`; no second frontend server or build step is required:
+```text
+http://localhost:8000/
+http://localhost:8000/evaluator
+http://localhost:8000/monitoring
+http://localhost:8000/docs
+```
 
 ---
 
@@ -72,20 +73,20 @@ The frontend is served by the API itself — no second process is needed:
 When you execute `python run.py --seed-demo`, the following happens:
 1. **App Initialization**: It spins up a high-performance ASGI server using `uvicorn` and FastAPI (`api/main.py`).
 2. **Database & Cache Connection**: The `lifespan` context manager attempts to connect to PostgreSQL and Redis. If they are unavailable, it gracefully degrades to an in-memory store so the app doesn't crash (ideal for quick demos).
-3. **Demo Seeding**: The `--seed-demo` flag injects 8 predefined stories (English, Hindi, Tamil, Bengali) into the data store and passes them through the `process_item` pipeline.
+3. **Demo Seeding**: The `--seed-demo` flag injects 50 predefined stories (English, Hindi, Tamil, Bengali, Telugu, Marathi, Gujarati, Punjabi) into the data store and passes them through the `process_item` pipeline.
 4. **Endpoints**:
    - `/v1/health`: Unauthenticated health check.
    - `/v1/check`: Live claim verification endpoint.
    - `/v1/stories/top`: Retrieves the most recent scored stories.
 
 ### The Frontend (`web/`)
-1. **Pure Client Architecture**: The static pages (`index.html`, `monitoring.html`, `evaluator.html`) contain **zero business logic**; `web/assets/js/main.js` only calls the REST API with the `X-API-Key` header.
-2. **Self-contained**: Styling is a prebuilt Tailwind stylesheet (`web/assets/css/tailwind.css`) — no CDN is needed at runtime. After changing the UI, run `make css`.
-3. **Views**: verdict cards with plain-language explanations and coverage warnings, a live flagged-stories feed, and a debug breakdown of every sub-score.
+1. **Pure Client Architecture**: The static pages contain no business logic and call the same `/v1/*` endpoints as any external client.
+2. **Data Fetching**: `web/assets/js/main.js` handles health, claim checks, evaluator overrides, monitoring tabs, stories, stats, and error states.
+3. **Visualization**: The pages render verdict states, score breakdowns, temporal risk, virality, and coordination signals using the API contract.
 
 ### The Machine Learning & RAG Engine (Under the Hood)
 When a story is processed by the API:
 1. **Language Detection**: Identifies the language (English, Hindi, code-mixed, etc.).
 2. **Fact-Check Retrieval**: Queries Qdrant (the RAG layer) for similar verified articles from Indian fact-checkers.
 3. **Coordination Detection**: The `actors` module analyzes user-behavior traces to detect Coordinated Inauthentic Behavior (CIB).
-4. **Scoring**: Fuses these signals to generate a `tgnn_score` and a `virality_score`. (Currently falls back to a heuristic if the full ML classifier is untrained/unloaded).
+4. **Scoring**: Fuses these signals to generate a `tgnn_score` and a `virality_score`. Content scoring uses the trained classifier (English-trained with cross-lingual transfer via the multilingual embedder), falling back to a heuristic only if the classifier artifact is unavailable.

@@ -7,22 +7,22 @@ from models.detector import DetectionResult
 
 
 def _make_result(**overrides) -> DetectionResult:
-    defaults = dict(
-        cluster_id="test_cluster_1",
-        headline="Test headline for serializer",
-        content_score=0.6,
-        temporal_score=0.4,
-        source_score=0.3,
-        cross_source_score=0.2,
-        final_score=0.45,
-        label="UNVERIFIED",
-        confidence=0.45,
-        explanation="Test explanation",
-        source_breakdown=[],
-        topic_tags=[],
-        language="en",
-        rag_language_coverage="strong",
-    )
+    defaults = {
+        "cluster_id": "test_cluster_1",
+        "headline": "Test headline for serializer",
+        "content_score": 0.6,
+        "temporal_score": 0.4,
+        "source_score": 0.3,
+        "cross_source_score": 0.2,
+        "final_score": 0.45,
+        "label": "UNVERIFIED",
+        "confidence": 0.45,
+        "explanation": "Test explanation",
+        "source_breakdown": [],
+        "topic_tags": [],
+        "language": "en",
+        "rag_language_coverage": "strong",
+    }
     defaults.update(overrides)
     return DetectionResult(**defaults)
 
@@ -53,6 +53,14 @@ class TestToPublic:
         assert verdict.coverage_warning is not None
         assert "No fact-checker" in verdict.coverage_warning
 
+    def test_coverage_warning_set_for_partial_coverage(self):
+        # Tamil/Bengali/Telugu/Gujarati are "partial": fact-checking exists but
+        # is thinner, so a softer (non-blocking) warning must still be surfaced.
+        result = _make_result(rag_language_coverage="partial")
+        verdict = to_public(result, language="ta")
+        assert verdict.coverage_warning is not None
+        assert "Partial" in verdict.coverage_warning
+
     def test_no_coverage_warning_for_strong_language(self):
         result = _make_result(rag_language_coverage="strong")
         verdict = to_public(result, language="en")
@@ -74,6 +82,56 @@ class TestToPublic:
         verdict = to_public(result, language="en")
         assert "withheld pending verification" in verdict.explanation
 
+    def test_submitted_language_wins_over_stored_verdict_language(self):
+        # On a cross-request cluster match the stored result can belong to a
+        # different-language anchor; the submitted text's language must win.
+        result = _make_result(language="ta")
+        verdict = to_public(result, language="te")
+        assert verdict.language == "te"
+
+    def test_language_falls_back_to_stored_when_not_passed(self):
+        result = _make_result(language="ta")
+        verdict = to_public(result)
+        assert verdict.language == "ta"
+
+    def test_submitted_coverage_overrides_stored_coverage(self):
+        result = _make_result(rag_language_coverage="partial")
+        verdict = to_public(result, language="pa", coverage="weak")
+        assert verdict.coverage_warning is not None
+        assert "Limited" in verdict.coverage_warning
+
+
+class TestSubmittedIdentity:
+    """NEW-1: the public id/headline describe the SUBMITTED text, not the
+    cluster anchor item reused by a cross-request cluster match."""
+
+    def test_submitted_identity_wins_over_cluster_anchor(self):
+        verdict = to_public(
+            _make_result(),
+            submitted_id="abcdef0123456789",
+            submitted_headline="The text the caller actually sent",
+        )
+        assert verdict.id == "abcdef0123456789"
+        assert verdict.headline == "The text the caller actually sent"
+        # the reused cluster is still reported, but separately
+        assert verdict.cluster_id == "test_cluster_1"
+
+    def test_cluster_identity_used_when_nothing_submitted(self):
+        verdict = to_public(_make_result())
+        assert verdict.id == "test_cluster_1"
+        assert verdict.headline == "Test headline for serializer"
+        assert verdict.cluster_id == "test_cluster_1"
+
+    def test_to_public_dict_forwards_submitted_identity(self):
+        d = to_public_dict(
+            _make_result(),
+            submitted_id="abcdef0123456789",
+            submitted_headline="The text the caller actually sent",
+        )
+        assert d["id"] == "abcdef0123456789"
+        assert d["headline"] == "The text the caller actually sent"
+        assert d["cluster_id"] == "test_cluster_1"
+
 
 class TestToPublicDict:
     def test_returns_dict(self):
@@ -82,6 +140,11 @@ class TestToPublicDict:
         assert isinstance(d, dict)
         assert "id" in d
         assert "label" in d
+
+    def test_dict_submitted_language_wins(self):
+        result = _make_result(language="ta")
+        d = to_public_dict(result, language="te")
+        assert d["language"] == "te"
 
     def test_dict_has_api_version(self):
         result = _make_result()

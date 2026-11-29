@@ -65,8 +65,8 @@ def _parse_date(date_str: str) -> datetime:
     """Parse RFC 2822 or ISO 8601 date strings; fall back to now."""
     try:
         return parsedate_to_datetime(date_str).astimezone(timezone.utc)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("RFC 2822 date parse failed for %r: %s", date_str, exc)
     try:
         return datetime.fromisoformat(date_str.replace("Z", "+00:00"))
     except Exception:
@@ -156,7 +156,7 @@ async def fetch_source(
 
 async def fetch_all_sources() -> list[NewsItem]:
     """Fetch all registered RSS sources concurrently. Returns deduplicated items."""
-    connector = aiohttp.TCPConnector(limit=20, ssl=False)
+    connector = aiohttp.TCPConnector(limit=20)
     async with aiohttp.ClientSession(connector=connector) as session:
         tasks = [fetch_source(session, src) for src in RSS_SOURCES]
         results = await asyncio.gather(*tasks, return_exceptions=True)

@@ -24,12 +24,9 @@ import logging
 import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any, Optional
+from typing import Optional, Any
 
 import aiohttp
-
-if TYPE_CHECKING:
-    from sources.fetcher import NewsItem
 
 logger = logging.getLogger(__name__)
 
@@ -347,7 +344,7 @@ class GraphStoreWriter:
 # Live scorer (Job A — real detector pipeline with fallback)
 # ---------------------------------------------------------------------------
 
-def _tweet_to_news_item(tweet: RawTweet) -> "NewsItem":
+def _tweet_to_news_item(tweet: RawTweet) -> "NewsItem":  # noqa: F821 - imported lazily below
     from sources.fetcher import NewsItem
 
     created = datetime.fromisoformat(tweet.created_at.replace("Z", "+00:00")) if tweet.created_at else datetime.now(timezone.utc)

@@ -49,7 +49,7 @@ def summarise(results: Iterable[DetectionResult], now: Optional[datetime] = None
     # chart has a stable shape even when the feed is quiet.
     start = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=TIMELINE_HOURS - 1)
     timeline = [
-        {"hour": (start + timedelta(hours=i)).isoformat(), **{label: 0 for label in LABELS}, "total": 0}
+        {"hour": (start + timedelta(hours=i)).isoformat(), **dict.fromkeys(LABELS, 0), "total": 0}
         for i in range(TIMELINE_HOURS)
     ]
     for r in items:

@@ -1,10 +1,12 @@
 # Content-classifier benchmark
 
-**What this measures.** How well a lightweight, script-agnostic classifier
-(`models/content_classifier.py`: hashed character 2–5-grams → TF-IDF → logistic
-regression) separates fake from genuine news headlines in two public Indian
-corpora — and, more importantly, how much of that accuracy survives when the
-test sites were never seen during training.
+**What this measures.** How well a lightweight, script-agnostic baseline
+(`models/char_ngram_classifier.py`: hashed character 2–5-grams → TF-IDF →
+logistic regression) separates fake from genuine news headlines in two public
+Indian corpora — and, more importantly, how much of that accuracy survives when
+the test sites were never seen during training. The production classifier
+(`models/content_classifier.py`, multilingual MiniLM embeddings) is a separate
+model; see [the last section](#applying-this-to-the-production-classifier).
 
 Reproduce: `make benchmark` (≈6 min on a laptop CPU). Raw numbers, including
 per-fold detail, are in [`data/processed/content_benchmark.json`](../data/processed/content_benchmark.json).
@@ -66,11 +68,20 @@ e.g. a pure fact-check site, where macro-F1 degenerates.)
    Aaj Tak, Asianet, OneIndia) appear in both classes, so source held-out is a
    good but imperfect leakage control.
 
-## How the live system uses it
+## Applying this to the production classifier
 
-- If `models/trained/content_classifier.joblib` exists (`python scripts/train_content_classifier.py --datasets hindi ifnd --save`), `ContentScorer` blends it with the caps/exclamation heuristic **only when RAG and Tier-0 give no signal**, weight `CONTENT_CLASSIFIER_WEIGHT` (default 0.6). Otherwise behaviour is unchanged.
-- The model is **language-gated**: it scores only languages it was trained on (here `hi`, `en`) and returns nothing for Tamil, Bengali, etc. rather than guessing.
-- The fusion weights (0.35 / 0.20 / 0.30 / 0.15) are untouched; this only improves the content sub-score when no fact-check match exists.
+`data/processed/content_classifier_metrics.json` reports the production
+embedding classifier at **0.940 macro-F1 on a random 80/20 split** (32,306 train /
+8,077 test rows). That is the `random` protocol above, which for the baseline
+overstated unseen-source performance by 2.7–7.7 macro-F1 points. **Nobody has yet
+measured the production model under `source_heldout`**, so its 0.940 should be read
+as an upper bound on transfer to new outlets, not an expected live accuracy.
+
+`ml/eval/content_benchmark.py` is model-agnostic: `cross_validate(..., make_model=...)`
+accepts any object with `fit(texts, labels, languages=...)` and `predict_proba(texts)`.
+Running the production model through it needs the MiniLM weights (a ~120 MB download)
+and a small adapter around `models/train_classifier.py`; that is the highest-value
+next experiment for the capstone write-up.
 
 ## Limitations and next steps
 

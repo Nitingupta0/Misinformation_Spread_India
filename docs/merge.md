@@ -1,5 +1,7 @@
 # Master Merge Plan: Nitin → Root
 
+> **Historical migration record (2026-08-17):** The React frontend referenced below was later consolidated into the supported API-served vanilla `web/` frontend. This document is retained for merge traceability.
+
 > **Goal**: Unify the codebase by merging Nitin's feature additions (Frontend, Stats API, RAG/Pipeline enhancements, new FactCrescendo sources) into the root project directory, so the team ca work on the same repository via branches going forward.
 
 ---

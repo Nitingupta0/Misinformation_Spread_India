@@ -15,10 +15,9 @@ MANIFEST = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
 
 
 def _referenced_files() -> list[str]:
-    files = [MANIFEST["background"]["service_worker"], MANIFEST["action"]["default_popup"],
-             MANIFEST["options_ui"]["page"], *MANIFEST["icons"].values(),
-             *MANIFEST["action"]["default_icon"].values()]
-    return files
+    return [MANIFEST["background"]["service_worker"], MANIFEST["action"]["default_popup"],
+            MANIFEST["options_ui"]["page"], *MANIFEST["icons"].values(),
+            *MANIFEST["action"]["default_icon"].values()]
 
 
 def test_manifest_v3_basics():
@@ -54,7 +53,7 @@ def test_untrusted_text_never_hits_innerhtml():
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_js_unit_tests_pass():
     proc = subprocess.run(
-        ["node", "--test", *map(str, sorted((EXT / "tests").glob("*.test.mjs")))],
+        ["node", "--test", *map(str, sorted((EXT / "tests").glob("*.test.mjs")))],  # noqa: S607 - fixed argv
         capture_output=True, text=True, timeout=60,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr

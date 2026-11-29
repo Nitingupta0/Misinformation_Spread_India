@@ -7,7 +7,7 @@ git clone https://github.com/Nitingupta0/Misinformation_Spread_India
 cd Misinformation_Spread_India
 python -m venv .venv && source .venv/bin/activate
 make install
-make test      # 300+ tests, no external services required
+make test      # 500+ tests, no external services required
 make demo      # http://localhost:8000
 ```
 
@@ -27,9 +27,9 @@ make demo      # http://localhost:8000
 
 ## Web UI
 
-The frontend is static HTML + a prebuilt Tailwind stylesheet. After changing classes
-or `web/assets/js/tailwind-config.js`, run `make css` and commit
-`web/assets/css/tailwind.css`. CI fails if it is stale.
+The frontend is static HTML + vanilla JS in `web/`, guarded by
+`tests/test_frontend_static.py` (ids, assets, a11y). Run it after any markup change.
+The browser extension lives in `extension/` (`node --test extension/tests/*.test.mjs`).
 
 ## Pull requests
 

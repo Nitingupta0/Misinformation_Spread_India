@@ -9,6 +9,7 @@ its response is cached with a 60s TTL matching the dashboard auto-refresh.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import time
@@ -42,10 +43,8 @@ class RedisCache:
 
     async def close(self) -> None:
         if self._client is not None:
-            try:
+            with contextlib.suppress(Exception):
                 await self._client.aclose()
-            except Exception:
-                pass
 
     @property
     def available(self) -> bool:

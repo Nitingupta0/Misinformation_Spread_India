@@ -152,9 +152,9 @@ def cross_validate(
     """Run one protocol (``random`` | ``source_heldout``) and return averaged metrics."""
     from sklearn.model_selection import GroupKFold, StratifiedKFold
 
-    from models.content_classifier import ContentClassifier
+    from models.char_ngram_classifier import CharNgramClassifier
 
-    make_model = make_model or ContentClassifier
+    make_model = make_model or CharNgramClassifier
     texts = [transform(s.text) if transform else s.text for s in samples]
     labels = [s.label for s in samples]
     groups = [s.group for s in samples]

@@ -5,6 +5,8 @@ Select text on any page → right-click → **Check with NetSentry**. A verdict 
 explanation, coverage warning, fact-check link) appears on the page. The toolbar
 popup does the same for pasted text and pre-fills from your current selection.
 
+<img src="../docs/assets/extension-overlay.png" alt="Verdict overlay on a web page" width="620">
+
 - Chrome / Edge / Brave, Manifest V3, **no dependencies, no build step**
 - Talks only to the API address you configure (default `http://localhost:8000`)
 - Requests permission for any non-localhost host explicitly, at save time

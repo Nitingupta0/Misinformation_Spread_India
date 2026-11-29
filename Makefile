@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 PYTHON ?= python
 
-.PHONY: help install run demo test smoke lint fix css docker extension benchmark
+.PHONY: help install run demo test smoke lint fix docker extension benchmark
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -27,15 +27,12 @@ lint:  ## Static checks (ruff)
 fix:  ## Auto-fix lint issues
 	ruff check . --fix
 
-css:  ## Rebuild the Tailwind stylesheet after editing the web UI
-	npm install --no-audit --no-fund && npm run build:css
-
 docker:  ## Build and start the full stack (API, Qdrant, Postgres, Redis)
 	docker compose up --build
 
 extension:  ## Package the browser extension as dist/netsentry-extension.zip
 	mkdir -p dist && cd extension && zip -qr ../dist/netsentry-extension.zip . -x 'tests/*' 'README.md' 'package.json'
 
-benchmark:  ## Fetch datasets and run the shortcut-aware content benchmark
+benchmark:  ## Fetch datasets and run the held-out-source content benchmark
 	$(PYTHON) scripts/fetch_datasets.py hindi ifnd
-	$(PYTHON) scripts/train_content_classifier.py --datasets hindi ifnd --benchmark
+	$(PYTHON) scripts/benchmark_content.py --datasets hindi ifnd

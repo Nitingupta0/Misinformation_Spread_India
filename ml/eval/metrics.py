@@ -34,7 +34,7 @@ def compute_metrics(
 def _accuracy(y_true: list[int], y_pred: list[int]) -> float:
     if not y_true:
         return 0.0
-    correct = sum(1 for truth, pred in zip(y_true, y_pred) if truth == pred)
+    correct = sum(1 for truth, pred in zip(y_true, y_pred, strict=True) if truth == pred)
     return correct / len(y_true)
 
 
@@ -46,9 +46,9 @@ def _macro_f1(y_true: list[int], y_pred: list[int], n_classes: int) -> float:
 
 
 def _f1_for_class(y_true: list[int], y_pred: list[int], class_id: int) -> float:
-    tp = sum(1 for truth, pred in zip(y_true, y_pred) if truth == class_id and pred == class_id)
-    fp = sum(1 for truth, pred in zip(y_true, y_pred) if truth != class_id and pred == class_id)
-    fn = sum(1 for truth, pred in zip(y_true, y_pred) if truth == class_id and pred != class_id)
+    tp = sum(1 for truth, pred in zip(y_true, y_pred, strict=True) if truth == class_id and pred == class_id)
+    fp = sum(1 for truth, pred in zip(y_true, y_pred, strict=True) if truth != class_id and pred == class_id)
+    fn = sum(1 for truth, pred in zip(y_true, y_pred, strict=True) if truth == class_id and pred != class_id)
 
     precision = tp / (tp + fp) if tp + fp > 0 else 0.0
     recall = tp / (tp + fn) if tp + fn > 0 else 0.0
@@ -64,7 +64,7 @@ def _mae(y_true_reg: Iterable[float] | None, y_pred_reg: Iterable[float] | None)
     y_pred = list(y_pred_reg)
     if not y_true:
         return 0.0
-    return sum(abs(truth - pred) for truth, pred in zip(y_true, y_pred)) / len(y_true)
+    return sum(abs(truth - pred) for truth, pred in zip(y_true, y_pred, strict=True)) / len(y_true)
 
 
 def _expected_calibration_error(
@@ -82,7 +82,7 @@ def _expected_calibration_error(
     bin_correct = [0 for _ in range(n_bins)]
     bin_confidence = [0.0 for _ in range(n_bins)]
 
-    for truth, prob in zip(y_true, probs):
+    for truth, prob in zip(y_true, probs, strict=True):
         if not prob:
             continue
         confidence = max(prob)
@@ -97,7 +97,7 @@ def _expected_calibration_error(
         return 0.0
 
     ece = 0.0
-    for count, correct, confidence_sum in zip(bin_totals, bin_correct, bin_confidence):
+    for count, correct, confidence_sum in zip(bin_totals, bin_correct, bin_confidence, strict=True):
         if count == 0:
             continue
         accuracy = correct / count

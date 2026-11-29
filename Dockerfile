@@ -1,32 +1,23 @@
-# syntax=docker/dockerfile:1
-# NetSentry API + web UI. Multi-stage: dependencies are installed in a builder
-# stage so the runtime image carries no build tooling.
-FROM python:3.11-slim AS builder
+FROM python:3.11-slim
 
-ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-WORKDIR /build
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# CPU-only PyTorch keeps the image ~2 GB smaller than the default CUDA wheel.
-RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
-COPY requirements.txt .
-RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
-
-FROM python:3.11-slim AS runtime
-
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PATH="/opt/venv/bin:$PATH" \
-    HF_HOME=/home/app/.cache/huggingface
-
-RUN useradd --create-home --uid 1000 app
-COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
-COPY --chown=app:app . .
-USER app
+
+COPY requirements.txt ./
+# The generic Linux torch wheel pulls CUDA dependencies. The demo runs on a CPU-only
+# Compose host, so install the compatible CPU wheel first; requirements.txt then
+# reuses it for sentence-transformers and graph modules.
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.5.1 \
+    && pip install --no-cache-dir -r requirements.txt
+
+COPY . ./
 
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-    CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/v1/health', timeout=4).status == 200 else 1)"
 
-CMD ["python", "run.py", "--seed-demo", "--host", "0.0.0.0", "--port", "8000"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
+  CMD python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/v1/health', timeout=3)" || exit 1
+
+CMD ["python", "run.py", "--host", "0.0.0.0", "--port", "8000", "--seed-demo"]

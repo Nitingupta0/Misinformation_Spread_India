@@ -1,16 +1,19 @@
 <!DOCTYPE html>
 
-<html lang="en">
+<html lang="en" class="light">
 
 <head>
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
-    <title>NetSentry - Evaluator View</title>
+    <title>NetSentry | Evaluator View</title>
+    <meta content="#f7f5ed" name="theme-color" />
     <!-- Tailwind CSS -->
-    <link rel="stylesheet" href="assets/css/tailwind.css"/>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com" rel="preconnect" />
     <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+    <link crossorigin="" href="https://cdn.tailwindcss.com" rel="preconnect" />
+    <link href="https://cdn.jsdelivr.net" rel="preconnect" />
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&amp;family=Oswald:wght@400;500;700&amp;family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;display=swap"
         rel="stylesheet" />
@@ -18,10 +21,8 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
         rel="stylesheet" />
-    <link
-        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
-        rel="stylesheet" />
     <!-- Tailwind Configuration -->
+    <script src="assets/js/tailwind-config.js"></script>
 
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -29,9 +30,9 @@
 <body
     class="bg-background text-on-surface antialiased selection:bg-secondary-container selection:text-on-secondary-container">
     <!-- TopNavBar -->
-<header class="fixed top-0 w-full z-50 flex justify-between items-center px-padding-section h-16 bg-background border-b-[1.5px] border-primary transition-all duration-300">
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-padding-section h-16 bg-background border-b-[1.5px] border-primary transition-colors duration-300">
     <div class="flex items-center h-full">
-        <img src="assets/images/logo-icon-light.png" alt="NetSentry Logo" class="h-10 w-auto mr-3 object-contain drop-shadow-md" />
+        <img src="assets/images/logo-mark.svg" alt="NetSentry Logo" class="h-10 w-auto mr-3 object-contain drop-shadow-md" />
         <div class="font-nav-link text-nav-link font-bold tracking-tighter text-on-surface mr-8">NETSENTRY</div>
         <nav class="hidden md:flex h-full">
             <a class="h-full px-6 flex items-center font-nav-link text-nav-link uppercase text-on-surface-variant hover:bg-primary hover:text-on-primary border-l-[1.5px] border-transparent hover:border-primary transition-colors" href="/">CLAIMS</a>
@@ -42,10 +43,10 @@
     </div>
     <div class="flex items-center gap-4 h-full py-3">
         <div class="hidden md:flex font-label-mono text-label-mono uppercase border-[1.5px] border-primary px-3 h-full items-center gap-2">
-            <span class="font-label-mono text-label-mono uppercase text-primary" id="sys-ok">SYS_OK</span>
+            <span class="font-label-mono text-label-mono uppercase text-primary" id="api-status-text">SYS_OK</span>
         </div>
         <button id="live-status-btn" class="hidden md:flex font-nav-link text-nav-link uppercase text-on-surface hover:bg-primary hover:text-on-primary transition-colors duration-150 px-4 h-full border-[1.5px] border-primary items-center rounded-none">LIVE_STATUS</button>
-        <button id="menu-btn" class="md:hidden flex items-center justify-center h-full aspect-square border-[1.5px] border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150">
+        <button id="menu-btn" aria-label="Open navigation menu" aria-expanded="false" class="md:hidden flex items-center justify-center h-full aspect-square border-[1.5px] border-primary hover:bg-primary hover:text-on-primary transition-colors duration-150">
             <span class="material-symbols-outlined" data-icon="menu">menu</span>
         </button>
     </div>
@@ -100,7 +101,7 @@
                     </div>
                     <div>
                         <div class="font-label-mono text-label-mono text-on-surface-variant mb-2">TOTAL_FACTS</div>
-                        <div class="font-stat-number text-stat-number text-primary" id="stat-total-facts">84.2K</div>
+                        <div class="font-stat-number text-stat-number text-primary" id="stat-total-facts">—</div>
                     </div>
                 </article>
                 <!-- Stat Card 2 -->
@@ -129,8 +130,8 @@
                         </div>
                     </div>
                     <div>
-                        <div class="font-label-mono text-label-mono text-on-surface-variant mb-2">LIVE_SOURCES</div>
-                        <div class="font-stat-number text-stat-number text-primary" id="stat-live-sources">1.2K</div>
+                        <div class="font-label-mono text-label-mono text-on-surface-variant mb-2">REG_SOURCES</div>
+                        <div class="font-stat-number text-stat-number text-primary" id="stat-live-sources">33</div>
                     </div>
                 </article>
                 <!-- Stat Card 4 -->
@@ -144,10 +145,10 @@
                         </div>
                     </div>
                     <div>
-                        <div class="font-label-mono text-label-mono text-on-secondary-container mb-2">INGEST_STREAM
+                        <div class="font-label-mono text-label-mono text-on-secondary-container mb-2">RSS_FEEDS
                         </div>
                         <div class="font-stat-number text-stat-number text-on-secondary-container"
-                            id="stat-ingest-stream">48.2K</div>
+                            id="stat-ingest-stream">30</div>
                     </div>
                 </article>
             </div>
@@ -167,8 +168,8 @@
                         <div class="flex flex-col gap-2">
                             <label class="font-label-mono text-label-mono text-on-surface-variant uppercase"
                                 for="inject-target">Target URI / Claim ID</label>
-                            <input id="inject-target"
-                                class="w-full bg-background border-[1.5px] border-primary rounded-none px-4 py-3 font-label-mono text-label-mono text-primary focus:outline-none focus:ring-0 focus:border-secondary-container placeholder:text-outline-variant"
+                            <input id="inject-target" name="target" spellcheck="false"
+                                class="w-full bg-background border-[1.5px] border-primary rounded-none px-4 py-3 font-label-mono text-label-mono text-primary focus:border-secondary-container placeholder:text-outline-variant"
                                 placeholder="e.g., clm_99x821_alpha" type="text" />
                         </div>
                         <div class="grid grid-cols-2 gap-6">
@@ -176,7 +177,7 @@
                                 <label class="font-label-mono text-label-mono text-on-surface-variant uppercase"
                                     for="inject-heuristic">Heuristic Override</label>
                                 <select id="inject-heuristic"
-                                    class="w-full bg-background border-[1.5px] border-primary rounded-none px-4 py-3 font-label-mono text-label-mono text-primary focus:outline-none focus:ring-0 focus:border-secondary-container appearance-none">
+                                    class="w-full bg-background border-[1.5px] border-primary rounded-none px-4 py-3 font-label-mono text-label-mono text-primary focus:border-secondary-container appearance-none">
                                     <option>DEFAULT_FUSION</option>
                                     <option>STRICT_SOURCE</option>
                                     <option>TEMPORAL_ONLY</option>
@@ -186,7 +187,7 @@
                                 <label class="font-label-mono text-label-mono text-on-surface-variant uppercase"
                                     for="inject-threshold">Confidence Threshold</label>
                                 <input id="inject-threshold"
-                                    class="w-full bg-background border-[1.5px] border-primary rounded-none px-4 py-3 font-label-mono text-label-mono text-primary focus:outline-none focus:ring-0 focus:border-secondary-container placeholder:text-outline-variant"
+                                    class="w-full bg-background border-[1.5px] border-primary rounded-none px-4 py-3 font-label-mono text-label-mono text-primary focus:border-secondary-container placeholder:text-outline-variant"
                                     placeholder="0.85" step="0.01" type="number" />
                             </div>
                         </div>
@@ -214,12 +215,14 @@
                             class="absolute top-2 right-2 font-label-mono text-label-mono opacity-50">formula.rs</span>
                         <pre
                             class="font-label-mono text-label-mono overflow-x-auto whitespace-pre-wrap leading-relaxed">fn calculate_truth_score(v: &amp;Vectors) -&gt; f32 {
+    // ILLUSTRATIVE — live weights in the table below are authoritative;
+    // there is no age-decay term in the running detector.
     let base = (v.content * 0.35) + 
                (v.source  * 0.30);
     let ctx  = (v.temporal * 0.20) + 
                (v.cross   * 0.15);
-               
-    apply_decay(base + ctx, v.age_ms)
+
+    base + ctx
 }
                         </pre>
                     </div>
@@ -235,28 +238,65 @@
                         <div
                             class="grid grid-cols-3 border-b-[1.5px] border-primary px-4 py-3 hover:bg-surface-container transition-colors">
                             <span class="font-label-mono text-label-mono text-primary">Content Syn</span>
-                            <span class="font-label-mono text-label-mono text-primary font-bold text-right">35%</span>
+                            <span class="font-label-mono text-label-mono text-primary font-bold text-right" id="wt-content">35%</span>
                             <span class="font-label-mono text-label-mono text-bg-sage text-right">ACTIVE</span>
                         </div>
                         <div
                             class="grid grid-cols-3 border-b-[1.5px] border-primary px-4 py-3 hover:bg-surface-container transition-colors">
                             <span class="font-label-mono text-label-mono text-primary">Source Rep</span>
-                            <span class="font-label-mono text-label-mono text-primary font-bold text-right">30%</span>
+                            <span class="font-label-mono text-label-mono text-primary font-bold text-right" id="wt-source">30%</span>
                             <span class="font-label-mono text-label-mono text-bg-sage text-right">ACTIVE</span>
                         </div>
                         <div
                             class="grid grid-cols-3 border-b-[1.5px] border-primary px-4 py-3 hover:bg-surface-container transition-colors">
                             <span class="font-label-mono text-label-mono text-primary">Temporal Dec</span>
-                            <span class="font-label-mono text-label-mono text-primary font-bold text-right">20%</span>
+                            <span class="font-label-mono text-label-mono text-primary font-bold text-right" id="wt-temporal">20%</span>
                             <span
-                                class="font-label-mono text-label-mono text-secondary-container text-right">WARN</span>
+                                class="font-label-mono text-label-mono text-secondary-container text-right">HEURISTIC</span>
                         </div>
                         <div class="grid grid-cols-3 px-4 py-3 hover:bg-surface-container transition-colors">
                             <span class="font-label-mono text-label-mono text-primary">Cross-Ref</span>
-                            <span class="font-label-mono text-label-mono text-primary font-bold text-right">15%</span>
+                            <span class="font-label-mono text-label-mono text-primary font-bold text-right" id="wt-cross">15%</span>
                             <span class="font-label-mono text-label-mono text-bg-sage text-right">ACTIVE</span>
                         </div>
                     </div>
+                </div>
+            </div>
+        </section>
+        <!-- Virality Research Section -->
+        <section class="border-b-[1.5px] border-primary w-full">
+            <div class="flex justify-between items-center px-4 py-2 border-b-[1.5px] border-primary bg-surface-container">
+                <span class="font-label-mono text-label-mono text-primary">// VIRALITY_RESEARCH</span>
+                <span class="font-label-mono text-label-mono text-primary">LOEO // 5 EVENTS</span>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2">
+                <div class="border-b-[1.5px] lg:border-b-0 lg:border-r-[1.5px] border-primary p-6 lg:p-8 flex flex-col gap-4">
+                    <h2 class="font-nav-link text-nav-link text-primary uppercase">Cascade Virality Forecast</h2>
+                    <p class="font-label-mono text-label-mono text-on-surface-variant">Separate from the veracity verdict. Forecasts how far a cascade will spread, not whether a claim is true. Labels are event-relative tertiles (low/medium/high within each event), so they are comparative, not absolute.</p>
+                    <div class="w-full border-[1.5px] border-primary bg-background">
+                        <div class="grid grid-cols-3 border-b-[1.5px] border-primary bg-surface-container px-4 py-2">
+                            <span class="font-label-mono text-label-mono text-on-surface-variant uppercase">Window</span>
+                            <span class="font-label-mono text-label-mono text-on-surface-variant text-right uppercase">Centroid</span>
+                            <span class="font-label-mono text-label-mono text-on-surface-variant text-right uppercase">Logistic</span>
+                        </div>
+                        <div id="virality-benchmark-rows">
+                            <p class="p-4 text-center font-label-mono text-label-mono text-on-surface-variant uppercase">LOADING_BENCHMARK…</p>
+                        </div>
+                    </div>
+                    <div class="font-label-mono text-label-mono text-on-surface-variant">
+                        OVERALL MEAN MACRO-F1: <span id="virality-overall" class="text-primary font-bold">—</span>
+                        <span id="virality-model-note"></span>
+                    </div>
+                </div>
+                <div class="bg-surface-container-low p-6 lg:p-8 flex flex-col gap-4">
+                    <h2 class="font-nav-link text-nav-link text-primary uppercase">Live Cascade Probe</h2>
+                    <p class="font-label-mono text-label-mono text-on-surface-variant">Paste a cascade as a JSON array of events (each needs <code class="text-primary">timestamp</code> and <code class="text-primary">user_id</code>) to forecast its spread.</p>
+                    <textarea id="virality-input" aria-label="Cascade events JSON" rows="6" spellcheck="false" class="w-full bg-background border-[1.5px] border-primary rounded-none px-4 py-3 font-label-mono text-label-mono text-primary focus:border-secondary-container resize-y"></textarea>
+                    <div class="flex gap-3">
+                        <button id="virality-btn" type="button" class="flex-1 bg-primary text-on-primary font-nav-link text-nav-link uppercase px-6 py-3 rounded-none border-[1.5px] border-primary hover:bg-bg-sage hover:text-primary transition-colors">Forecast_Spread</button>
+                        <button id="virality-sample-btn" type="button" class="font-nav-link text-nav-link uppercase px-6 py-3 rounded-none border-[1.5px] border-primary hover:bg-primary hover:text-on-primary transition-colors">Sample</button>
+                    </div>
+                    <div id="virality-result" class="font-label-mono text-label-mono text-primary" aria-live="polite" role="status"></div>
                 </div>
             </div>
         </section>
@@ -267,28 +307,22 @@
                 <span class="font-label-mono text-label-mono text-primary">// RECENT_EXECUTIONS</span>
                 <span class="font-label-mono text-label-mono text-primary">TAIL -N 5</span>
             </div>
-            <div id="execution-log-list" class="flex flex-col w-full min-h-[300px]">
+            <div id="execution-log-list" class="flex flex-col w-full min-h-[300px]" aria-live="polite" role="status">
                 <div class="p-8 text-center font-label-mono text-label-mono text-on-surface-variant uppercase flex items-center justify-center gap-2">
                     <span class="w-2 h-2 rounded-full bg-secondary-container animate-pulse"></span>
-                    LOADING_LOG_DATA...
+                    LOADING_LOG_DATA…
                 </div>
             </div>
         </section>
         <!-- Footer (Shared Component) -->
-        <footer
-            class="w-full px-margin-page py-8 flex flex-col md:flex-row justify-between items-center gap-4 border-t-[1.5px] border-primary bg-background">
-            <div class="font-nav-link text-nav-link font-medium text-primary">SYS_LOG: NETSENTRY_INDIA_V2.0 //
-                PROVENANCE_VERIFIED</div>
-            <div class="flex flex-wrap justify-center gap-6">
-                <a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4"
-                    href="/soon">DATA_POLICIES</a>
-                <a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4"
-                    href="/docs">API_DOCS</a>
-                <a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4"
-                    href="/monitoring">NODE_STATUS</a>
-                <a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4"
-                    href="/soon">FEEDBACK</a>
-            </div>
+        <footer class="w-full px-padding-section py-4 flex flex-col md:flex-row justify-between items-center gap-4 bg-background border-t-[1.5px] border-primary mt-auto">
+            <div class="font-nav-link text-nav-link font-medium text-primary">SYS_LOG: NETSENTRY_INDIA_V2.0 // PROVENANCE_VERIFIED</div>
+            <nav class="flex gap-6 items-center">
+                <a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4" href="/soon">DATA_POLICIES</a>
+                <a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4" href="/docs">API_DOCS</a>
+                <a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4" href="/monitoring">NODE_STATUS</a>
+                <a class="font-label-mono text-label-mono uppercase text-on-primary-fixed-variant hover:text-secondary-container transition-colors hover:underline decoration-[1.5px] underline-offset-4" href="/soon">FEEDBACK</a>
+            </nav>
         </footer>
     </main>
     <script src="assets/js/main.js"></script>

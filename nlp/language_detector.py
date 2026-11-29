@@ -1,6 +1,8 @@
 """
 Language detection and RAG coverage classification for all incoming text.
 Handles Hindi, English, Hinglish, and the six Indian script languages (bn/ta/te/mr/gu/pa).
+Devanagari is shared by Hindi and Marathi, so those two are disambiguated by
+Marathi-only evidence first and by an explicit language hint second.
 
 India note: Hinglish (Hindi written in Latin script) is common on Twitter and
 WhatsApp. Standard language detectors label it 'en' or 'und'. We apply a
@@ -33,9 +35,35 @@ _HINGLISH_MARKERS = frozenset({
     "aur", "bhi", "toh", "to", "yeh", "ye", "woh", "wo", "mein", "main",
     "se", "ko", "ka", "ki", "ke", "par", "pe", "koi", "kuch", "sab",
     "bahut", "bohot", "abhi", "ab", "phir", "lekin", "isliye", "kyunki",
-    "hoga", "hogi", "karo", "karo", "raha", "rahi", "rahe", "gaya", "gayi",
+    "hoga", "hogi", "karo", "raha", "rahi", "rahe", "gaya", "gayi",
     "agar", "jab", "tab", "fir", "sirf", "acha", "accha", "bilkul",
 })
+
+# Marathi vs Hindi (both Devanagari). ळ (U+0933) is effectively Marathi-only,
+# and Marathi uses function words/endings that Hindi does not. The markers are
+# matched as WHOLE DEVANAGARI TOKENS, never as substrings: `की` legitimately
+# occurs inside the Marathi word `चुकीची`, so substring counting misfires both
+# directions.
+_MARATHI_CHAR_RE = re.compile(r"[ळ]")
+_MARATHI_MARKERS = (
+    "आहे", "आहेत", "आहेस", "आणि", "मध्ये", "नाही", "साठी",
+    "झाले", "झाला", "झाली", "त्यांनी", "यांनी", "प्रमाणे", "करून",
+    "च्या", "होणार", "असल्याचा",
+)
+
+# Hindi-only function words, used to break the tie when a single Marathi marker
+# appears (a genuine Marathi sentence can carry exactly one).
+_HINDI_MARKERS = frozenset({
+    "है", "हैं", "और", "में", "के", "की", "को", "ने", "का", "यह", "वह",
+    "पर", "से", "लिए", "हुआ", "हुई", "किया", "बहुत", "नहीं", "था", "थी",
+    "थे",
+})
+
+# Devanagari word tokens. U+0964/U+0965 (danda, double danda) sit INSIDE the
+# U+0900-U+097F block, so they must be excluded explicitly: without that, a
+# sentence-final "आहे।" tokenises to "आहे।", misses the marker, and the text
+# falls through to the Hindi default. Same reason "." is not a token here.
+_DEVANAGARI_TOKEN_RE = re.compile(r"[\u0900-\u0963\u0966-\u097F]+")
 
 # Minimum script character ratio to declare a language from script presence
 _SCRIPT_RATIO_THRESHOLD = 0.05
@@ -59,6 +87,25 @@ def _is_hinglish(text: str) -> bool:
     return len(tokens & _HINGLISH_MARKERS) >= 3
 
 
+def _is_marathi(text: str) -> bool:
+    """True if Devanagari text carries Marathi-only evidence.
+
+    Token-based rather than substring-based: `की` legitimately occurs inside the
+    Marathi word `चुकीची`, so substring counting misfires in both directions.
+    """
+    if _MARATHI_CHAR_RE.search(text):
+        return True
+    tokens = set(_DEVANAGARI_TOKEN_RE.findall(text))
+    marathi_hits = len(tokens & set(_MARATHI_MARKERS))
+    if marathi_hits >= 2:
+        return True
+    if marathi_hits == 1:
+        # `कर` (= "tax" in Marathi, "do" in Hindi) and similar shared short
+        # words must not veto a single genuine Marathi marker on their own.
+        return len(tokens & _HINDI_MARKERS) < 2
+    return False
+
+
 def detect_language(text: str, hint: Optional[str] = None) -> str:
     """
     Detect the primary language of `text`.
@@ -66,6 +113,8 @@ def detect_language(text: str, hint: Optional[str] = None) -> str:
 
     `hint` is a pre-existing code (e.g. from RSS feed or Twitter API) that is
     trusted unless it is "und" or obviously wrong (e.g. "en" on Devanagari text).
+    Hindi and Marathi share Devanagari: Marathi-only markers are checked first,
+    then an explicit "hi"/"mr" hint, and only then does it default to Hindi.
     """
     if not text:
         return hint or "en"
@@ -86,8 +135,18 @@ def detect_language(text: str, hint: Optional[str] = None) -> str:
         if ratio > max_ratio and ratio >= _SCRIPT_RATIO_THRESHOLD:
             max_ratio = ratio
             best_lang = lang
-            
+
     if best_lang:
+        # Devanagari is shared by Hindi and Marathi, so "hi" here is ambiguous.
+        # Resolve it with Marathi-only evidence first, then an explicit hint,
+        # and only then default to Hindi.
+        if best_lang == "hi":
+            if _is_marathi(text):
+                return "mr"
+            if hint:
+                sub = hint.split("-")[0].lower()
+                if sub in ("hi", "mr"):
+                    return sub
         return best_lang
 
     # 2. Hinglish check (no Indian script, but Hindi romanisation markers present)

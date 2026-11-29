@@ -4,38 +4,36 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "netsentry"
-version = "1.0.0"
-description = "Early-warning system for misinformation in India: multilingual claim scoring, RAG fact-check retrieval, temporal virality and coordinated-amplification detection."
-readme = "README.MD"
+version = "0.1.0"
+description = "Temporal rumor and coordination detection experiments."
 requires-python = ">=3.11"
-license = { text = "MIT" }
-keywords = ["misinformation", "fact-checking", "nlp", "graph-ml", "fastapi", "india", "multilingual"]
-classifiers = [
-    "Programming Language :: Python :: 3",
-    "Framework :: FastAPI",
-    "Topic :: Scientific/Engineering :: Artificial Intelligence",
-    "License :: OSI Approved :: MIT License",
-]
 dependencies = [
-    "PyYAML>=6.0",
-    "torch>=2.2.0",
-    "torch-geometric>=2.5.0",
+	"PyYAML>=6.0",
+	"torch>=2.2.0",
+	"torch-geometric>=2.5.0",
 ]
-
-[project.urls]
-Repository = "https://github.com/Nitingupta0/Misinformation_Spread_India"
-Issues = "https://github.com/Nitingupta0/Misinformation_Spread_India/issues"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["api*", "actors*", "config*", "core*", "db*", "graph*", "ml*", "models*", "nlp*", "rag*", "sources*"]
 
 [tool.ruff]
-line-length = 120
 target-version = "py311"
-extend-exclude = [".venv", "node_modules", "data"]
+line-length = 100
 
 [tool.ruff.lint]
-# Correctness-first rule set: pyflakes + the pycodestyle error classes that
-# indicate real bugs. Style-only rules are intentionally not enforced.
-select = ["E4", "E7", "E9", "F"]
+# Deliberately wider than ruff's factory default: this app is a service that
+# ingests untrusted text and ships to a container, so bugbear (B), simplify
+# (SIM), flake8-bandit (S), comprehension (C4) and return (RET) rules earn
+# their place. Keep this list green — a rule nobody can pass is a rule nobody
+# reads.
+select = ["E4", "E7", "E9", "F", "W", "B", "C4", "RET", "SIM", "S", "RUF100"]
+ignore = [
+	"E402",  # module-import-not-at-top: deliberate sys.path bootstrap in entrypoints
+	"B008",  # function-call-in-default-argument: required by the FastAPI Depends()/Query() idioms
+	"S101",  # assert: pytest is built on it
+	"S104",  # hardcoded-bind-all-interfaces: the container must listen on 0.0.0.0
+	"S301",  # pickle: deserialises model artefacts this repo trained itself
+	"S310",  # urlopen-audit: every request targets a fixed localhost/service URL
+	"S311",  # non-crypto random: sampling/demo data only, never secrets or tokens
+	"S603",  # subprocess-without-shell: fixed argv, no interpolated user input
+]

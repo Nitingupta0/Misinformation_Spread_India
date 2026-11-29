@@ -1,20 +1,18 @@
 # Deployment Guide
 
-## Quick Start (Demo)
+## Quick Start (Local Compose Demo)
 ```bash
-# 1. Start Qdrant (Docker must be running)
-docker start qdrant
+# 1. Start Docker Desktop, then launch the full seeded demo stack
+docker compose up --build
 
-# 2. Copy env file and set API key
-copy .env.example .env
-# Edit .env: set API_MASTER_KEY=your-key
-
-# 3. Launch platform with demo data
-python run.py --seed-demo
-
-# 4. Open http://localhost:8000 (web app is served by the API)
-# Or run everything at once: docker compose up --build
+# 2. Open the API-served views
+# http://localhost:8001/
+# http://localhost:8001/evaluator
+# http://localhost:8001/monitoring
+# http://localhost:8001/docs
 ```
+
+`docker compose up` starts Qdrant, PostgreSQL, Redis, and the seeded FastAPI app. The host defaults to port `8001` to avoid colliding with another local service; use `APP_PORT=8000 docker compose up --build` on a clean host. It uses demo-only defaults; set `API_MASTER_KEY` and `POSTGRES_PASSWORD` in a local `.env` before any hosted deployment. Stop and remove the demo stack with `docker compose down -v`.
 
 ## Services Overview
 
@@ -23,22 +21,17 @@ python run.py --seed-demo
 | API server | `python run.py` | FastAPI backend on port 8000 |
 | API + pipeline | `python run.py --with-pipeline` | API + background RSS polling |
 | API + demo data | `python run.py --seed-demo` | Pre-seeds stories for demo |
-| Full stack | `docker compose up --build` | API + Qdrant + Postgres + Redis |
+| Monitoring dashboard | `http://localhost:8000/monitoring` | Vanilla HTML/JS monitoring view served by the API |
 | Ingester | `python -m rag.ingester` | One-shot fact-checker ingestion |
 | Backfill | `python -m rag.backfill` | Historical fact-checker backfill |
 | General news ingester | `python -m rag.general_ingester` | One-shot Tier 1/1.5/2 mainstream news ingestion |
 | Telegram monitor | `python sources/telegram_monitor.py` | Live Telegram edge recording |
 
 ## Prerequisites
-```bash
-pip install -r requirements.txt
-docker run -d --name qdrant -p 6333:6333 -v d:/Capstone/qdrant_data:/qdrant/storage qdrant/qdrant
 
-# Postgres and Redis — dedicated to THIS project. Do not reuse rag_postgres /
-# rag_redis (ports 5432/6379) — those belong to a different project.
-docker run -d --name fakenews-postgres -e POSTGRES_DB=fakenews -e POSTGRES_USER=fakenews -e POSTGRES_PASSWORD=fakenews_dev_pw -p 5433:5432 -v fakenews_pg_data:/var/lib/postgresql/data postgres:16-alpine
-docker run -d --name fakenews-redis -p 6380:6379 -v fakenews_redis_data:/data redis:alpine
-```
+- Docker Desktop with the Linux-container daemon running for the Compose demo.
+- Python 3.11+ only when running the app outside Compose: `pip install -r requirements.txt`.
+- Optional local `.env` values: `API_MASTER_KEY`, `POSTGRES_PASSWORD`, and external-service credentials. Never commit that file.
 
 ## Environment Variables
 See `.env.example` for all configurable values.
@@ -47,15 +40,15 @@ See `.env.example` for all configurable values.
 
 | Service | Required | Notes |
 |---|---|---|
-| Qdrant | Yes (for RAG) | `docker start qdrant`, port 6333 |
-| PostgreSQL | No | `docker start fakenews-postgres`, port 5433 (falls back to in-memory store if down) |
-| Redis | No | `docker start fakenews-redis`, port 6380 (falls back to no-cache, rate-limit fail-open) |
+| Qdrant | Yes (for RAG) | Compose service `qdrant`, internal port 6333 |
+| PostgreSQL | No | Compose service `postgres` (user `fakenews`), internal port 5432 (falls back to in-memory store if down) |
+| Redis | No | Compose service `redis`, internal port 6379 (falls back to no-cache, rate-limit fail-open) |
 | Neo4j | No (Phase 5+) | Graph edges buffered in memory/JSONL |
 
 ## Data Collection (Axis 1)
 
-### RAG Ingester (active)
-Windows scheduled task "FakeNews-Ingester" runs every 6h, polling each feed's
+### RAG Ingester (active, machine-local — not in repo)
+Windows scheduled task "FakeNews-Ingester" on the dev machine runs every 6h, polling each feed's
 latest window (~10-20 items/feed). This keeps the KB current but does NOT grow
 it meaningfully on its own — upserts are idempotent by URL hash, so re-polling
 the same "latest 10" only adds points when a source has genuinely published

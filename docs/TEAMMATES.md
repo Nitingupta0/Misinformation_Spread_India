@@ -1,5 +1,7 @@
 # Team Task Assignments
 
+> **Historical task sheet (June 2026):** Current implementation status is in `docs/progress.md`. The supported frontend is the API-served vanilla `web/` implementation; the classifier training path now exists but still needs the labelled dataset/artifact.
+
 ## Project: India Fake News Detection Platform
 **Deadline:** End of July 2026
 **Eval:** Report + Presentation + Live Demo + Viva
@@ -8,8 +10,8 @@
 
 ## Current State (as of June 22, 2026)
 
-- Phases 1–4 complete (config, NLP, RAG, DB, API, dashboard, 71 tests passing)
-- Qdrant running with **1,600+ fact-check articles** (backfill in progress → targeting 30K+)
+- Phases 1–4 complete (config, NLP, RAG, DB, API, dashboard, 71 tests passing; superseded — current: 473)
+- Qdrant running with **~22,962 fact-check vectors** as of 2026-10-16 (originally "1,600+"; backfill ongoing → targeting 30K+)
 - FastAPI backend with `/v1/check` (live claim verification) and `/v1/stories/top`
 - Streamlit dashboard with evaluator mode
 - **No trained ML classifier yet** — content scoring falls back to weak heuristic when RAG has no match
@@ -164,8 +166,8 @@ docker run -d --name qdrant -p 6333:6333 qdrant/qdrant
 # 5. Run platform with demo data
 python run.py --seed-demo
 
-# 6. Open dashboard (separate terminal)
-streamlit run dashboard/streamlit_app.py
+# 6. Open the monitoring dashboard in a browser
+# http://localhost:8000/monitoring
 ```
 
 ---

@@ -8,6 +8,8 @@ All backends mocked — no network, no Postgres, no Redis.
 from __future__ import annotations
 
 
+import hashlib
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -98,6 +100,62 @@ class TestPublicSerializer:
         assert d["virality_score"] == 0.71
         assert d["cib_detected"] is True
         assert d["actor_cluster_id"] == "cluster-1"
+
+
+class TestCheckSubmittedIdentity:
+    """NEW-1 regression: POST /v1/check must describe the CALLER's own text.
+
+    The pipeline reuses an already-scored cluster when a submission is a near
+    match (``pipeline.CHECK_MATCH_SIMILARITY_THRESHOLD``), so the detector's
+    ``result.cluster_id`` / ``result.headline`` can belong to a *different*
+    caller's anchor item. The response must carry the submitted text's own id
+    and headline and expose the reused cluster separately.
+    """
+
+    def test_headline_and_id_describe_submitted_text(self, client, monkeypatch):
+        anchor = make_result(label="UNVERIFIED", final_score=0.5)
+        # the anchor came from an EARLIER caller: different id and headline
+        assert anchor.cluster_id == "abc123def4567890"
+        assert anchor.headline == "Test headline"
+
+        async def fake_process_item(item):
+            return anchor
+
+        monkeypatch.setattr("pipeline.process_item", fake_process_item)
+
+        text = "Heavy monsoon rains forced the Chennai metro to suspend services today"
+        resp = client.post("/v1/check", json={"text": text}, headers=HEADERS)
+
+        assert resp.status_code == 200
+        body = resp.json()
+        expected_id = hashlib.sha256(f"check:{text}".encode()).hexdigest()[:16]
+        assert body["id"] == expected_id
+        assert body["headline"] == text
+        # the reused cluster is still reported, but separately from the id
+        assert body["cluster_id"] == "abc123def4567890"
+
+
+class TestDegenerateInputRejected:
+    """C-1/M-5 regression: unverifiable input yields no verdict and no citation.
+
+    Degenerate submissions used to score FAKE at confidence 0.7 while citing an
+    unrelated fact-check; they must now be rejected before scoring (audit C-1),
+    and control characters must never reach persistence (audit M-5).
+    """
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "a" * 5000,
+            chr(0x1F6A8) * 12,
+            (chr(0x0939) + chr(0x0948)) * 300,
+            "A" * 20 + chr(0) + "B" * 20,
+        ],
+    )
+    def test_degenerate_input_never_fake(self, client, text):
+        resp = client.post("/v1/check", json={"text": text}, headers=HEADERS)
+        assert resp.status_code == 422
+        assert "INSUFFICIENT_INPUT" in resp.text
 
     def test_source_gate_debug_text_stripped(self):
         r = make_result(explanation="Score 0.75. [SOURCE GATE: high-risk topic, no Tier 1 confirmation; FAKE label withheld pending verification.]")
@@ -212,6 +270,36 @@ class TestCheck:
         )
         assert resp.status_code == 200
         assert resp.json()["coverage_warning"] is not None
+
+    def test_check_tamil_claim_gets_coverage_warning(self, client):
+        resp = client.post(
+            "/v1/check",
+            json={
+                "text": "கொரோனா தடுப்பூசி கருவுறுதலைத் தடுக்கிறது என்று வைரல் பதிவு கூறுகிறது"
+            },
+            headers=HEADERS,
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["language"] == "ta"
+        assert body["coverage_warning"] is not None
+
+    def test_check_marathi_claim_detected_as_marathi(self, client):
+        resp = client.post(
+            "/v1/check",
+            json={
+                "text": (
+                    "मुंबईत उद्यापासून संपूर्ण लॉकडाउन लागू होणार असल्याचा दावा "
+                    "सोशल मीडियावर व्हायरल होत आहे."
+                ),
+                "lang": "mr",
+            },
+            headers=HEADERS,
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["language"] == "mr"
+        assert body["coverage_warning"] is not None
 
 
 # ---------------------------------------------------------------------------

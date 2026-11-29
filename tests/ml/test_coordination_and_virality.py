@@ -53,6 +53,39 @@ def test_detect_coordination_returns_connected_clusters() -> None:
     assert clusters[0]["members"] == ["u1", "u2"]
 
 
+def test_detect_coordination_supports_weighted_louvain() -> None:
+    traces = {
+        "u1": {"hashtags": {"a": 1}, "domains": {"one": 1}},
+        "u2": {
+            "hashtags": {"a": 1},
+            "domains": {"one": 1},
+            "active_hours": {"bridge": 1},
+        },
+        "u3": {
+            "hashtags": {"b": 1},
+            "domains": {"two": 1},
+            "active_hours": {"bridge": 1},
+        },
+        "u4": {"hashtags": {"b": 1}, "domains": {"two": 1}},
+    }
+
+    clusters = detect_coordination(
+        traces,
+        min_similarity=0.1,
+        method="louvain",
+    )
+
+    assert [cluster["members"] for cluster in clusters] == [
+        ["u1", "u2"],
+        ["u3", "u4"],
+    ]
+
+
+def test_detect_coordination_rejects_unknown_method() -> None:
+    with pytest.raises(ValueError, match="method"):
+        detect_coordination({}, method="unknown")
+
+
 def test_compute_thresholds_are_per_event() -> None:
     threads = [
         {"thread_id": "a-low", "event": "a", "stats": {"reaction_count": 1}},

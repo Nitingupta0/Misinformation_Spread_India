@@ -14,8 +14,9 @@ from config.settings import (
     TIER0_REAL_CEILING,
 )
 from core.deduplicator import StoryCluster, deduplicate
-from models.detector import FakeNewsDetector, apply_source_gate, DetectionResult
+from models.detector import FakeNewsDetector, SourceScorer, apply_source_gate, DetectionResult
 from nlp.language_detector import annotate_language, detect_language
+import pipeline as pipeline_module
 from pipeline import process_item, process_batch
 from tests.conftest import make_item
 
@@ -23,6 +24,53 @@ from tests.conftest import make_item
 # ---------------------------------------------------------------------------
 # Language detection
 # ---------------------------------------------------------------------------
+
+class TestSourceDeduplication:
+    """NEW-2 regression: re-submitting the same claim must not change scores.
+
+    Every /v1/check call appends the caller's own Tier-3 submission to the
+    cluster, so without de-duplication a repeated claim would shift its own
+    source/cross scores and bloat the sources list (audit NEW-2).
+    """
+
+    def test_repeated_user_submissions_do_not_change_source_score(self):
+        anchor = make_item(
+            source_key="the_hindu",
+            source_name="The Hindu",
+            source_credibility=0.92,
+            source_tier=1,
+        )
+
+        def submission():
+            return make_item(
+                source_key="unverified_twitter",
+                source_name="User submission",
+                source_credibility=0.30,
+                source_tier=3,
+            )
+
+        once_score, _ = SourceScorer().score(
+            StoryCluster(cluster_id="c1", items=[anchor, submission()])
+        )
+        many_score, _ = SourceScorer().score(
+            StoryCluster(cluster_id="c1", items=[anchor] + [submission() for _ in range(56)])
+        )
+        assert once_score == pytest.approx(many_score)
+
+    def test_source_breakdown_has_no_duplicate_entries(self):
+        items = [
+            make_item(
+                source_key="unverified_twitter",
+                source_name="User submission",
+                source_credibility=0.30,
+                source_tier=3,
+            )
+            for _ in range(20)
+        ]
+        _, breakdown = SourceScorer().score(StoryCluster(cluster_id="c", items=items))
+        pairs = [(entry["source"], entry["tier"]) for entry in breakdown]
+        assert len(pairs) == len(set(pairs)) == 1
+
 
 class TestLanguageDetector:
     def test_devanagari_detected_as_hindi(self):
@@ -233,6 +281,16 @@ class TestSourceGate:
 # ---------------------------------------------------------------------------
 
 class TestPipeline:
+    @pytest.mark.asyncio
+    async def test_cluster_matching_skips_embedding_when_rag_disabled(self, monkeypatch, sample_item):
+        monkeypatch.setattr(pipeline_module, "RAG_ENABLED", False)
+
+        async def should_not_embed(text):
+            raise AssertionError("embedding should be skipped when RAG is disabled")
+
+        monkeypatch.setattr(pipeline_module, "embed_single", should_not_embed)
+        assert await pipeline_module._find_matching_cluster(sample_item) is None
+
     @pytest.mark.asyncio
     async def test_process_item_returns_result(self, sample_item):
         result = await process_item(sample_item)

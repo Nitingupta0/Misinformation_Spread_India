@@ -10,7 +10,7 @@ from _bootstrap import bootstrap_src
 
 bootstrap_src()
 
-from ml.data.loader import load_pheme_rnr  # noqa: E402
+from ml.data.loader import load_pheme_rnr
 
 
 def parse_args() -> argparse.Namespace:
