@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 import pytest
 
 try:
-    import torch
     from ml.data.temporal_adapter import build_temporal_data
     from ml.temporal.heads import MultiTaskHead
     from ml.temporal.tgn import TGNEncoder

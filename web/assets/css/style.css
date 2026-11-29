@@ -2,7 +2,7 @@
         .grid-cell-border {
             border-right-width: 1.5px;
             border-bottom-width: 1.5px;
-            border-color: theme('colors.primary');
+            border-color: #000000;
         }
         @media (max-width: 1023px) {
             .lg\:no-border-r {
@@ -14,8 +14,8 @@
             transition: background-color 0s, color 0s;
         }
         .list-row:hover {
-            background-color: theme('colors.primary');
-            color: theme('colors.on-primary');
+            background-color: #000000;
+            color: #ffffff;
         }
         .list-row:hover .list-row-indicator {
             transform: scale(1);

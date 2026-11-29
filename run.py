@@ -16,7 +16,6 @@ import argparse
 import asyncio
 import logging
 import os
-import sys
 from datetime import datetime, timezone
 
 from dotenv import load_dotenv
@@ -172,20 +171,24 @@ def main():
             if args.seed_demo:
                 await seed_demo_stories()
 
+            pipeline_task = None
             if args.with_pipeline:
                 from pipeline import run_pipeline
                 pipeline_task = asyncio.create_task(run_pipeline())
                 logger.info("Background pipeline started")
 
-            yield
+            try:
+                yield
+            finally:
+                if pipeline_task is not None:
+                    pipeline_task.cancel()
 
     app.router.lifespan_context = extended_lifespan
 
-    print(f"\n  India Fake News Detection Platform")
-    print(f"  API:       http://localhost:{args.port}")
-    print(f"  Docs:      http://localhost:{args.port}/docs")
-    print(f"  Dashboard: streamlit run dashboard/streamlit_app.py")
-    print(f"  API Key:   {os.environ.get('API_MASTER_KEY', 'not set')}")
+    print("\n  NetSentry - India Fake News Detection Platform")
+    print(f"  Web app:    http://localhost:{args.port}/")
+    print(f"  Monitoring: http://localhost:{args.port}/monitoring")
+    print(f"  API docs:   http://localhost:{args.port}/docs")
     print()
 
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")

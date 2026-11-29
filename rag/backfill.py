@@ -22,7 +22,6 @@ import argparse
 import asyncio
 import json
 import logging
-import os
 import re
 import sys
 from datetime import datetime, timezone
@@ -35,11 +34,9 @@ from sentence_transformers import SentenceTransformer
 from qdrant_client import AsyncQdrantClient
 
 from rag.ingester import (
-    COLLECTION_NAME,
     EMBEDDING_MODEL,
     LANG_COVERAGE,
     QDRANT_URL,
-    VECTOR_SIZE,
     FactCheckItem,
     _item_id,
     ensure_collection,

@@ -1,7 +1,10 @@
 """Adapter to convert temporal graphs into PyG TemporalData."""
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from torch_geometric.data import TemporalData
 
 NODE_FEATURES = [
     "is_user",

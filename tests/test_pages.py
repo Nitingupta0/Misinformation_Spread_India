@@ -39,3 +39,18 @@ class TestStaticPages:
     def test_unknown_page_404(self):
         resp = client.get("/definitely-not-a-page")
         assert resp.status_code == 404
+
+class TestSelfContainedFrontend:
+    """The UI must work offline: no runtime Tailwind/JS CDN dependency."""
+
+    def test_pages_do_not_use_runtime_cdn_scripts(self):
+        for path, _ in PAGES:
+            html = client.get(path).text
+            assert "cdn.tailwindcss.com" not in html, path
+            assert "cdn.jsdelivr.net" not in html, path
+
+    def test_built_assets_are_served(self):
+        for asset in ("/assets/css/tailwind.css", "/assets/css/style.css", "/assets/js/vendor/anime.min.js"):
+            resp = client.get(asset)
+            assert resp.status_code == 200, asset
+            assert resp.content, asset

@@ -17,7 +17,7 @@ LOGGER = logging.getLogger(__name__)
 
 DEFAULT_CACHE_PATH = Path("data/processed/pheme_cache.pkl")
 DEFAULT_OUTPUT_PATH = Path("data/processed/baseline_metrics.json")
-DEFAULT_CONFIG_PATH = Path("configs/default.yaml")
+DEFAULT_CONFIG_PATH = Path("config/ml_default.yaml")
 DEFAULT_TIME_WINDOWS = [30, 60, 120]
 DEFAULT_COUNT_WINDOWS = [10, 25, 50]
 
@@ -232,7 +232,7 @@ def _fit_mean_regressor(examples: Iterable[dict]) -> float:
 def _euclidean_distance(left: list[float], right: list[float]) -> float:
     if len(left) != len(right):
         raise ValueError("Feature vector length mismatch")
-    return math.sqrt(sum((l - r) ** 2 for l, r in zip(left, right)))
+    return math.sqrt(sum((a - b) ** 2 for a, b in zip(left, right)))
 
 
 def _summarize_results(results: Iterable[dict]) -> list[dict]:

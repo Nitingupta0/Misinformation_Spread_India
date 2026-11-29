@@ -16,7 +16,7 @@ are not fact-checkers — weight them as Tier 2 accordingly.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 

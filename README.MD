@@ -1,176 +1,183 @@
-# NetSentry — India Fake News Detection Platform
+<div align="center">
 
-A unified early-warning system for misinformation cascades, combining temporal graph-based virality forecasting, coordinated amplification detection, and an India-focused production pipeline with multilingual claim scoring, RAG-backed fact-checking, and a unified monitoring dashboard.
+# NetSentry
 
-## Project Status
+### Early-warning system for misinformation in India
 
-The codebase is fully unified. The legacy research pipeline (`src/netsentry`) has been merged into the production platform and deleted. All code now lives in the project root.
+Multilingual claim verification · RAG-backed fact-check retrieval · temporal virality signals · coordinated-amplification detection
 
-- **Test suite:** 311 passed, 0 failed
-- **Runtime:** API server, vanilla HTML/JS frontend, and ML training entrypoints all validated
-- **API fields:** `tgnn_score`, `virality_score`, `cib_detected` are populated in live responses
-- **Deep analysis:** see `docs/report_deepseek.md` for a full component-by-component review and recommended next steps
+[![CI](https://github.com/Nitingupta0/Misinformation_Spread_India/actions/workflows/ci.yml/badge.svg)](https://github.com/Nitingupta0/Misinformation_Spread_India/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-320%20passing-brightgreen)
+![Languages](https://img.shields.io/badge/languages-9%20Indian%20languages-orange)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
-## What This System Does
+<img src="docs/assets/home.png" alt="NetSentry claim checker" width="860">
 
-### Research Pipeline
-- Early virality forecasting from temporal diffusion graphs
-- Coordinated amplification detection from user-behavior similarity graphs
-- LOEO-style evaluation on PHEME with early-window truncation
-- Baseline metrics produced; temporal GNN upgrade path defined
+</div>
 
-### Production Platform
-- FastAPI backend with `/v1/check` (live claim verification), `/v1/stories/top`, and `/v1/stats`
-- Vanilla HTML/JS frontend (`/` landing page, `/evaluator` debug view, `/monitoring` dashboard) served directly by the API
-- Multilingual claim ingestion and content scoring (English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, code-mixed)
-- RAG-backed retrieval using 1,600+ fact-check articles from Indian fact-checkers
-- Demo-mode startup for offline evaluation
+---
 
-## Repository Layout
+## Why this exists
 
-```text
-.
-├── README.MD              ← this file
-├── pyproject.toml
-├── requirements.txt
-├── run.py                 ← main entry point (FastAPI + optional pipeline)
-├── pipeline.py            ← scoring pipeline orchestrator
-├── pytest.ini
-├── .env.example
-│
-├── api/                   ← FastAPI routes, middleware, serializers
-├── actors/                ← coordination detection (clusters, traces)
-├── alerts/                ← alert infrastructure (placeholder)
-├── config/                ← settings (env vars) + source registry
-├── core/                  ← deduplication logic
-├── db/                    ← Postgres store, Redis cache, models
-├── graph/                 ← temporal graph builder + adapters
-├── ml/                    ← ML research code (temporal GNN, baseline, data, eval)
-│   ├── adapters.py
-│   ├── data/              ← PHEME loader, features, truncation, datasets
-│   ├── eval/              ← LOEO splits, metrics, virality, targets
-│   └── temporal/          ← TGN encoder, heads, baseline trainer, inference
-├── models/                ← detection engine (FakeNewsDetector, scorers)
-├── nlp/                   ← language detection, multilingual embeddings
-├── rag/                   ← RAG scorer, knowledge base, ingester, backfill
-├── scripts/               ← CLI entry points (cache, training, coordination)
-├── sources/               ← data source monitors (Twitter, Telegram, RSS)
-├── tests/                 ← full pytest suite (311 tests)
-│   ├── blackbox/          ← API boundary tests
-│   ├── integration/       ← orchestration + batch tests
-│   ├── ml/                ← ML module tests
-│   ├── nlp/               ← NLP module tests
-│   ├── rag/               ← RAG module tests
-│   └── smoke/             ← environment + health tests
-├── data/                  ← datasets, cache, metrics (gitignored)
-├── web/                   ← vanilla HTML/JS static frontend assets
-└── docs/                  ← research docs, reports, planning artifacts
-    ├── AGENTS.md          ← agent instructions
-    ├── approach.md        ← research design & system approach
-    ├── PLAN.md            ← completed master merge plan
-    ├── progress.md        ← progress tracker
-    ├── deployment.md      ← deployment & services guide
-    ├── report_deepseek.md ← deep analysis report & next steps
-    ├── project.md         ← original project instructions
-    ├── run.md             ← detailed execution guide
-    ├── TEAMMATES.md       ← team task assignments
-    └── design/            ← HTML exports of design layouts
+India's information ecosystem is multilingual, mostly mobile and largely closed (WhatsApp forwards, regional-language media). Most fact-checking tooling is English-first, scores each post in isolation, and can't say *how sure it is*. NetSentry is built around three ideas:
+
+1. **Fuse independent signals** instead of trusting one model: content (RAG against published fact-checks), source credibility, cross-source disagreement, and how the story is spreading.
+2. **Be honest about uncertainty.** Verdicts in languages with thin fact-checker coverage (Tamil, Marathi, Gujarati, Punjabi) carry reduced confidence and an explicit `coverage_warning`; high-risk breaking stories without a trusted-outlet confirmation are withheld as `UNVERIFIED` rather than guessed.
+3. **Always answer.** Postgres, Redis, Qdrant, the LLM and even the embedding model are optional – every one falls back to a safe path so the system stays usable in a demo, a classroom or a degraded production.
+
+## Screenshots
+
+| Verdict with plain-language explanation | Monitoring dashboard (live flagged stories) |
+|---|---|
+| <img src="docs/assets/verdict.png" alt="Verdict view"> | <img src="docs/assets/monitoring.png" alt="Monitoring dashboard"> |
+
+<details>
+<summary>Evaluator / system diagnostics view</summary>
+
+<img src="docs/assets/evaluator.png" alt="Evaluator view" width="860">
+</details>
+
+## Quick start
+
+**Fastest – one command, whole stack (API, Qdrant, Postgres, Redis):**
+
+```bash
+docker compose up --build
+# → http://localhost:8000        web app
+# → http://localhost:8000/docs   interactive API docs
 ```
 
-## Setup
+**Local, no external services needed:**
 
-Requires Python 3.11 or newer.
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
+```bash
+python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+python run.py --seed-demo                            # or: make demo
 ```
 
-For the temporal GNN path, also install PyTorch and PyG:
+Open <http://localhost:8000>. With no database, Redis or Qdrant running the API starts in *degraded* mode (in-memory store, no cache) and is fully usable. The first request downloads the multilingual embedding model (~120 MB); if it can't be fetched, scoring falls back to the heuristic path and says so.
 
-```powershell
-pip install torch --index-url https://download.pytorch.org/whl/cu121
-pip install torch-geometric torch-scatter torch-sparse -f https://data.pyg.org/whl/torch-2.x.x+cu121.html
+### Try the API
+
+`run.py` uses the development key `demo-key-2026` unless you set `API_MASTER_KEY`.
+
+```bash
+curl -s -X POST http://localhost:8000/v1/check \
+  -H "X-API-Key: demo-key-2026" -H "Content-Type: application/json" \
+  -d '{"text": "BREAKING!!! Free laptops for ALL students, share before they delete this!!!"}'
 ```
 
-## Data
+```jsonc
+{
+  "label": "FAKE",                    // FAKE | REAL | UNVERIFIED
+  "confidence": 0.208,
+  "language": "en",
+  "coverage_warning": null,           // set for weak-coverage languages
+  "explanation": "We didn't find a fact-check that names this exact claim, but the way it's written and spreading matches patterns we usually see in false claims…",
+  "sources": [{ "name": "User submission", "tier": 3 }],
+  "tgnn_score": 0.352,                // temporal-risk heuristic (see Known limitations)
+  "cib_detected": false
+}
+```
 
-Place the PHEME archive contents under:
+| Endpoint | Purpose |
+|---|---|
+| `POST /v1/check` | Verify a claim on demand (language auto-detected) |
+| `GET /v1/stories/top` | Highest-risk recent stories |
+| `GET /v1/stories/{id}` | One verdict |
+| `GET /v1/stats` | Knowledge-base and feed statistics |
+| `GET /v1/health` | Unauthenticated liveness + dependency status |
+
+> ⚠️ The development key and the web UI's built-in key are for local demos. Set a real `API_MASTER_KEY` (and issue per-client keys via the database) before exposing the API publicly.
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph Ingest
+        RSS["33 sources · 4 credibility tiers<br/>fact-checkers · mainstream · regional · social"] --> DEDUP["Embedding-based dedup"]
+        DEDUP --> LANG["Language ID<br/>(en hi bn ta te mr gu pa + code-mixed)"]
+    end
+    LANG --> DET
+    subgraph DET["FakeNewsDetector"]
+        C["Content<br/>RAG → LLM → heuristic"]
+        T["Temporal risk<br/>graph features"]
+        S["Source credibility"]
+        X["Cross-source<br/>disagreement"]
+    end
+    C & T & S & X --> FUSE["Fusion<br/>0.35·C + 0.20·T + 0.30·S + 0.15·X"]
+    FUSE --> RULES["Tier-0 fact-checker override<br/>→ high-risk source gate<br/>→ coverage-adjusted confidence"]
+    RULES --> VERDICT["FAKE · REAL · UNVERIFIED<br/>+ explanation + coverage_warning"]
+    LANG --> CIB["Coordination detection<br/>(behavioural-trace clustering)"] --> FUSE
+    VERDICT --> API["FastAPI /v1"] --> UI["Web app · Monitoring · Evaluator"]
+```
+
+- **Content** – multilingual MiniLM embeddings query a Qdrant knowledge base of published fact-checks; mid-similarity matches can optionally be arbitrated by an LLM (Groq).
+- **Source tiers** – Tier 0 fact-checkers (AltNews, BOOM, Factly, Vishvas News…) can hard-override a verdict; PIB Fact Check is deliberately signal-only since it is government-run.
+- **Source gate** – electoral, communal, security, health, financial and disaster stories need a Tier 1 outlet before a `FAKE`/`REAL` call is made.
+- **Coordination (CIB)** – per-account behavioural traces (shared domains, hashtags, active hours, retweets) are clustered by cosine similarity to flag amplification rings.
+- **Research layer** – leave-one-event-out evaluation on PHEME with early-window truncation, a centroid baseline and a TGN-style temporal encoder (`ml/`).
+
+Design details: [`docs/approach.md`](docs/approach.md) · deployment: [`docs/deployment.md`](docs/deployment.md) · execution guide: [`docs/run.md`](docs/run.md).
+
+## Repository layout
 
 ```text
-data/pheme/pheme-rnr-dataset/
+api/        FastAPI app, routes, auth / rate-limit / audit middleware, public serializers
+models/     FakeNewsDetector: score fusion, overrides, source gate
+rag/        Knowledge base, scorer, fact-checker ingesters and backfill
+nlp/        Language detection, multilingual embeddings
+sources/    RSS fetcher, Twitter/X and Telegram monitors
+actors/     Coordination detection (traces → similarity → clusters)
+graph/      Temporal interaction graph builder
+ml/         PHEME loader, LOEO eval, baseline and TGN training, inference
+db/         Postgres store, Redis cache, models
+config/     Settings (env-driven) and the source registry
+web/        Static frontend (prebuilt Tailwind; no CDN at runtime)
+scripts/    CLI entry points: build_cache, train_baseline, train_tgn, run_coordination
+tests/      320 tests: unit, integration, blackbox, smoke, quality
+docs/       Research notes, plan, progress log, deployment guide
 ```
 
-The loader also accepts `data/pheme` and auto-detects the nested `pheme-rnr-dataset` folder. Raw data, archives, cache files, and generated metrics are ignored by Git.
+## Development
 
-Build or verify the local cache:
-
-```powershell
-python scripts\build_cache.py --dry-run
-python scripts\build_cache.py
+```bash
+make test     # full suite (no external services required)
+make lint     # ruff
+make css      # rebuild web/assets/css/tailwind.css after editing the UI
+make help     # everything else
 ```
 
-Default cache output: `data/processed/pheme_cache.pkl`
+Research workflow (needs the [PHEME](https://figshare.com/articles/dataset/PHEME_dataset_of_rumours_and_non-rumours/4010619) archive under `data/pheme/`):
 
-## Common Commands
-
-Run the test suite:
-
-```powershell
-python -m pytest tests/ -q
+```bash
+python scripts/build_cache.py            # cache threads
+python scripts/train_baseline.py         # LOEO baseline → data/processed/baseline_metrics.json
+python scripts/train_tgn.py              # TGN encoder (needs torch + torch-geometric)
+python scripts/run_coordination.py       # coordination clusters
 ```
 
-Start the API server with demo data:
+Evaluation protocol: leave-one-event-out; early windows of 30/60/120 minutes and 10/25/50 interactions; per-event tertile virality labels; Macro-F1, accuracy, expected calibration error and time-to-peak MAE.
 
-```powershell
-python run.py --seed-demo
-```
+Contributions are welcome – see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-The vanilla frontend is served at `http://localhost:8000/`.
-- `/` - Landing page
-- `/monitoring` - System dashboard
-- `/evaluator` - Debug view
-OpenAPI docs are available at `/docs`.
+## Known limitations
 
-Run baseline training:
+We'd rather you read these here than discover them:
 
-```powershell
-python scripts\train_baseline.py
-```
+- **Temporal scores are heuristic.** `tgnn_score` / `virality_score` come from deterministic graph features (`ml/temporal/inference.py`), not the trained TGN; the UI labels the signal "Temporal Risk". The TGN/baseline are research code, not yet wired into live scoring.
+- **No trained content classifier yet.** When RAG finds nothing, content scoring falls back to a caps/exclamation heuristic. Expect weak results on claims with no fact-check coverage.
+- **RAG verdicts use keyword heuristics** at ingest time; a better extractor is planned.
+- **Data-source blind spots.** WhatsApp has no public API, X/Twitter's API is paid, and the Telegram monitor is built but not live.
+- **Dashboard placeholders.** Some tiles on the monitoring page (e.g. per-tier volumes) are illustrative design values, not live metrics.
+- **Weak-language honesty.** Tamil, Marathi, Gujarati and Punjabi verdicts are intentionally down-weighted and flagged.
 
-Run TGN training scaffold:
+## Team
 
-```powershell
-python scripts\train_tgn.py
-```
+Built by [Nitin Gupta](https://github.com/Nitingupta0) and [Arpan Goyal](https://github.com/NobleChicken97) as a capstone project at Thapar Institute of Engineering and Technology.
 
-## Evaluation Protocol
+## License
 
-- Dataset split: leave-one-event-out (LOEO) on PHEME
-- Early windows: 30, 60, and 120 minutes; 10, 25, and 50 interactions
-- Virality labels: per-event tertiles to reduce event-level class imbalance
-- Classification metrics: Macro-F1, accuracy, expected calibration error
-- Regression metric: time-to-peak MAE
-
-## Known Limitations
-
-Documented design decisions and current gaps (full analysis in `docs/report_deepseek.md`):
-
-- **Live temporal scores are heuristic** — the `tgnn_score`/`virality_score` fields come from deterministic graph features (`ml/temporal/inference.py`), not the trained TGN. The research TGN/baseline training paths exist but are not wired into live scoring. The dashboard therefore labels this signal "Temporal Risk" (B-1b honesty decision) rather than "TGNN Score".
-- **No trained content classifier yet** — `ContentScorer` falls back to a caps/exclamation heuristic when RAG has no signal.
-- **RAG verdicts** are extracted with keyword heuristics at ingest time; a more accurate extractor is a planned improvement.
-- **Data-source blind spots** — WhatsApp has no public API, Twitter/X API is paid, and Telegram is blocked in India (monitors are built but not live).
-- **Weak-language honesty** — verdicts in Tamil, Marathi, Gujarati, and Punjabi carry reduced confidence and a public `coverage_warning`; they are never presented as falsely confident.
-
-## Agent Workflow
-
-Before each iteration, read:
-
-- `docs/AGENTS.md`
-- `.github/copilot-instructions.md`
-- `docs/approach.md`
-- `docs/progress.md`
-
-The required flow is command analysis, context pass, planning, tests first, implementation, verification, and progress logging.
+[MIT](LICENSE)

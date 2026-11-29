@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import logging
 import re
-import unicodedata
 from typing import Optional
 
 from config.settings import LANG_COVERAGE_MAP

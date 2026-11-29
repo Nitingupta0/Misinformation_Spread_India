@@ -17,7 +17,7 @@ Rules enforced here (never bypass):
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, asdict
 from typing import Optional
 
 from models.detector import DetectionResult

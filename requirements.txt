@@ -35,10 +35,6 @@ alembic>=1.13
 # Cache / rate limiting
 redis>=5.0
 
-# Dashboard (Phase 4 eval)
-streamlit>=1.35
-plotly>=5.22
-
 # Testing
 pytest>=8.0
 pytest-asyncio>=0.23

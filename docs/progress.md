@@ -7,6 +7,17 @@
 
 ---
 
+## Project polish & packaging pass (2026-11-29)
+
+- **Frontend is now self-contained:** replaced the runtime Tailwind CDN script and anime.js CDN with a prebuilt `web/assets/css/tailwind.css` (built from `tailwind.config.js` + `web/assets/js/tailwind-config.js`, `npm run build:css`) and a vendored `anime.min.js`. Pages work offline; guard tests added in `tests/test_pages.py`. Fixed `theme()` calls in `style.css` that never resolved as plain CSS.
+- **Fixed broken CLI scripts:** `scripts/build_cache.py`, `run_coordination.py` and `train_tgn.py` still imported the deleted legacy `netsentry.*` package; `train_baseline.py` resolved the wrong repo root and a non-existent `configs/default.yaml` (now `config/ml_default.yaml`). New `tests/test_scripts.py`.
+- **Bug fixes:** undefined `NewsItem` / `TemporalData` annotations, unreferenced background pipeline task in `run.py` (now held and cancelled on shutdown), stale Streamlit banner, 40+ unused imports.
+- **Tooling:** `Dockerfile`, `docker-compose.yml` (API + Qdrant + Postgres + Redis), `Makefile`, ruff config (correctness rules), CI jobs for lint / frontend build freshness / docker build, Dependabot, PR + issue templates, `LICENSE` (MIT), `CONTRIBUTING.md`.
+- **Docs:** README rewritten (screenshots, architecture diagram, quick start, honest limitations); removed stale Streamlit instructions from `docs/run.md` and `docs/deployment.md`; dropped unused `streamlit`/`plotly` from `requirements.txt`.
+- Validation: `python -m pytest tests/ -q` -> **320 passed**; `ruff check .` clean.
+
+---
+
 ## Extensive Testing & Project Cleanup (2026-08-18)
 
 - **Comprehensive Testing Suite:** Analyzed the entire project and wrote extensive tests covering all components. 

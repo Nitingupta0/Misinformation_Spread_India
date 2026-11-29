@@ -7,8 +7,6 @@ All backends mocked — no network, no Postgres, no Redis.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient

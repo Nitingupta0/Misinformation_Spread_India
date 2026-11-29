@@ -24,9 +24,12 @@ import logging
 import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Optional, Any
+from typing import TYPE_CHECKING, Any, Optional
 
 import aiohttp
+
+if TYPE_CHECKING:
+    from sources.fetcher import NewsItem
 
 logger = logging.getLogger(__name__)
 

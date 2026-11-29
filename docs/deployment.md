@@ -12,8 +12,8 @@ copy .env.example .env
 # 3. Launch platform with demo data
 python run.py --seed-demo
 
-# 4. Open dashboard (separate terminal)
-streamlit run dashboard/streamlit_app.py
+# 4. Open http://localhost:8000 (web app is served by the API)
+# Or run everything at once: docker compose up --build
 ```
 
 ## Services Overview
@@ -23,7 +23,7 @@ streamlit run dashboard/streamlit_app.py
 | API server | `python run.py` | FastAPI backend on port 8000 |
 | API + pipeline | `python run.py --with-pipeline` | API + background RSS polling |
 | API + demo data | `python run.py --seed-demo` | Pre-seeds stories for demo |
-| Dashboard | `streamlit run dashboard/streamlit_app.py` | Streamlit eval UI |
+| Full stack | `docker compose up --build` | API + Qdrant + Postgres + Redis |
 | Ingester | `python -m rag.ingester` | One-shot fact-checker ingestion |
 | Backfill | `python -m rag.backfill` | Historical fact-checker backfill |
 | General news ingester | `python -m rag.general_ingester` | One-shot Tier 1/1.5/2 mainstream news ingestion |

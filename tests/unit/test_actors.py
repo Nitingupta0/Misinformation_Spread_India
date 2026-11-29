@@ -2,7 +2,6 @@
 Unit tests for actors module — coordination detection (cluster, traces, detector, adapters).
 """
 
-import pytest
 from actors import cluster as actor_cluster
 from actors import traces as actor_traces
 from actors import detector as actor_detector

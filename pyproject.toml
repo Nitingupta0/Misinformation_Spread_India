@@ -4,14 +4,38 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "netsentry"
-version = "0.1.0"
-description = "Temporal rumor and coordination detection experiments."
+version = "1.0.0"
+description = "Early-warning system for misinformation in India: multilingual claim scoring, RAG fact-check retrieval, temporal virality and coordinated-amplification detection."
+readme = "README.MD"
 requires-python = ">=3.11"
-dependencies = [
-	"PyYAML>=6.0",
-	"torch>=2.2.0",
-	"torch-geometric>=2.5.0",
+license = { text = "MIT" }
+keywords = ["misinformation", "fact-checking", "nlp", "graph-ml", "fastapi", "india", "multilingual"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Framework :: FastAPI",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "License :: OSI Approved :: MIT License",
 ]
+dependencies = [
+    "PyYAML>=6.0",
+    "torch>=2.2.0",
+    "torch-geometric>=2.5.0",
+]
+
+[project.urls]
+Repository = "https://github.com/Nitingupta0/Misinformation_Spread_India"
+Issues = "https://github.com/Nitingupta0/Misinformation_Spread_India/issues"
 
 [tool.setuptools.packages.find]
 where = ["."]
+include = ["api*", "actors*", "config*", "core*", "db*", "graph*", "ml*", "models*", "nlp*", "rag*", "sources*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = [".venv", "node_modules", "data"]
+
+[tool.ruff.lint]
+# Correctness-first rule set: pyflakes + the pycodestyle error classes that
+# indicate real bugs. Style-only rules are intentionally not enforced.
+select = ["E4", "E7", "E9", "F"]
