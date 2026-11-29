@@ -3,7 +3,7 @@ aiohttp>=3.9
 asyncpg>=0.29
 
 # Feed parsing
-feedparser>=6.0
+feedparser>=6.0.14
 
 # NLP / ML
 # Pinned 2026-10-15: transformers 5.18+ calls torch.accelerator at import,
