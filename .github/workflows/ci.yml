@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
       - name: Ruff
         run: uvx ruff@0.17.0 check .
 
@@ -47,7 +47,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
       - name: Create the environment
         run: uv venv --python 3.11
       - name: Byte-compile every application module
@@ -60,7 +60,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
       - name: Bandit at medium severity and above
         # Skips are reviewed and intentional:
         #   B104 binding 0.0.0.0 is required inside the demo container
@@ -85,7 +85,7 @@ jobs:
           node --check web/assets/js/main.js
           node --check web/assets/js/tailwind-config.js
           node --test extension/tests/*.test.mjs
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
       - name: Create the environment
         run: uv venv --python 3.11
       - name: Install the test runner only
@@ -109,7 +109,7 @@ jobs:
         python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
       - name: Create the environment
