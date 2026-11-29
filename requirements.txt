@@ -1,5 +1,5 @@
 # Core async
-aiohttp>=3.9
+aiohttp>=3.14.5
 asyncpg>=0.29
 
 # Feed parsing
