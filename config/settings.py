@@ -63,6 +63,10 @@ assert abs(WEIGHT_CONTENT + WEIGHT_TEMPORAL + WEIGHT_SOURCE + WEIGHT_CROSS_SOURC
 FAKE_THRESHOLD: Final[float] = float(os.getenv("FAKE_THRESHOLD", "0.60"))
 REAL_THRESHOLD: Final[float] = float(os.getenv("REAL_THRESHOLD", "0.35"))
 
+# Weight of the trained content classifier when blending with the heuristic
+# fallback (0 disables it). Only applies when a model file is present.
+CONTENT_CLASSIFIER_WEIGHT: Final[float] = float(os.getenv("CONTENT_CLASSIFIER_WEIGHT", "0.6"))
+
 # Hard override floors/ceilings applied after Tier 0 fact-checker verdict
 TIER0_FAKE_FLOOR: Final[float] = 0.85
 TIER0_REAL_CEILING: Final[float] = 0.25

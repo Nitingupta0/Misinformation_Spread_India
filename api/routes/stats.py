@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
+
+from api import analytics as analytics_mod
 
 from config.settings import (
     FAKE_THRESHOLD,
@@ -26,6 +28,12 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/v1/stats", tags=["stats"])
 
 _kb = KnowledgeBase()
+_store = None
+
+
+def set_store(store) -> None:
+    global _store
+    _store = store
 
 # Tier 0 has one SourceConfig per (org, language) feed — collapse to distinct orgs.
 FACT_CHECKER_ORGS = sorted({s.key.split("_")[0] for s in TIER0_SOURCES})
@@ -51,3 +59,12 @@ async def stats():
         "thresholds": {"fake": FAKE_THRESHOLD, "real": REAL_THRESHOLD},
         "api_version": "v1",
     }
+
+
+@router.get("/analytics")
+async def analytics(limit: int = Query(1000, ge=1, le=5000)):
+    """Live aggregates over the most recent ``limit`` scored stories."""
+    if _store is None:
+        return {**analytics_mod.summarise([]), "api_version": "v1"}
+    results = await _store.get_recent(limit)
+    return {**analytics_mod.summarise(results), "api_version": "v1"}

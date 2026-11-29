@@ -7,6 +7,15 @@
 
 ---
 
+## Expansion pass: classifier, live analytics, extension (2026-11-29)
+
+- **Content classifier + shortcut-aware benchmark:** `models/content_classifier.py` (hashed char n-grams + LR, language-gated, optional), `ml/eval/content_benchmark.py`, `scripts/fetch_datasets.py`, `scripts/train_content_classifier.py`, `docs/benchmark.md`, `data/processed/content_benchmark.json`. Wired into `ContentScorer` as a blended fallback (`CONTENT_CLASSIFIER_WEIGHT`), only when RAG/Tier-0 give no signal. Held-out-source macro-F1: Hindi 0.887 (random 0.964), English 0.933 (random 0.960). Headline metrics use pooled out-of-fold predictions after noticing per-fold averaging was inflated by single-class folds.
+- **Live analytics:** `api/analytics.py`, `GET /v1/stats/analytics`, `PostgresStore.get_recent`; monitoring page now shows real counts, tier mentions, 24 h timeline, language and score distributions, coordination counts. Removed hard-coded placeholder numbers and the non-Indian language options.
+- **Browser extension:** `extension/` (Manifest V3; context menu, popup, options, closed-shadow-root overlay). 10 Node unit tests + manifest/permission tests; verified in real Chromium against the API. Found and fixed a URL-normalisation bug via the tests.
+- Validation: `pytest tests/` -> 357 passed (with and without a trained model present); `node --test extension/tests/*.test.mjs` -> 10 passed; `ruff check .` clean.
+
+---
+
 ## Project polish & packaging pass (2026-11-29)
 
 - **Frontend is now self-contained:** replaced the runtime Tailwind CDN script and anime.js CDN with a prebuilt `web/assets/css/tailwind.css` (built from `tailwind.config.js` + `web/assets/js/tailwind-config.js`, `npm run build:css`) and a vendored `anime.min.js`. Pages work offline; guard tests added in `tests/test_pages.py`. Fixed `theme()` calls in `style.css` that never resolved as plain CSS.

@@ -206,22 +206,20 @@ async function loadExecutionLogs() {
 /* ---------------- Monitoring Dashboard ---------------- */
 async function refreshMonitoringHeader() {
   const feed = document.getElementById("feed-status");
-  const stat = document.getElementById("claims-scanned");
-  const label = document.getElementById("claims-scanned-label");
   const health = await apiGet("/v1/health");
   if (feed) {
     const ok = health && health.status === "ok";
     feed.textContent = ok ? "LIVE FEED ACTIVE" : "FEED STATUS: DOWN";
     feed.classList.toggle("text-error", !ok);
   }
-  const data = await apiGet("/v1/stats");
-  if (data && stat && label) {
-    stat.textContent = Number(data.kb_fact_check_count ?? 0).toLocaleString("en-US");
-    label.textContent = "FACT CHECKS IN KB";
-  }
+  // The header counter ("STORIES SCORED") is populated by loadAnalytics().
 }
 
 function initMonitoringDashboard() {
+  if (document.getElementById("tier-list")) {
+    loadAnalytics();
+    setInterval(loadAnalytics, 30000);
+  }
   const deepBtn = document.getElementById("deep-scan-btn");
   const monInput = document.getElementById("mon-input");
   const monResults = document.getElementById("mon-results");
@@ -243,7 +241,7 @@ function initMonitoringDashboard() {
         if (results) results.classList.remove("hidden");
       }
       if (tab.dataset.tab === "flagged") loadFlaggedStories();
-      if (tab.dataset.tab === "overview") loadSystemOverview();
+      if (tab.dataset.tab === "overview") { loadSystemOverview(); loadAnalytics(); }
     });
   });
 
@@ -303,6 +301,14 @@ function renderMonitorVerdict(v) {
   if (verdict) verdict.innerHTML = `${escapeHtml(v.label)}<br/>`;
   if (conf) conf.innerHTML = `${Math.round((v.confidence || 0) * 100)}<span class="text-4xl">%</span>`;
   if (stamp) stamp.textContent = `T_STAMP: ${new Date().toISOString().slice(11, 19)}Z`;
+  const signals = document.getElementById("mon-signals");
+  if (signals) {
+    const tags = [];
+    if (v.cib_detected) tags.push("COORDINATED");
+    if (v.coverage_warning) tags.push("LOW_COVERAGE");
+    if (typeof v.tgnn_score === "number") tags.push(`TEMPORAL_RISK ${v.tgnn_score.toFixed(2)}`);
+    signals.textContent = tags.length ? tags.join(" · ") : "NO_FLAGS";
+  }
   if (analysis) {
     analysis.innerHTML = `<p><span class="font-label-mono bg-surface-container-high px-1 mr-2">SYS.OUT</span> ${escapeHtml(v.explanation || "")}</p>`;
     if (v.coverage_warning) {
@@ -350,6 +356,95 @@ async function loadSystemOverview() {
     const w = data.fusion_weights;
     set("ov-weights", `CONTENT ${w.content} · SOURCE ${w.source_credibility} · TEMPORAL ${w.temporal} · CROSS ${w.cross_source_disagreement}`);
   }
+}
+
+/* ---------------- Live analytics (monitoring) ---------------- */
+const TIER_META = [
+  { tier: "0", name: "FACT-CHECKERS", note: "AltNews, BOOM, Factly, Vishvas News. Can override a verdict.", cls: "text-bg-sage" },
+  { tier: "1", name: "TRUSTED NEWS", note: "Major outlets that confirm high-risk stories.", cls: "text-primary" },
+  { tier: "2", name: "REGIONAL / MODERATE", note: "Mainstream and regional-language media; presence & disagreement signal.", cls: "text-primary" },
+  { tier: "3", name: "SOCIAL / UNVERIFIED", note: "Forwards, anonymous pages. Highest manipulation risk.", cls: "text-secondary-container" },
+];
+
+function barRow(label, value, max, cls) {
+  const pct = max ? Math.round((value / max) * 100) : 0;
+  return `<div class="flex items-center gap-3">
+    <span class="font-label-mono text-label-mono uppercase w-12 shrink-0">${escapeHtml(label)}</span>
+    <div class="flex-1 h-3 border-[1.5px] border-primary"><div class="h-full ${cls}" style="width:${pct}%"></div></div>
+    <span class="font-label-mono text-label-mono w-10 text-right">${value}</span></div>`;
+}
+
+function renderColumns(el, values, colorFor, titleFor) {
+  if (!el) return;
+  const max = Math.max(1, ...values);
+  el.innerHTML = values.map((v, i) =>
+    `<div class="flex-1 ${colorFor(i)}" style="height:${Math.max(v ? 4 : 1, Math.round((v / max) * 100))}%" title="${escapeHtml(titleFor(i, v))}"></div>`
+  ).join("");
+}
+
+async function loadAnalytics() {
+  const data = await apiGet("/v1/stats/analytics");
+  if (!data) return;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  const fmt = n => Number(n ?? 0).toLocaleString("en-US");
+
+  set("claims-scanned", fmt(data.total));
+  set("an-total", fmt(data.total));
+  set("an-fake", fmt(data.by_label.FAKE));
+  set("an-cib", fmt(data.coordinated.stories_flagged));
+  set("an-await", fmt(data.awaiting_tier1_confirmation));
+  const stamp = new Date().toISOString().slice(11, 19) + "Z";
+  set("an-updated", `UPDATED ${stamp}`);
+  set("sync-stamp", `SYNC ${stamp}`);
+
+  // Sidebar: source mentions per credibility tier
+  const tierList = document.getElementById("tier-list");
+  if (tierList) {
+    const mentions = data.source_mentions_by_tier;
+    const max = Math.max(1, ...Object.values(mentions));
+    tierList.innerHTML = TIER_META.map(t => `
+      <div class="p-6 border-b-[1.5px] border-primary hover:bg-surface-container-high transition-colors cursor-default">
+        <div class="flex justify-between items-end mb-2">
+          <span class="font-headline-lg-mobile text-3xl leading-none ${t.cls}">T${t.tier}</span>
+          <span class="font-label-mono text-label-mono uppercase font-bold ${t.cls}">${t.name}</span>
+        </div>
+        <div class="font-body-md text-on-surface-variant text-sm mb-4">${t.note}</div>
+        <div class="flex justify-between items-center bg-background border-[1.5px] border-primary p-2 relative">
+          <span class="font-label-mono text-label-mono uppercase">Mentions</span>
+          <span class="font-nav-link text-nav-link">${fmt(mentions[t.tier])}</span>
+          <div class="absolute left-0 bottom-0 h-[3px] bg-primary" style="width:${Math.round((mentions[t.tier] / max) * 100)}%"></div>
+        </div>
+      </div>`).join("");
+  }
+
+  // Timeline (stacked by label, colours match verdict chips)
+  const tl = document.getElementById("an-timeline");
+  if (tl) {
+    const max = Math.max(1, ...data.timeline_24h.map(b => b.total));
+    tl.innerHTML = data.timeline_24h.map(b => {
+      const h = b.total ? Math.max(4, Math.round((b.total / max) * 100)) : 1;
+      const seg = (n, cls) => n ? `<div class="${cls}" style="flex:${n}"></div>` : "";
+      return `<div class="flex-1 flex flex-col-reverse" style="height:${h}%" title="${b.hour.slice(11, 16)}Z · ${b.total} stories">
+        ${seg(b.FAKE, "bg-error")}${seg(b.UNVERIFIED, "bg-outline")}${seg(b.REAL, "bg-bg-sage")}</div>`;
+    }).join("");
+  }
+
+  // Languages
+  const langEl = document.getElementById("an-lang");
+  if (langEl) {
+    const entries = Object.entries(data.by_language).slice(0, 8);
+    const max = Math.max(1, ...entries.map(e => e[1]));
+    langEl.innerHTML = entries.length
+      ? entries.map(([k, v]) => barRow(k, v, max, "bg-primary")).join("")
+      : `<p class="font-label-mono text-label-mono text-on-surface-variant">NO_DATA</p>`;
+  }
+
+  // Score distribution
+  renderColumns(
+    document.getElementById("an-hist"), data.score_histogram,
+    i => (i >= 6 ? "bg-error" : i >= 4 ? "bg-outline" : "bg-bg-sage"),
+    (i, v) => `${(i / 10).toFixed(1)}–${((i + 1) / 10).toFixed(1)} · ${v}`
+  );
 }
 
 /* ---------------- Public Site: Check Claim ---------------- */

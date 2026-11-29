@@ -32,6 +32,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from config.settings import (
+    CONTENT_CLASSIFIER_WEIGHT,
     COVERAGE_MULTIPLIER,
     FAKE_THRESHOLD,
     HIGH_RISK_TOPICS_FLAT,
@@ -102,6 +103,18 @@ class ContentScorer:
 
     def __init__(self) -> None:
         self._rag = None   # lazily constructed so tests can run without qdrant-client
+        self._classifier = None
+
+    def _get_classifier(self):
+        """Trained content classifier, if a model file exists (None otherwise)."""
+        if self._classifier is None:
+            try:
+                from models.content_classifier import ContentClassifier
+                self._classifier = ContentClassifier.load_default() or False
+            except Exception as exc:
+                logger.warning("Content classifier unavailable (%s); heuristic only", exc)
+                self._classifier = False
+        return self._classifier or None
 
     def _get_rag(self):
         if self._rag is None:
@@ -156,6 +169,20 @@ class ContentScorer:
         caps_ratio = sum(1 for c in text if c.isupper()) / max(len(text), 1)
         exclamation_count = text.count("!") + text.count("?")
         score = min(caps_ratio * 2 + exclamation_count * 0.05, 1.0)
+
+        # Learned classifier (optional). Blended with the heuristic rather than
+        # trusted outright: it is language-gated and its held-out-source
+        # performance (docs/benchmark.md) is lower than in-distribution numbers.
+        classifier = self._get_classifier()
+        if classifier is not None:
+            try:
+                learned = classifier.score(text, getattr(rep, "language", None))
+            except Exception as exc:
+                logger.warning("Content classifier failed (%s); using heuristic", exc)
+                learned = None
+            if learned is not None:
+                w = CONTENT_CLASSIFIER_WEIGHT
+                score = w * learned + (1.0 - w) * score
         return score, None, None, None, None, None
 
 

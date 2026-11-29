@@ -34,6 +34,8 @@ jobs:
         run: git diff --exit-code web/assets/css/tailwind.css
       - name: Syntax-check frontend JS
         run: node --check web/assets/js/main.js
+      - name: Browser-extension unit tests
+        run: node --test extension/tests/*.test.mjs
 
   test:
     runs-on: ubuntu-latest
