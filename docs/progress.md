@@ -10,6 +10,18 @@
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: define an honest mentor demo and distinguish a runnable prototype from completion of the original research scope.
 
+## Integration of the `Nitin` branch into `main` (2026-11-29)
+
+Merged `main` into `Nitin` (main kept as the base; its Docker, CI gates, lint config, scripts, trained content/virality models and redesigned frontend are untouched) and layered on the pieces main did not have:
+
+- **Browser extension** (`extension/`): Manifest V3 claim checker (context menu, popup, options, closed-shadow-root overlay); 10 Node unit tests + manifest/permission tests (`tests/test_extension.py`); CI's frontend job now also runs `node --test extension/tests/*.test.mjs`.
+- **Live analytics:** `api/analytics.py`, `GET /v1/stats/analytics`, `PostgresStore.get_recent`, and a "Live Analytics" block on the monitoring page's System Overview tab (counts, 24 h timeline, language and score distributions, coordination/awaiting-confirmation counts) built from real scored stories.
+- **Held-out-source content benchmark:** `ml/eval/content_benchmark.py`, `scripts/fetch_datasets.py`, `scripts/benchmark_content.py`, `models/char_ngram_classifier.py` (dependency-light baseline), `docs/benchmark.md`, `data/processed/content_benchmark.json`. Hindi macro-F1 0.964 (random) -> 0.887 (unseen sources); English 0.960 -> 0.933. The production embedding classifier (0.940 on a random split) has not yet been run under this protocol.
+- **Project hygiene:** MIT `LICENSE`, `CONTRIBUTING.md`, PR/issue templates, Dependabot, `Makefile`, `docs/demo-script.md`.
+- Validation: `pytest tests/` -> 508 passed; `ruff check .` (main's config) clean; bandit, compileall, frontend contract job and Node tests pass.
+
+---
+
 ## Live verification round (2026-11-28) — complete
 
 - **Bring-up:** `python run.py --host 127.0.0.1 --port 8000 --seed-demo`; ready in ~120 s (seeds 50 stories, then loads MiniLM). Runs **degraded** (no Postgres/Redis/Qdrant).

@@ -426,7 +426,10 @@
         window.history.replaceState(null, "", `#${selected}`);
       }
       if (selected === "flagged") void loadFlaggedStories();
-      if (selected === "overview") void loadOverview();
+      if (selected === "overview") {
+        void loadOverview();
+        void loadAnalytics();
+      }
     };
 
     $$(".mon-tab").forEach((tab) => tab.addEventListener("click", () => activateTab(tab.dataset.tab)));
@@ -521,6 +524,61 @@
     } catch (error) {
       const grid = $("#overview-grid");
       if (grid) grid.insertAdjacentHTML("beforeend", renderError(error.message));
+    }
+  }
+
+  async function loadAnalytics() {
+    const set = (selector, value) => {
+      const element = $(selector);
+      if (element) element.textContent = value;
+    };
+    let data;
+    try {
+      data = await request("/v1/stats/analytics");
+    } catch {
+      set("#an-updated", "UNAVAILABLE");
+      return;
+    }
+    const count = (value) => Number(value ?? 0).toLocaleString("en-US");
+    set("#an-total", count(data.total));
+    set("#an-fake", count(data.by_label?.FAKE));
+    set("#an-cib", count(data.coordinated?.stories_flagged));
+    set("#an-await", count(data.awaiting_tier1_confirmation));
+    set("#an-updated", `UPDATED ${new Date().toISOString().slice(11, 19)}Z`);
+
+    const timeline = $("#an-timeline");
+    if (timeline) {
+      const buckets = data.timeline_24h || [];
+      const peak = Math.max(1, ...buckets.map((bucket) => bucket.total));
+      const segment = (value, color) => (value ? `<div class="${color}" style="flex:${value}"></div>` : "");
+      timeline.innerHTML = buckets.map((bucket) => {
+        const height = bucket.total ? Math.max(4, Math.round((bucket.total / peak) * 100)) : 1;
+        return `<div class="flex-1 flex flex-col-reverse" style="height:${height}%" title="${escapeHtml(bucket.hour.slice(11, 16))}Z · ${bucket.total} stories">`
+          + `${segment(bucket.FAKE, "bg-error")}${segment(bucket.UNVERIFIED, "bg-outline")}${segment(bucket.REAL, "bg-bg-sage")}</div>`;
+      }).join("");
+    }
+
+    const languages = $("#an-lang");
+    if (languages) {
+      const entries = Object.entries(data.by_language || {}).slice(0, 8);
+      const peak = Math.max(1, ...entries.map(([, value]) => value));
+      languages.innerHTML = entries.length
+        ? entries.map(([language, value]) => `<div class="flex items-center gap-3">
+            <span class="font-label-mono text-label-mono uppercase w-12 shrink-0">${escapeHtml(language)}</span>
+            <div class="flex-1 h-3 border-[1.5px] border-primary"><div class="h-full bg-primary" style="width:${Math.round((value / peak) * 100)}%"></div></div>
+            <span class="font-label-mono text-label-mono w-10 text-right">${value}</span></div>`).join("")
+        : "<p class='font-label-mono text-label-mono text-on-surface-variant'>NO_DATA</p>";
+    }
+
+    const histogram = $("#an-hist");
+    if (histogram) {
+      const bins = data.score_histogram || [];
+      const peak = Math.max(1, ...bins);
+      histogram.innerHTML = bins.map((value, index) => {
+        const color = index >= 6 ? "bg-error" : index >= 4 ? "bg-outline" : "bg-bg-sage";
+        const height = Math.max(value ? 4 : 1, Math.round((value / peak) * 100));
+        return `<div class="flex-1 ${color}" style="height:${height}%" title="${(index / 10).toFixed(1)}–${((index + 1) / 10).toFixed(1)} · ${value}"></div>`;
+      }).join("");
     }
   }
 

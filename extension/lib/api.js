@@ -1,0 +1,104 @@
+// Pure helpers shared by the service worker, popup and options page.
+// No browser APIs are touched here, so everything is unit-testable under Node.
+
+export const DEFAULT_SETTINGS = Object.freeze({
+  apiBase: "http://localhost:8000",
+  apiKey: "demo-key-2026",
+});
+
+export const MIN_CLAIM_LENGTH = 10;
+export const MAX_CLAIM_LENGTH = 5000;
+
+export const VERDICTS = Object.freeze({
+  FAKE: { label: "Likely false", tone: "bad" },
+  REAL: { label: "Likely true", tone: "good" },
+  UNVERIFIED: { label: "Not enough evidence", tone: "neutral" },
+});
+
+/** Normalise a user-typed API address; returns null if it is not a usable http(s) URL. */
+export function normaliseBaseUrl(input) {
+  const raw = String(input ?? "").trim();
+  if (!raw) return null;
+  // Anything that already carries a scheme (other than "host:port") is used as-is
+  // and then rejected below unless it is http(s) — never silently re-prefixed.
+  const hasScheme = /^[a-z][a-z0-9+.-]*:(?!\d+(\/|$))/i.test(raw);
+  const withScheme = hasScheme ? raw : `https://${raw}`;
+  try {
+    const url = new URL(withScheme);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url.origin + url.pathname.replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+/** Collapse whitespace and clamp to the API's accepted length. */
+export function cleanClaim(text) {
+  const collapsed = String(text ?? "").replace(/\s+/g, " ").trim();
+  return collapsed.slice(0, MAX_CLAIM_LENGTH);
+}
+
+export function validateClaim(text) {
+  const claim = cleanClaim(text);
+  if (claim.length < MIN_CLAIM_LENGTH) {
+    return { ok: false, error: `Select at least ${MIN_CLAIM_LENGTH} characters to check.` };
+  }
+  return { ok: true, claim };
+}
+
+/** Build the fetch() arguments for POST /v1/check. */
+export function buildCheckRequest(settings, text, pageUrl) {
+  const base = normaliseBaseUrl(settings.apiBase);
+  if (!base) throw new Error("Set a valid API address in the extension options.");
+  const body = { text: cleanClaim(text) };
+  if (pageUrl && /^https?:\/\//i.test(pageUrl)) body.url = pageUrl.slice(0, 2000);
+  return {
+    url: `${base}/v1/check`,
+    init: {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-Key": settings.apiKey || "" },
+      body: JSON.stringify(body),
+    },
+  };
+}
+
+/** Turn a failed response / network error into a message a person can act on. */
+export function describeFailure(status, detail) {
+  if (status === 401 || status === 403) return "The API key was rejected. Check it in the extension options.";
+  if (status === 429) return "Rate limit reached. Please wait a minute and try again.";
+  if (status === 422) return "That text could not be checked. Try selecting a longer passage.";
+  if (status >= 500) return "The NetSentry server had a problem. Please try again shortly.";
+  return typeof detail === "string" && detail ? detail : "Something went wrong.";
+}
+
+/** Run a check against the API. `fetchImpl` is injectable for tests. */
+export async function checkClaim(settings, text, pageUrl, fetchImpl = fetch) {
+  const { url, init } = buildCheckRequest(settings, text, pageUrl);
+  let response;
+  try {
+    response = await fetchImpl(url, init);
+  } catch {
+    throw new Error("Could not reach the NetSentry server. Is it running, and is the address correct?");
+  }
+  if (!response.ok) {
+    let detail = null;
+    try { detail = (await response.json()).detail; } catch { /* non-JSON error body */ }
+    throw new Error(describeFailure(response.status, detail));
+  }
+  return response.json();
+}
+
+export function verdictView(verdict) {
+  const meta = VERDICTS[verdict.label] ?? VERDICTS.UNVERIFIED;
+  return {
+    label: meta.label,
+    tone: meta.tone,
+    confidencePct: Math.round((verdict.confidence ?? 0) * 100),
+    explanation: verdict.explanation ?? "",
+    warning: verdict.coverage_warning ?? null,
+    coordinated: Boolean(verdict.cib_detected),
+    factCheck: verdict.fact_check_url
+      ? { url: verdict.fact_check_url, title: verdict.fact_check_title || verdict.fact_check_source || "Fact-check" }
+      : null,
+  };
+}

@@ -206,6 +206,22 @@ class PostgresStore:
             )
             return results[:n]
 
+    async def get_recent(self, limit: int = 1000) -> list[DetectionResult]:
+        """Most recently scored results (newest first) — feeds the analytics view."""
+        def from_memory() -> list[DetectionResult]:
+            return sorted(self._mem_results.values(), key=lambda r: r.scored_at, reverse=True)[:limit]
+
+        if not self._available:
+            return from_memory()
+        try:
+            async with self._session_factory() as session:
+                stmt = select(DetectionResultRow).order_by(DetectionResultRow.scored_at.desc()).limit(limit)
+                rows = (await session.execute(stmt)).scalars().all()
+                return [self._row_to_result(r) for r in rows]
+        except Exception as exc:
+            logger.warning("get_recent DB read failed (%s); using memory", exc)
+            return from_memory()
+
     async def get_pending_recheck(self) -> list[tuple[DetectionResult, datetime]]:
         """All stories awaiting Tier 1 confirmation, with their first-scored time."""
         if not self._available:

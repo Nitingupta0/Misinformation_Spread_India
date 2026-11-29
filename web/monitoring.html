@@ -208,6 +208,33 @@
 <div class="font-body-md text-primary" id="ov-weights">—</div>
 </div>
 </div>
+<!-- Live analytics: derived from real scored stories (GET /v1/stats/analytics) -->
+<div class="flex justify-between items-end border-b-[1.5px] border-primary pb-2 mt-8">
+<h3 class="font-headline-lg-mobile text-primary uppercase leading-none text-2xl">Live Analytics</h3>
+<span class="font-label-mono text-label-mono uppercase text-on-surface-variant" id="an-updated">—</span>
+</div>
+<div class="grid grid-cols-2 md:grid-cols-4 gap-[1.5px] bg-primary border-[1.5px] border-primary">
+<div class="bg-background p-4"><div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-1">SCORED</div><div class="font-stat-number text-4xl text-primary" id="an-total">—</div></div>
+<div class="bg-background p-4"><div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-1">FLAGGED_FAKE</div><div class="font-stat-number text-4xl text-error" id="an-fake">—</div></div>
+<div class="bg-background p-4"><div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-1">COORDINATED</div><div class="font-stat-number text-4xl text-secondary-container" id="an-cib">—</div></div>
+<div class="bg-background p-4"><div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-1">AWAITING_T1</div><div class="font-stat-number text-4xl text-primary" id="an-await">—</div></div>
+</div>
+<div class="border-[1.5px] border-primary bg-background p-4">
+<div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-3">STORIES_PER_HOUR · LAST_24H</div>
+<div id="an-timeline" class="flex items-end gap-[2px] h-32 border-b-[1.5px] border-primary"></div>
+<div class="flex justify-between font-label-mono text-[10px] text-on-surface-variant mt-1"><span>−24H</span><span>NOW</span></div>
+</div>
+<div class="grid md:grid-cols-2 gap-4">
+<div class="border-[1.5px] border-primary bg-background p-4">
+<div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-3">BY_LANGUAGE</div>
+<div id="an-lang" class="flex flex-col gap-2"></div>
+</div>
+<div class="border-[1.5px] border-primary bg-background p-4">
+<div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-3">FAKE_SCORE_DISTRIBUTION</div>
+<div id="an-hist" class="flex items-end gap-[2px] h-24 border-b-[1.5px] border-primary"></div>
+<div class="flex justify-between font-label-mono text-[10px] text-on-surface-variant mt-1"><span>0.0</span><span>1.0</span></div>
+</div>
+</div>
 </section>
 </div>
 <!-- Right Sidebar: System Status / Credibility Index -->

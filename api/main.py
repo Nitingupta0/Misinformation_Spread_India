@@ -49,6 +49,7 @@ async def lifespan(app: FastAPI):
     auth_mw.set_store(store)
     ratelimit_mw.set_cache(cache)
     stories_routes.set_backends(store, cache)
+    stats_routes.set_store(store)
     logger.info(
         "API started (postgres=%s, redis=%s)",
         "up" if store.available else "degraded",

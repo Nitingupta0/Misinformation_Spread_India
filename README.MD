@@ -20,11 +20,12 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 - Baseline metrics produced; temporal GNN upgrade path defined
 
 ### Production Platform
-- FastAPI backend with `/v1/check` (live claim verification), `/v1/stories/top`, `/v1/stats`, and a `/v1/virality` research surface (spread forecasting with a committed LOEO benchmark endpoint)
+- FastAPI backend with `/v1/check` (live claim verification), `/v1/stories/top`, `/v1/stats`, `/v1/stats/analytics` (live aggregates over scored stories), and a `/v1/virality` research surface (spread forecasting with a committed LOEO benchmark endpoint)
 - Vanilla HTML/JS frontend (`/` landing page, `/evaluator` debug view, `/monitoring` dashboard, `/soon` placeholder for unwired buttons) served directly by the API
 - Multilingual claim ingestion and content scoring (English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, code-mixed)
 - RAG-backed retrieval using 22,978 fact-check vectors (verified 2026-10-17) from Indian fact-checkers
 - Demo-mode startup for offline evaluation
+- Chrome/Edge/Brave extension (`extension/`) that checks any selected text against the API
 
 ## Repository Layout
 
@@ -68,6 +69,8 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 │   ├── unit/              ← focused unit tests for the core modules
 │   └── quality/           ← structure + repository-integrity tests
 ├── data/                  ← datasets, cache, metrics (gitignored)
+├── extension/             ← browser extension (Manifest V3)
+├── LICENSE · CONTRIBUTING.md
 ├── web/                   ← vanilla HTML/JS static frontend assets
 └── docs/                  ← research docs, reports, planning artifacts
     ├── AGENTS.md          ← agent instructions
@@ -154,6 +157,27 @@ python scripts\train_tgn.py
 - Classification metrics: Macro-F1, accuracy, expected calibration error
 - Regression metric: time-to-peak MAE
 
+## Live Analytics
+
+The monitoring page's **System Overview** tab shows live aggregates from `GET /v1/stats/analytics` — stories scored, flagged fakes, coordinated clusters, a 24-hour timeline, language and score distributions — computed from real scored stories.
+
+<img src="docs/assets/analytics.png" alt="Live analytics on the monitoring page" width="760">
+
+## Browser Extension
+
+Select text on any page → right-click → **Check with NetSentry**. Manifest V3, no build step, minimal permissions; see [`extension/README.md`](extension/README.md). Load it unpacked while `python run.py` is running; its JS logic has unit tests (`node --test extension/tests/*.test.mjs`).
+
+## Held-out-source Content Benchmark
+
+Public fake-news corpora are usually built by scraping fact-check sites for "fake" and news sites for "real", so a model can score well by recognising a site's *style*. `ml/eval/content_benchmark.py` evaluates with random splits **and** with whole publishing sources held out (pooled out-of-fold predictions). For the dependency-light character n-gram baseline:
+
+| Dataset | Random split (macro-F1) | Unseen sources (macro-F1) | AUROC (unseen) |
+|---|---|---|---|
+| Hindi (12.6 k headlines, 10 sites) | 0.964 | **0.887** | 0.970 |
+| English IFND (56.7 k headlines, 29 sites) | 0.960 | **0.933** | 0.965 |
+
+Labels reflect *where text was published*, not independently verified truth. The production embedding classifier's committed 0.940 macro-F1 uses a random split; it has **not** yet been measured under held-out sources. Details, caveats and reproduction (`make benchmark`): [`docs/benchmark.md`](docs/benchmark.md).
+
 ## Known Limitations
 
 Documented design decisions and current gaps (full analysis in `docs/report_deepseek.md`):
@@ -174,3 +198,7 @@ Before each iteration, read:
 - `docs/progress.md`
 
 The required flow is command analysis, context pass, planning, tests first, implementation, verification, and progress logging.
+
+## Contributing & License
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Released under the [MIT License](LICENSE).

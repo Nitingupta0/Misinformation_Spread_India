@@ -84,6 +84,7 @@ jobs:
         run: |
           node --check web/assets/js/main.js
           node --check web/assets/js/tailwind-config.js
+          node --test extension/tests/*.test.mjs
       - uses: astral-sh/setup-uv@v5
       - name: Create the environment
         run: uv venv --python 3.11

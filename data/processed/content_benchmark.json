@@ -1,0 +1,752 @@
+{
+  "hindi": {
+    "dataset": {
+      "n": 12644,
+      "fake": 6487,
+      "genuine": 6157,
+      "sources": 10,
+      "languages": [
+        "hi"
+      ]
+    },
+    "random": {
+      "protocol": "random",
+      "folds_run": 5,
+      "single_class_folds": 0,
+      "accuracy": 0.9639354634609301,
+      "macro_f1": 0.9639352604327436,
+      "auroc": 0.9962383506909622,
+      "ece": 0.07438565680555295,
+      "worst_fold_accuracy": 0.9572953736654805,
+      "per_fold": [
+        {
+          "n": 2529,
+          "accuracy": 0.9572953736654805,
+          "macro_f1": 0.957291841273733,
+          "ece": 0.07264862561313831,
+          "auroc": 0.9945538909451397,
+          "test_groups": [
+            "aajtak.in",
+            "amarujala.com",
+            "asianetnews.com",
+            "bhaskar.com",
+            "boomlive.in",
+            "india.com",
+            "livehindustan.com",
+            "oneindia.com"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 2529,
+          "accuracy": 0.9620403321470937,
+          "macro_f1": 0.9620400413271726,
+          "ece": 0.07332674815057046,
+          "auroc": 0.9958162216695309,
+          "test_groups": [
+            "aajtak.in",
+            "amarujala.com",
+            "asianetnews.com",
+            "bhaskar.com",
+            "boomlive.in",
+            "india.com",
+            "livehindustan.com",
+            "oneindia.com"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 2529,
+          "accuracy": 0.9652036378015025,
+          "macro_f1": 0.9652036323610347,
+          "ece": 0.07552694740806304,
+          "auroc": 0.9963921487148164,
+          "test_groups": [
+            "aajtak.in",
+            "amarujala.com",
+            "asianetnews.com",
+            "bhaskar.com",
+            "boomlive.in",
+            "india.com",
+            "livehindustan.com",
+            "oneindia.com"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 2529,
+          "accuracy": 0.9675761170423092,
+          "macro_f1": 0.967575990303661,
+          "ece": 0.07510012378268793,
+          "auroc": 0.9968333516907149,
+          "test_groups": [
+            "aajtak.in",
+            "amarujala.com",
+            "asianetnews.com",
+            "bhaskar.com",
+            "boomlive.in",
+            "india.com",
+            "livehindustan.com",
+            "oneindia.com"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 2528,
+          "accuracy": 0.9675632911392406,
+          "macro_f1": 0.9675631084186076,
+          "ece": 0.07532621098084741,
+          "auroc": 0.9975579463199147,
+          "test_groups": [
+            "aajtak.in",
+            "amarujala.com",
+            "asianetnews.com",
+            "bhaskar.com",
+            "boomlive.in",
+            "india.com",
+            "livehindustan.com",
+            "oneindia.com"
+          ],
+          "single_class": false
+        }
+      ]
+    },
+    "source_heldout": {
+      "protocol": "source_heldout",
+      "folds_run": 5,
+      "single_class_folds": 1,
+      "accuracy": 0.8880892122745967,
+      "macro_f1": 0.8874389840677611,
+      "auroc": 0.9696827470109943,
+      "ece": 0.08593189142435012,
+      "worst_fold_accuracy": 0.5930232558139535,
+      "per_fold": [
+        {
+          "n": 4036,
+          "accuracy": 0.9187314172447968,
+          "macro_f1": 0.8401274528416274,
+          "ece": 0.1060762523664852,
+          "auroc": 0.9464226444179665,
+          "test_groups": [
+            "asianetnews.com"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 2999,
+          "accuracy": 1.0,
+          "macro_f1": 1.0,
+          "ece": 0.04115986760142318,
+          "auroc": null,
+          "test_groups": [
+            "vishvasnews.com"
+          ],
+          "single_class": true
+        },
+        {
+          "n": 2017,
+          "accuracy": 0.9414972731779871,
+          "macro_f1": 0.9352833755340346,
+          "ece": 0.16365093363349653,
+          "auroc": 0.9944392590788987,
+          "test_groups": [
+            "aajtak.in"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 1356,
+          "accuracy": 0.9564896755162242,
+          "macro_f1": 0.8897577685883225,
+          "ece": 0.09919835022233778,
+          "auroc": 0.9586387352027868,
+          "test_groups": [
+            "amarujala.com",
+            "india.com",
+            "livehindustan.com",
+            "oneindia.com",
+            "url"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 2236,
+          "accuracy": 0.5930232558139535,
+          "macro_f1": 0.5488032896230699,
+          "ece": 0.305808664230197,
+          "auroc": 0.9588465242122239,
+          "test_groups": [
+            "bhaskar.com",
+            "boomlive.in"
+          ],
+          "single_class": false
+        }
+      ]
+    },
+    "cue_masked_random": {
+      "protocol": "random",
+      "folds_run": 5,
+      "single_class_folds": 0,
+      "accuracy": 0.9583201518506802,
+      "macro_f1": 0.9583201203047853,
+      "auroc": 0.9940495425953917,
+      "ece": 0.09037646386769334,
+      "worst_fold_accuracy": 0.9533412415974694,
+      "per_fold": [
+        {
+          "n": 2529,
+          "accuracy": 0.9533412415974694,
+          "macro_f1": 0.9533400086808704,
+          "ece": 0.09073282003036162,
+          "auroc": 0.9915341855682492,
+          "test_groups": [
+            "aajtak.in",
+            "amarujala.com",
+            "asianetnews.com",
+            "bhaskar.com",
+            "boomlive.in",
+            "india.com",
+            "livehindustan.com",
+            "oneindia.com"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 2529,
+          "accuracy": 0.9600632661130882,
+          "macro_f1": 0.9600626416860845,
+          "ece": 0.08666021062938715,
+          "auroc": 0.9935112320523106,
+          "test_groups": [
+            "aajtak.in",
+            "amarujala.com",
+            "asianetnews.com",
+            "bhaskar.com",
+            "boomlive.in",
+            "india.com",
+            "livehindustan.com",
+            "oneindia.com"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 2529,
+          "accuracy": 0.9561091340450771,
+          "macro_f1": 0.9561090242462856,
+          "ece": 0.09157642294807827,
+          "auroc": 0.9944965404680132,
+          "test_groups": [
+            "aajtak.in",
+            "amarujala.com",
+            "asianetnews.com",
+            "bhaskar.com",
+            "boomlive.in",
+            "india.com",
+            "livehindustan.com",
+            "oneindia.com"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 2529,
+          "accuracy": 0.9616449189402926,
+          "macro_f1": 0.9616448229899974,
+          "ece": 0.09242121028520814,
+          "auroc": 0.994991563948773,
+          "test_groups": [
+            "aajtak.in",
+            "amarujala.com",
+            "asianetnews.com",
+            "bhaskar.com",
+            "boomlive.in",
+            "india.com",
+            "livehindustan.com",
+            "oneindia.com"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 2528,
+          "accuracy": 0.9604430379746836,
+          "macro_f1": 0.9604430379746836,
+          "ece": 0.0904917010117202,
+          "auroc": 0.995663929821177,
+          "test_groups": [
+            "aajtak.in",
+            "amarujala.com",
+            "asianetnews.com",
+            "bhaskar.com",
+            "boomlive.in",
+            "india.com",
+            "livehindustan.com",
+            "oneindia.com"
+          ],
+          "single_class": false
+        }
+      ]
+    },
+    "cue_masked_source_heldout": {
+      "protocol": "source_heldout",
+      "folds_run": 5,
+      "single_class_folds": 1,
+      "accuracy": 0.8706896551724138,
+      "macro_f1": 0.8699033262423423,
+      "auroc": 0.9615805867428814,
+      "ece": 0.10438503011820544,
+      "worst_fold_accuracy": 0.8009838998211091,
+      "per_fold": [
+        {
+          "n": 4036,
+          "accuracy": 0.904360753221011,
+          "macro_f1": 0.8225973661579722,
+          "ece": 0.12331244005513943,
+          "auroc": 0.9192177391857982,
+          "test_groups": [
+            "asianetnews.com"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 2999,
+          "accuracy": 0.8666222074024675,
+          "macro_f1": 0.46427295462665236,
+          "ece": 0.16263305237318254,
+          "auroc": null,
+          "test_groups": [
+            "vishvasnews.com"
+          ],
+          "single_class": true
+        },
+        {
+          "n": 2017,
+          "accuracy": 0.8423401090728805,
+          "macro_f1": 0.8352296898216367,
+          "ece": 0.1909189328769939,
+          "auroc": 0.9808254200146092,
+          "test_groups": [
+            "aajtak.in"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 1356,
+          "accuracy": 0.9365781710914455,
+          "macro_f1": 0.8516449126020915,
+          "ece": 0.12701978544089834,
+          "auroc": 0.9465645245188443,
+          "test_groups": [
+            "amarujala.com",
+            "india.com",
+            "livehindustan.com",
+            "oneindia.com",
+            "url"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 2236,
+          "accuracy": 0.8009838998211091,
+          "macro_f1": 0.7987610808112738,
+          "ece": 0.19979066138833665,
+          "auroc": 0.9706190738712356,
+          "test_groups": [
+            "bhaskar.com",
+            "boomlive.in"
+          ],
+          "single_class": false
+        }
+      ]
+    }
+  },
+  "ifnd": {
+    "dataset": {
+      "n": 56714,
+      "fake": 18914,
+      "genuine": 37800,
+      "sources": 29,
+      "languages": [
+        "en"
+      ]
+    },
+    "random": {
+      "protocol": "random",
+      "folds_run": 5,
+      "single_class_folds": 0,
+      "accuracy": 0.9652643086363155,
+      "macro_f1": 0.9604628336251795,
+      "auroc": 0.9873949016237796,
+      "ece": 0.049136147392282475,
+      "worst_fold_accuracy": 0.9635898792206647,
+      "per_fold": [
+        {
+          "n": 11343,
+          "accuracy": 0.9653530811954509,
+          "macro_f1": 0.9606047696801768,
+          "ece": 0.048319503683315106,
+          "auroc": 0.9864752261229924,
+          "test_groups": [
+            "afp",
+            "alt",
+            "augment",
+            "boomlive",
+            "bsmedia",
+            "cnn",
+            "dapaan",
+            "digiteye"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 11343,
+          "accuracy": 0.9649122807017544,
+          "macro_f1": 0.9600840929047394,
+          "ece": 0.04927548767244047,
+          "auroc": 0.988073244688365,
+          "test_groups": [
+            "afp",
+            "alt",
+            "augment",
+            "boomlive",
+            "bsmedia",
+            "cnn",
+            "dapaan",
+            "digiteye"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 11343,
+          "accuracy": 0.9667636427752799,
+          "macro_f1": 0.9621664277777738,
+          "ece": 0.05119836215605006,
+          "auroc": 0.986499177607425,
+          "test_groups": [
+            "afp",
+            "alt",
+            "augment",
+            "boomlive",
+            "bsmedia",
+            "cnn",
+            "dapaan",
+            "digiteye"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 11343,
+          "accuracy": 0.9635898792206647,
+          "macro_f1": 0.9585071307696857,
+          "ece": 0.048235309233514136,
+          "auroc": 0.9877225739768696,
+          "test_groups": [
+            "afp",
+            "alt",
+            "augment",
+            "boomlive",
+            "bsmedia",
+            "cnn",
+            "dapaan",
+            "digiteye"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 11342,
+          "accuracy": 0.9657026979368718,
+          "macro_f1": 0.9609495808289584,
+          "ece": 0.04985713626281956,
+          "auroc": 0.9882562626084571,
+          "test_groups": [
+            "afp",
+            "alt",
+            "augment",
+            "boomlive",
+            "bsmedia",
+            "cnn",
+            "dapaan",
+            "digiteye"
+          ],
+          "single_class": false
+        }
+      ]
+    },
+    "source_heldout": {
+      "protocol": "source_heldout",
+      "folds_run": 5,
+      "single_class_folds": 2,
+      "accuracy": 0.9410903833268681,
+      "macro_f1": 0.9330677555678641,
+      "auroc": 0.9651792833672658,
+      "ece": 0.056858469581559046,
+      "worst_fold_accuracy": 0.8726260931013161,
+      "per_fold": [
+        {
+          "n": 11832,
+          "accuracy": 0.986392832995267,
+          "macro_f1": 0.49657490533123433,
+          "ece": 0.10768248521888783,
+          "auroc": null,
+          "test_groups": [
+            "tribuneindia"
+          ],
+          "single_class": true
+        },
+        {
+          "n": 11321,
+          "accuracy": 0.8726260931013161,
+          "macro_f1": 0.46599056603773586,
+          "ece": 0.15985046215358387,
+          "auroc": null,
+          "test_groups": [
+            "augment"
+          ],
+          "single_class": true
+        },
+        {
+          "n": 11189,
+          "accuracy": 0.9160782911788363,
+          "macro_f1": 0.8518259809844533,
+          "ece": 0.16524682803871288,
+          "auroc": 0.9548652647556434,
+          "test_groups": [
+            "alt",
+            "boomlive",
+            "bsmedia",
+            "cnn",
+            "dnaindia",
+            "thelogicalindia",
+            "thelogicalindian",
+            "theprint"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 11188,
+          "accuracy": 0.9642474079370754,
+          "macro_f1": 0.9549343194290725,
+          "ece": 0.08297221387056906,
+          "auroc": 0.9919326011713607,
+          "test_groups": [
+            "dapaan",
+            "factly",
+            "industantimes",
+            "newsmeter",
+            "newsmobile",
+            "teekhimirchi",
+            "thestatesman",
+            "timesnow"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 11184,
+          "accuracy": 0.964324034334764,
+          "macro_f1": 0.9535361188897999,
+          "ece": 0.0596903715620263,
+          "auroc": 0.9839722587784598,
+          "test_groups": [
+            "afp",
+            "digiteye",
+            "englishtribune",
+            "factchecker",
+            "factcrescendo",
+            "indianexpress",
+            "indiatoday",
+            "ndtv"
+          ],
+          "single_class": false
+        }
+      ]
+    },
+    "cue_masked_random": {
+      "protocol": "random",
+      "folds_run": 5,
+      "single_class_folds": 0,
+      "accuracy": 0.9580703177345982,
+      "macro_f1": 0.9523303178054359,
+      "auroc": 0.9842329007431577,
+      "ece": 0.05983088991573681,
+      "worst_fold_accuracy": 0.9563607511240413,
+      "per_fold": [
+        {
+          "n": 11343,
+          "accuracy": 0.9573305122101736,
+          "macro_f1": 0.9514387061219152,
+          "ece": 0.05790977496341693,
+          "auroc": 0.9826680939653448,
+          "test_groups": [
+            "afp",
+            "alt",
+            "augment",
+            "boomlive",
+            "bsmedia",
+            "cnn",
+            "dapaan",
+            "digiteye"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 11343,
+          "accuracy": 0.9565370713215199,
+          "macro_f1": 0.9506011522218598,
+          "ece": 0.05862082461149999,
+          "auroc": 0.9853389991706142,
+          "test_groups": [
+            "afp",
+            "alt",
+            "augment",
+            "boomlive",
+            "bsmedia",
+            "cnn",
+            "dapaan",
+            "digiteye"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 11343,
+          "accuracy": 0.9603279555673102,
+          "macro_f1": 0.9549566204815428,
+          "ece": 0.06236731279373224,
+          "auroc": 0.9837425890260941,
+          "test_groups": [
+            "afp",
+            "alt",
+            "augment",
+            "boomlive",
+            "bsmedia",
+            "cnn",
+            "dapaan",
+            "digiteye"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 11343,
+          "accuracy": 0.9563607511240413,
+          "macro_f1": 0.9503385110653705,
+          "ece": 0.05891293234403938,
+          "auroc": 0.9841931741416278,
+          "test_groups": [
+            "afp",
+            "alt",
+            "augment",
+            "boomlive",
+            "bsmedia",
+            "cnn",
+            "dapaan",
+            "digiteye"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 11342,
+          "accuracy": 0.959795450537824,
+          "macro_f1": 0.9543097894287207,
+          "ece": 0.062059888203732004,
+          "auroc": 0.9852915788796276,
+          "test_groups": [
+            "afp",
+            "alt",
+            "augment",
+            "boomlive",
+            "bsmedia",
+            "cnn",
+            "dapaan",
+            "digiteye"
+          ],
+          "single_class": false
+        }
+      ]
+    },
+    "cue_masked_source_heldout": {
+      "protocol": "source_heldout",
+      "folds_run": 5,
+      "single_class_folds": 2,
+      "accuracy": 0.9279014000070529,
+      "macro_f1": 0.9185498765043767,
+      "auroc": 0.9584345719947654,
+      "ece": 0.06843590623027763,
+      "worst_fold_accuracy": 0.8709477961310839,
+      "per_fold": [
+        {
+          "n": 11832,
+          "accuracy": 0.9792934415145369,
+          "macro_f1": 0.49476920449207906,
+          "ece": 0.1363639469672788,
+          "auroc": null,
+          "test_groups": [
+            "tribuneindia"
+          ],
+          "single_class": true
+        },
+        {
+          "n": 11321,
+          "accuracy": 0.8709477961310839,
+          "macro_f1": 0.465511543364336,
+          "ece": 0.16801910178335977,
+          "auroc": null,
+          "test_groups": [
+            "augment"
+          ],
+          "single_class": true
+        },
+        {
+          "n": 11189,
+          "accuracy": 0.8797926534989722,
+          "macro_f1": 0.8034249493302674,
+          "ece": 0.19697725889162734,
+          "auroc": 0.9457508083568013,
+          "test_groups": [
+            "alt",
+            "boomlive",
+            "bsmedia",
+            "cnn",
+            "dnaindia",
+            "thelogicalindia",
+            "thelogicalindian",
+            "theprint"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 11188,
+          "accuracy": 0.9559349302824455,
+          "macro_f1": 0.9448769080106086,
+          "ece": 0.09821305019388493,
+          "auroc": 0.9896966810355098,
+          "test_groups": [
+            "dapaan",
+            "factly",
+            "industantimes",
+            "newsmeter",
+            "newsmobile",
+            "teekhimirchi",
+            "thestatesman",
+            "timesnow"
+          ],
+          "single_class": false
+        },
+        {
+          "n": 11184,
+          "accuracy": 0.9512696709585121,
+          "macro_f1": 0.9356880797164446,
+          "ece": 0.06546662280661225,
+          "auroc": 0.9669973302438368,
+          "test_groups": [
+            "afp",
+            "digiteye",
+            "englishtribune",
+            "factchecker",
+            "factcrescendo",
+            "indianexpress",
+            "indiatoday",
+            "ndtv"
+          ],
+          "single_class": false
+        }
+      ]
+    }
+  }
+}
