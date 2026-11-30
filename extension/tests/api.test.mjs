@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildCheckRequest, checkClaim, cleanClaim, describeFailure, normaliseBaseUrl, testConnection, validateClaim, verdictView,
+  buildCheckRequest, checkClaim, cleanClaim, describeFailure, findLocalServer, normaliseBaseUrl, testConnection, validateClaim, verdictView,
 } from "../lib/api.js";
 
 const settings = { apiBase: "http://localhost:8000/", apiKey: "k" };
@@ -108,4 +108,70 @@ test("testConnection: server up but key rejected", async () => {
 test("testConnection: not a NetSentry server / bad address", async () => {
   assert.equal((await testConnection({ apiBase: "http://localhost:8000", apiKey: "k" }, reply(404))).ok, false);
   assert.equal((await testConnection({ apiBase: "ftp://x", apiKey: "k" }, reply(200))).ok, false);
+});
+
+// A fake network: only the listed origins answer, each with its own /v1/health body.
+const network = (hosts) => async (url) => {
+  const origin = new URL(url).origin;
+  const host = hosts[origin];
+  if (!host) throw new TypeError("connection refused");
+  return host(new URL(url).pathname);
+};
+const json = (status, body) => ({ ok: status < 300, status, json: async () => body });
+const netsentry = (path) => (path === "/v1/health" ? json(200, { status: "ok", api_version: "v1" }) : json(200, {}));
+const otherApp = () => json(404, { detail: "Not Found" });
+
+test("404 explains that the address is probably not NetSentry", () => {
+  const message = describeFailure(404, "Not Found", "http://localhost:8000");
+  assert.match(message, /http:\/\/localhost:8000/);
+  assert.match(message, /not the NetSentry API/);
+});
+
+test("findLocalServer finds NetSentry on another local port and skips the configured one", async () => {
+  const fetchImpl = network({ "http://localhost:8000": otherApp, "http://localhost:8001": netsentry });
+  assert.equal(await findLocalServer("http://localhost:8000", fetchImpl), "http://localhost:8001");
+});
+
+test("findLocalServer ignores servers that are not NetSentry and returns null when none exist", async () => {
+  const notNetsentry = () => json(200, { status: "ok" });           // no api_version
+  assert.equal(await findLocalServer("http://localhost:8000", network({ "http://localhost:8001": notNetsentry })), null);
+  assert.equal(await findLocalServer("http://localhost:8000", network({})), null);
+});
+
+test("findLocalServer never probes non-local hosts", async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls += 1; return json(200, { status: "ok", api_version: "v1" }); };
+  assert.equal(await findLocalServer("https://example.com", fetchImpl), null);
+  assert.equal(calls, 0);
+});
+
+test("a 404 from another app on the default port points the user at the NetSentry server", async () => {
+  const fetchImpl = network({ "http://localhost:8000": otherApp, "http://localhost:8001": netsentry });
+  await assert.rejects(
+    checkClaim({ apiBase: "http://localhost:8000", apiKey: "k" }, "some claim text here", null, fetchImpl),
+    (error) => /not the NetSentry API/.test(error.message) && /running at http:\/\/localhost:8001/.test(error.message),
+  );
+});
+
+test("an unreachable local port also suggests where NetSentry is running", async () => {
+  const fetchImpl = network({ "http://localhost:8001": netsentry });
+  await assert.rejects(
+    checkClaim({ apiBase: "http://localhost:8000", apiKey: "k" }, "some claim text here", null, fetchImpl),
+    /Could not reach .*8000.*running at http:\/\/localhost:8001/s,
+  );
+});
+
+test("testConnection suggests the right address when another app holds the port", async () => {
+  const fetchImpl = network({ "http://localhost:8000": otherApp, "http://localhost:8001": netsentry });
+  const result = await testConnection({ apiBase: "http://localhost:8000", apiKey: "k" }, fetchImpl);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /running at http:\/\/localhost:8001/);
+});
+
+test("no hint is added when nothing else is running", async () => {
+  const fetchImpl = network({ "http://localhost:8000": otherApp });
+  await assert.rejects(
+    checkClaim({ apiBase: "http://localhost:8000", apiKey: "k" }, "some claim text here", null, fetchImpl),
+    (error) => !/running at/.test(error.message),
+  );
 });

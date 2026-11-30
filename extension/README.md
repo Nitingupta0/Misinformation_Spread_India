@@ -23,6 +23,16 @@ Package a zip for the Chrome Web Store with `make extension`.
 
 <img src="../docs/assets/extension-options.png" alt="Options page with Test connection" width="420">
 
+## Troubleshooting
+
+| What the card says | Meaning |
+|---|---|
+| "Nothing at http://localhost:8000 answers /v1/check…" | Something is listening there, but it is not the NetSentry API (another app on that port?). If a NetSentry server is found on a nearby local port the message names it; set that address in Options. |
+| "Could not reach the NetSentry server at …" | Nothing is listening on that address. Start the API or fix the address/port. |
+| "The API key was rejected…" | The key in Options differs from the server's `API_MASTER_KEY`. |
+
+The extension does not update itself when you pull new code: after updating the repo, press the reload icon on its card at `chrome://extensions`.
+
 ## Develop
 
 ```bash
