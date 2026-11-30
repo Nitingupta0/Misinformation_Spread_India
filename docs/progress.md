@@ -10,6 +10,26 @@
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: define an honest mentor demo and distinguish a runnable prototype from completion of the original research scope.
 
+## Coordination detection fix + benchmark (2026-11-30)
+
+- **Bug fixed:** the live adapter fabricated one account per anonymous share, so every shared story was reported as "coordinated" (similarity 1.0) and the verdict text claimed coordinated amplification; stories without share data never fired. `scripts/run_coordination.py` was a stub, so no coordination result existed. Two existing tests asserted the buggy behaviour and were replaced.
+- **Method:** `actors/cluster.py` gained opt-in `idf`, `min_shared_content`/`evidence_prefixes`, `max_feature_df` (defaults unchanged); `actors/detector.py` adds `detect_account_coordination` with the validated robust profile; `detect_actors` no longer invents accounts.
+- **Measured (simulation, held-out seeds):** F1 0.25 -> 0.84, organic false-flag rate 23.6 % -> 1.5 % on the headline scenario; F1 0.46 with half participation; F1 0.10 for hashtag-only campaigns. `data/processed/coordination_benchmark.json`, `docs/coordination.md`.
+- **Not done:** real-PHEME run (archive unavailable here); live account-level feed; the dashboard COORDINATED tile stays 0 for RSS-only input (tooltip explains).
+- Validation: `pytest tests/` all passing; `ruff check .` clean.
+
+---
+
+## Live coordination ingestion (2026-11-30)
+
+- **New:** `actors/monitor.py` (bounded, idempotent, source-labelled rolling buffer + cached analysis), `api/routes/coordination.py` (`POST/DELETE /v1/coordination/events`, `GET /clusters`, `GET /status`, `POST /simulate`), `scripts/push_events.py`, dashboard *Account Coordination* panel, `account_coordination` summary in `/v1/stats/analytics`, `docs/coordination.md` ingestion + privacy sections.
+- **Safety:** writes need partner tier; `source="simulation"` is reserved so simulated data is always labelled (clusters report `simulated` only when all evidence is simulated); simulator account ids are opaque hashes; input validated (http(s) urls, size caps, 1,000-event batches).
+- **Bug caught by tests:** pre-filtering to multi-event accounts shrank the population and zeroed the rarity weight of a genuinely rare URL; rarity is now measured over all accounts.
+- **Verified:** real browser (one-click simulation -> 6 SIMULATED clusters), CLI push of an external feed (LIVE cluster alongside simulated ones), auth/validation/error paths; 520 + new tests passing, `ruff` clean.
+- **Not done:** no real account-level feed; buffer is in-memory only; no real-PHEME run.
+
+---
+
 ## Integration of the `Nitin` branch into `main` (2026-11-29)
 
 Merged `main` into `Nitin` (main kept as the base; its Docker, CI gates, lint config, scripts, trained content/virality models and redesigned frontend are untouched) and layered on the pieces main did not have:

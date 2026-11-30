@@ -216,7 +216,7 @@
 <div class="grid grid-cols-2 md:grid-cols-4 gap-[1.5px] bg-primary border-[1.5px] border-primary">
 <div class="bg-background p-4"><div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-1">SCORED</div><div class="font-stat-number text-4xl text-primary" id="an-total">—</div></div>
 <div class="bg-background p-4"><div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-1">FLAGGED_FAKE</div><div class="font-stat-number text-4xl text-error" id="an-fake">—</div></div>
-<div class="bg-background p-4"><div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-1">COORDINATED</div><div class="font-stat-number text-4xl text-secondary-container" id="an-cib">—</div></div>
+<div class="bg-background p-4" title="Accounts currently flagged by the live coordination monitor (/v1/coordination). It is fed by account-level events: real feeds or the built-in simulator. RSS items carry no accounts. See docs/coordination.md."><div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-1">COORD_ACCOUNTS</div><div class="font-stat-number text-4xl text-secondary-container" id="an-cib">—</div></div>
 <div class="bg-background p-4"><div class="font-label-mono text-label-mono uppercase text-on-surface-variant mb-1">AWAITING_T1</div><div class="font-stat-number text-4xl text-primary" id="an-await">—</div></div>
 </div>
 <div class="border-[1.5px] border-primary bg-background p-4">
@@ -234,6 +234,20 @@
 <div id="an-hist" class="flex items-end gap-[2px] h-24 border-b-[1.5px] border-primary"></div>
 <div class="flex justify-between font-label-mono text-[10px] text-on-surface-variant mt-1"><span>0.0</span><span>1.0</span></div>
 </div>
+</div>
+<!-- Account coordination: live monitor fed by /v1/coordination (real feeds or the labelled simulator) -->
+<div class="flex justify-between items-end border-b-[1.5px] border-primary pb-2 mt-8">
+<h3 class="font-headline-lg-mobile text-primary uppercase leading-none text-2xl">Account Coordination</h3>
+<span class="font-label-mono text-label-mono uppercase text-on-surface-variant" id="coord-status">—</span>
+</div>
+<div class="border-[1.5px] border-primary bg-background p-4 flex flex-col gap-4">
+<p class="font-body-md text-on-surface-variant text-sm">Groups of accounts that share the same rare URLs or retweets are flagged. Feeds push account-level events to <code>POST /v1/coordination/events</code>; RSS items carry no accounts. Use the simulator to see detection work end to end &mdash; its data is always labelled <strong>SIMULATED</strong>.</p>
+<div class="flex flex-wrap gap-3">
+<button id="coord-sim-btn" type="button" class="border-[1.5px] border-primary bg-primary text-on-primary px-4 py-2 font-nav-link text-nav-link uppercase hover:bg-secondary-container hover:text-primary transition-colors">Inject simulated campaign</button>
+<button id="coord-clear-btn" type="button" class="border-[1.5px] border-primary px-4 py-2 font-nav-link text-nav-link uppercase hover:bg-primary hover:text-on-primary transition-colors">Clear simulation</button>
+</div>
+<div id="coord-sim-result" class="font-label-mono text-label-mono text-on-surface-variant" aria-live="polite"></div>
+<div id="coord-clusters" class="flex flex-col gap-2"><p class="font-label-mono text-label-mono text-on-surface-variant">NO_CLUSTERS</p></div>
 </div>
 </section>
 </div>

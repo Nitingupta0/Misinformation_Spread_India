@@ -27,6 +27,7 @@ from api.middleware import auth as auth_mw
 from api.middleware import ratelimit as ratelimit_mw
 from api.middleware.audit_log import AuditLogMiddleware
 from api.routes import check as check_routes
+from api.routes import coordination as coordination_routes
 from api.routes import stats as stats_routes
 from api.routes import stories as stories_routes
 from api.routes import virality as virality_routes
@@ -83,6 +84,7 @@ app.add_middleware(AuditLogMiddleware)
 app.include_router(stories_routes.router)
 app.include_router(check_routes.router)
 app.include_router(stats_routes.router)
+app.include_router(coordination_routes.router)
 app.include_router(virality_routes.router)
 
 if (FRONTEND_DIST / "assets").exists():

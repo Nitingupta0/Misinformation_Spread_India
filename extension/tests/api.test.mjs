@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildCheckRequest, checkClaim, cleanClaim, describeFailure, normaliseBaseUrl, validateClaim, verdictView,
+  buildCheckRequest, checkClaim, cleanClaim, describeFailure, normaliseBaseUrl, testConnection, validateClaim, verdictView,
 } from "../lib/api.js";
 
 const settings = { apiBase: "http://localhost:8000/", apiKey: "k" };
@@ -73,4 +73,39 @@ test("verdictView maps labels, confidence and fact-check links", () => {
   });
   assert.equal(verdictView({ label: "???" }).tone, "neutral");
   assert.equal(verdictView({ label: "REAL" }).factCheck, null);
+});
+
+test("network errors name the address that was tried", async () => {
+  const down = async () => { throw new TypeError("fetch failed"); };
+  await assert.rejects(
+    checkClaim({ apiBase: "http://localhost:8001", apiKey: "k" }, "some claim text here", null, down),
+    /localhost:8001/,
+  );
+});
+
+const reply = (status) => async () => ({ ok: status >= 200 && status < 300, status });
+
+test("testConnection: success needs health ok and key accepted", async () => {
+  const r = await testConnection({ apiBase: "localhost:8001", apiKey: "k" }, reply(200));
+  assert.equal(r.ok, true);
+  assert.match(r.message, /8001/);
+});
+
+test("testConnection: unreachable server", async () => {
+  const down = async () => { throw new TypeError("fetch failed"); };
+  const r = await testConnection({ apiBase: "http://localhost:8000", apiKey: "k" }, down);
+  assert.equal(r.ok, false);
+  assert.match(r.message, /Could not reach http:\/\/localhost:8000/);
+});
+
+test("testConnection: server up but key rejected", async () => {
+  const fetchImpl = async (url) => (url.endsWith("/v1/health") ? { ok: true, status: 200 } : { ok: false, status: 401 });
+  const r = await testConnection({ apiBase: "http://localhost:8000", apiKey: "wrong" }, fetchImpl);
+  assert.equal(r.ok, false);
+  assert.match(r.message, /API key was rejected/);
+});
+
+test("testConnection: not a NetSentry server / bad address", async () => {
+  assert.equal((await testConnection({ apiBase: "http://localhost:8000", apiKey: "k" }, reply(404))).ok, false);
+  assert.equal((await testConnection({ apiBase: "ftp://x", apiKey: "k" }, reply(200))).ok, false);
 });

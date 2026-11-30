@@ -17,9 +17,11 @@ popup does the same for pasted text and pre-fills from your current selection.
 1. Start the API: `python run.py --seed-demo`
 2. Open `chrome://extensions`, enable **Developer mode**
 3. **Load unpacked** → choose this `extension/` folder
-4. (Optional) open the extension's **Options** to change the API address / key
+4. If your API is not on `http://localhost:8000` (for example port 8001), open the extension's **Options**, set the address and key, and press **Test connection**. Any `localhost` / `127.0.0.1` port works without extra permission prompts; other hosts ask for permission when you save.
 
 Package a zip for the Chrome Web Store with `make extension`.
+
+<img src="../docs/assets/extension-options.png" alt="Options page with Test connection" width="420">
 
 ## Develop
 

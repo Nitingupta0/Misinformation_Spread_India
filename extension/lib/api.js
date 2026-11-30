@@ -78,7 +78,7 @@ export async function checkClaim(settings, text, pageUrl, fetchImpl = fetch) {
   try {
     response = await fetchImpl(url, init);
   } catch {
-    throw new Error("Could not reach the NetSentry server. Is it running, and is the address correct?");
+    throw new Error(`Could not reach the NetSentry server at ${new URL(url).origin}. Is it running on that address and port? You can change it in the extension options.`);
   }
   if (!response.ok) {
     let detail = null;
@@ -86,6 +86,33 @@ export async function checkClaim(settings, text, pageUrl, fetchImpl = fetch) {
     throw new Error(describeFailure(response.status, detail));
   }
   return response.json();
+}
+
+/**
+ * Check that the configured server is reachable and the API key is accepted.
+ * Returns { ok, message } — never throws, so the options page can show it directly.
+ */
+export async function testConnection(settings, fetchImpl = fetch) {
+  const base = normaliseBaseUrl(settings.apiBase);
+  if (!base) return { ok: false, message: "That address is not a valid http(s) URL." };
+
+  try {
+    const health = await fetchImpl(`${base}/v1/health`);
+    if (!health.ok) return { ok: false, message: `Server answered ${health.status} on /v1/health. Is this a NetSentry server?` };
+  } catch {
+    return { ok: false, message: `Could not reach ${base}. Is the server running on that address and port?` };
+  }
+
+  try {
+    const probe = await fetchImpl(`${base}/v1/stories/top?n=1`, { headers: { "X-API-Key": settings.apiKey || "" } });
+    if (probe.status === 401 || probe.status === 403) {
+      return { ok: false, message: `Server reached at ${base}, but the API key was rejected. Check the key.` };
+    }
+    if (!probe.ok) return { ok: false, message: `Server reached at ${base}, but returned ${probe.status}.` };
+  } catch {
+    return { ok: false, message: `Lost the connection to ${base} while checking the key.` };
+  }
+  return { ok: true, message: `Connected to ${base}. Server is up and the API key is accepted.` };
 }
 
 export function verdictView(verdict) {

@@ -429,6 +429,7 @@
       if (selected === "overview") {
         void loadOverview();
         void loadAnalytics();
+        void loadCoordination();
       }
     };
 
@@ -542,7 +543,7 @@
     const count = (value) => Number(value ?? 0).toLocaleString("en-US");
     set("#an-total", count(data.total));
     set("#an-fake", count(data.by_label?.FAKE));
-    set("#an-cib", count(data.coordinated?.stories_flagged));
+    set("#an-cib", count(data.account_coordination?.flagged_accounts));
     set("#an-await", count(data.awaiting_tier1_confirmation));
     set("#an-updated", `UPDATED ${new Date().toISOString().slice(11, 19)}Z`);
 
@@ -582,6 +583,67 @@
     }
   }
 
+  async function loadCoordination() {
+    const list = $("#coord-clusters");
+    if (!list) return;
+    try {
+      const [status, result] = await Promise.all([request("/v1/coordination/status"), request("/v1/coordination/clusters")]);
+      const sources = Object.entries(status.sources || {}).map(([name, count]) => `${name}: ${count}`).join(" · ") || "no data";
+      const label = $("#coord-status");
+      if (label) label.textContent = `${status.buffer_events} EVENTS · ${status.accounts} ACCOUNTS · ${sources}`.toUpperCase();
+      list.innerHTML = result.clusters.length
+        ? result.clusters.map((cluster) => {
+          const badge = cluster.simulated
+            ? "<span class='px-2 py-0.5 bg-secondary-container text-primary font-label-mono text-[10px] uppercase'>SIMULATED</span>"
+            : "<span class='px-2 py-0.5 bg-primary text-on-primary font-label-mono text-[10px] uppercase'>LIVE</span>";
+          const shown = cluster.members.slice(0, 4).map(escapeHtml).join(", ");
+          const more = cluster.members.length > 4 ? ` +${cluster.members.length - 4} more` : "";
+          const kinds = Object.keys(cluster.shared_feature_kinds || {}).map(escapeHtml).join(", ");
+          return `<div class="border-[1.5px] border-primary p-3 flex flex-col gap-1">
+            <div class="flex items-center gap-3 flex-wrap">${badge}
+              <span class="font-nav-link text-nav-link uppercase">${cluster.size} ACCOUNTS</span>
+              <span class="font-label-mono text-label-mono text-on-surface-variant">SIMILARITY ${fmtNum(cluster.avg_similarity)} · SHARED: ${kinds}</span></div>
+            <div class="font-label-mono text-label-mono break-all">${shown}${more}</div></div>`;
+        }).join("")
+        : "<p class='font-label-mono text-label-mono text-on-surface-variant'>NO_CLUSTERS</p>";
+    } catch (error) {
+      list.innerHTML = renderError(error.message);
+    }
+  }
+
+  function initCoordination() {
+    const simulate = $("#coord-sim-btn");
+    const clear = $("#coord-clear-btn");
+    const output = $("#coord-sim-result");
+    simulate?.addEventListener("click", async () => {
+      setBusy(simulate, true, "Inject simulated campaign", "INJECTING…");
+      try {
+        const out = await request("/v1/coordination/simulate", { method: "POST", body: "{}" });
+        const d = out.detected;
+        if (output) {
+          output.textContent = `SIMULATION · planted ${out.planted.rings} rings (${out.planted.ring_accounts} accounts) among ${out.planted.organic_accounts} organic + ${out.planted.fan_group_decoys} fan-group decoys · `
+            + `detected ${d.clusters} clusters / ${d.flagged_accounts} accounts · recall ${d.recall} · precision ${d.precision} · organic false-flag rate ${d.organic_flag_rate}`;
+        }
+        void loadCoordination();
+        void loadAnalytics();
+      } catch (error) {
+        if (output) output.textContent = `ERROR · ${error.message}`;
+      } finally {
+        setBusy(simulate, false, "Inject simulated campaign");
+      }
+    });
+    clear?.addEventListener("click", async () => {
+      try {
+        const out = await request("/v1/coordination/events?source=simulation", { method: "DELETE" });
+        if (output) output.textContent = `Removed ${out.removed} simulated events.`;
+        void loadCoordination();
+        void loadAnalytics();
+      } catch (error) {
+        if (output) output.textContent = `ERROR · ${error.message}`;
+      }
+    });
+  }
+
   function populateHeroGrid() {
     const grid = $("#hero-grid");
     if (!grid || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -600,6 +662,7 @@
     initHome();
     initEvaluator();
     initMonitoring();
+    initCoordination();
     populateHeroGrid();
   });
 })();
