@@ -65,6 +65,21 @@ async def stats():
 async def analytics(limit: int = Query(1000, ge=1, le=5000)):
     """Live aggregates over the most recent ``limit`` scored stories."""
     if _store is None:
-        return {**analytics_mod.summarise([]), "api_version": "v1"}
+        return {**analytics_mod.summarise([]), "account_coordination": await _account_coordination(), "api_version": "v1"}
     results = await _store.get_recent(limit)
-    return {**analytics_mod.summarise(results), "api_version": "v1"}
+    return {**analytics_mod.summarise(results), "account_coordination": await _account_coordination(), "api_version": "v1"}
+
+
+async def _account_coordination() -> dict:
+    """Summary of the live account-event monitor (see actors/monitor.py)."""
+    import asyncio
+
+    from actors.monitor import shared_monitor
+
+    analysis = await asyncio.to_thread(shared_monitor.analyze)
+    return {
+        "flagged_accounts": analysis["flagged_accounts"],
+        "clusters": len(analysis["clusters"]),
+        "buffer_events": analysis["buffer_events"],
+        "simulated_only": bool(analysis["clusters"]) and all(c["simulated"] for c in analysis["clusters"]),
+    }

@@ -20,6 +20,16 @@
 
 ---
 
+## Live coordination ingestion (2026-11-30)
+
+- **New:** `actors/monitor.py` (bounded, idempotent, source-labelled rolling buffer + cached analysis), `api/routes/coordination.py` (`POST/DELETE /v1/coordination/events`, `GET /clusters`, `GET /status`, `POST /simulate`), `scripts/push_events.py`, dashboard *Account Coordination* panel, `account_coordination` summary in `/v1/stats/analytics`, `docs/coordination.md` ingestion + privacy sections.
+- **Safety:** writes need partner tier; `source="simulation"` is reserved so simulated data is always labelled (clusters report `simulated` only when all evidence is simulated); simulator account ids are opaque hashes; input validated (http(s) urls, size caps, 1,000-event batches).
+- **Bug caught by tests:** pre-filtering to multi-event accounts shrank the population and zeroed the rarity weight of a genuinely rare URL; rarity is now measured over all accounts.
+- **Verified:** real browser (one-click simulation -> 6 SIMULATED clusters), CLI push of an external feed (LIVE cluster alongside simulated ones), auth/validation/error paths; 520 + new tests passing, `ruff` clean.
+- **Not done:** no real account-level feed; buffer is in-memory only; no real-PHEME run.
+
+---
+
 ## Integration of the `Nitin` branch into `main` (2026-11-29)
 
 Merged `main` into `Nitin` (main kept as the base; its Docker, CI gates, lint config, scripts, trained content/virality models and redesigned frontend are untouched) and layered on the pieces main did not have:

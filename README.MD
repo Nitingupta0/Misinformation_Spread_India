@@ -20,7 +20,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 - Baseline metrics produced; temporal GNN upgrade path defined
 
 ### Production Platform
-- FastAPI backend with `/v1/check` (live claim verification), `/v1/stories/top`, `/v1/stats`, `/v1/stats/analytics` (live aggregates over scored stories), and a `/v1/virality` research surface (spread forecasting with a committed LOEO benchmark endpoint)
+- FastAPI backend with `/v1/check` (live claim verification), `/v1/stories/top`, `/v1/stats`, `/v1/stats/analytics` (live aggregates over scored stories), `/v1/coordination/*` (account-event ingestion and coordination clusters), and a `/v1/virality` research surface (spread forecasting with a committed LOEO benchmark endpoint)
 - Vanilla HTML/JS frontend (`/` landing page, `/evaluator` debug view, `/monitoring` dashboard, `/soon` placeholder for unwired buttons) served directly by the API
 - Multilingual claim ingestion and content scoring (English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, code-mixed)
 - RAG-backed retrieval using 22,978 fact-check vectors (verified 2026-10-17) from Indian fact-checkers
@@ -171,7 +171,11 @@ Select text on any page → right-click → **Check with NetSentry**. Manifest V
 
 Groups of accounts with unusually similar sharing behaviour are found by clustering account behaviour traces. The method was fixed and measured (see [`docs/coordination.md`](docs/coordination.md)): popularity-robust similarity (rarity weighting + required shared URLs/retweets) lifts F1 from 0.25 to 0.84 on a **simulated** platform with planted rings and fan-group decoys, and cuts false flags on organic accounts from 23.6 % to 1.5 % — but degrades when members participate half as often (F1 0.46) and fails on hashtag-only campaigns (F1 0.10). Run it with `python scripts/run_coordination.py` (simulation) or `python scripts/run_coordination.py pheme` (real PHEME, descriptive only).
 
-**Limits:** the numbers are simulator results, not accuracy on real platforms; the real-PHEME run has not been executed; and the live pipeline's RSS input carries no account identities, so `cib_detected` stays false there until an account-level feed (X/Telegram) is available.
+**Live ingestion:** feeds with account identity push events to `POST /v1/coordination/events` (partner tier; `python scripts/push_events.py`); `GET /v1/coordination/clusters` and the monitoring page's *Account Coordination* panel show flagged groups, and `POST /v1/coordination/simulate` injects a clearly **SIMULATED** campaign so you can watch detection work end to end.
+
+<img src="docs/assets/coordination.png" alt="Account Coordination panel with a simulated campaign" width="760">
+
+**Limits:** the numbers are simulator results, not accuracy on real platforms; the real-PHEME run has not been executed; the story pipeline's RSS input carries no account identities, so a story's `cib_detected` stays false; and the monitor is in-memory and needs an account-level feed (X/Telegram/export) for real data.
 
 ## Held-out-source Content Benchmark
 

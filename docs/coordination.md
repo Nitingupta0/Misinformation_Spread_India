@@ -1,6 +1,6 @@
 # Coordinated-amplification detection
 
-Status: **method fixed and measured on a simulator; not yet run on real data; no live signal from RSS input.**
+Status: **method fixed and measured on a simulator; live ingestion endpoint and dashboard panel available; not yet run on real data; no live signal from RSS input.**
 
 ## What was wrong
 
@@ -76,17 +76,50 @@ organic accounts with Zipf-distributed content popularity, bursty "news hours" a
   (shared URLs, co-retweets), but a simulator built by the same author as the detector can flatter it. **These numbers are evidence of method behaviour, not
   an accuracy estimate for real platforms.**
 
+## Live ingestion (`/v1/coordination`)
+
+Feeds that know account identity push account-level events; the monitor keeps a bounded rolling window and flags groups of accounts that share rare URLs/retweets.
+
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `POST /v1/coordination/events` | partner tier | push events (`source` + up to 1,000 events) |
+| `GET /v1/coordination/clusters` | API key | currently flagged groups (`min_similarity`, `min_cluster_size`) |
+| `GET /v1/coordination/status` | API key | buffer size, accounts, events per source |
+| `POST /v1/coordination/simulate` | partner tier | inject a **labelled simulated** campaign and report detection quality |
+| `DELETE /v1/coordination/events[?source=...]` | partner tier | clear the buffer (or one source) |
+
+```bash
+python scripts/push_events.py --sample > sample.jsonl
+python scripts/push_events.py sample.jsonl --source myfeed --url http://localhost:8000
+```
+
+Event fields: `user_id` and `timestamp` required; optional `tweet_id`, `urls` (http/https, ≤10), `hashtags`, `mentions`, `retweet_of`.
+`push_events.py --shift-to-now` replays an old capture as if it had just happened.
+
+Behaviour you should know about:
+
+* **Honest labelling.** Every event carries its `source`. A cluster reports `sources` and is `simulated: true` only if *all* of its evidence came from the simulator
+  (`source="simulation"` is reserved and rejected on the ingest endpoint), so a simulated campaign cannot be mistaken for a real detection. The dashboard badges clusters SIMULATED or LIVE.
+* **In-memory and bounded.** At most 50,000 events within a 72-hour window; oldest dropped first; lost on restart. Re-sending the same `(user_id, tweet_id)` is ignored.
+* **Rarity is measured over all accounts**, including one-off accounts. (A first version pre-filtered to multi-event accounts, which shrank the population until a genuinely rare URL looked universal and the group vanished; there is a regression test.)
+* **Simulator accuracy is not real accuracy.** `/simulate` returns precision/recall against its own planted ground truth; see the caveats above.
+
+### Privacy and responsible use
+
+Flagged groups are *behaviourally similar accounts*, not proof of coordination or bad faith — fan communities, newsrooms and ordinary campaigns can look alike (the benchmark's fan-group decoys are flagged 16 % of the time).
+Treat output as a lead for human review. Feeds should send **pseudonymous account ids** (the simulator does), and the partner-tier requirement keeps ingestion closed by default.
+
 ## Real data
 
 * **PHEME** (`python scripts/run_coordination.py pheme`, after `scripts/build_cache.py`) has **no coordination labels**, so it can only produce descriptive
   statistics (cluster counts/sizes, which feature kinds link accounts). The code path is tested on a synthetic cache; it has **not** been run on the real archive
   (the archive is not in the repo and could not be downloaded in the build environment). Its reply-based threads are also a poor stand-in for amplification campaigns.
-* **Live system:** the pipeline's inputs (RSS items) identify only the publishing outlet, so there are no accounts to compare and `cib_detected` stays false.
-  A real live signal needs account-level feeds (X/Twitter, Telegram, platform exports), which are paid, blocked or unavailable today.
+* **Story pipeline:** its inputs (RSS items) identify only the publishing outlet, so there are no accounts to compare and a story's `cib_detected` stays false.
+  The account-level monitor above is separate and works as soon as any feed pushes account events; real feeds (X/Twitter, Telegram, platform exports) are paid, blocked or unavailable today.
 
 ## Suggested next steps
 
 1. Run `pheme` on the real archive and review the top clusters by hand.
-2. A rolling account-event buffer + ingestion endpoint so campaign data (real or simulated) can be injected and flagged live.
+2. A real account-level feed (X/Telegram/platform export) into `/v1/coordination/events`; persistence of the buffer.
 3. Add temporal-synchrony features (posting within seconds of each other) and re-run the stress scenarios.
 4. Label a small real sample (e.g. from a published CIB takedown dataset) to replace the simulator as the yardstick.
