@@ -167,6 +167,12 @@ The monitoring page's **System Overview** tab shows live aggregates from `GET /v
 
 Select text on any page → right-click → **Check with NetSentry**. Manifest V3, no build step, minimal permissions; see [`extension/README.md`](extension/README.md). Load it unpacked while `python run.py` is running; its JS logic has unit tests (`node --test extension/tests/*.test.mjs`).
 
+## Coordination Detection
+
+Groups of accounts with unusually similar sharing behaviour are found by clustering account behaviour traces. The method was fixed and measured (see [`docs/coordination.md`](docs/coordination.md)): popularity-robust similarity (rarity weighting + required shared URLs/retweets) lifts F1 from 0.25 to 0.84 on a **simulated** platform with planted rings and fan-group decoys, and cuts false flags on organic accounts from 23.6 % to 1.5 % — but degrades when members participate half as often (F1 0.46) and fails on hashtag-only campaigns (F1 0.10). Run it with `python scripts/run_coordination.py` (simulation) or `python scripts/run_coordination.py pheme` (real PHEME, descriptive only).
+
+**Limits:** the numbers are simulator results, not accuracy on real platforms; the real-PHEME run has not been executed; and the live pipeline's RSS input carries no account identities, so `cib_detected` stays false there until an account-level feed (X/Telegram) is available.
+
 ## Held-out-source Content Benchmark
 
 Public fake-news corpora are usually built by scraping fact-check sites for "fake" and news sites for "real", so a model can score well by recognising a site's *style*. `ml/eval/content_benchmark.py` evaluates with random splits **and** with whole publishing sources held out (pooled out-of-fold predictions). For the dependency-light character n-gram baseline:

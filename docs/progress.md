@@ -10,6 +10,16 @@
 > Source of truth: [PLAN.md](PLAN.md)  
 > Goal: define an honest mentor demo and distinguish a runnable prototype from completion of the original research scope.
 
+## Coordination detection fix + benchmark (2026-11-30)
+
+- **Bug fixed:** the live adapter fabricated one account per anonymous share, so every shared story was reported as "coordinated" (similarity 1.0) and the verdict text claimed coordinated amplification; stories without share data never fired. `scripts/run_coordination.py` was a stub, so no coordination result existed. Two existing tests asserted the buggy behaviour and were replaced.
+- **Method:** `actors/cluster.py` gained opt-in `idf`, `min_shared_content`/`evidence_prefixes`, `max_feature_df` (defaults unchanged); `actors/detector.py` adds `detect_account_coordination` with the validated robust profile; `detect_actors` no longer invents accounts.
+- **Measured (simulation, held-out seeds):** F1 0.25 -> 0.84, organic false-flag rate 23.6 % -> 1.5 % on the headline scenario; F1 0.46 with half participation; F1 0.10 for hashtag-only campaigns. `data/processed/coordination_benchmark.json`, `docs/coordination.md`.
+- **Not done:** real-PHEME run (archive unavailable here); live account-level feed; the dashboard COORDINATED tile stays 0 for RSS-only input (tooltip explains).
+- Validation: `pytest tests/` all passing; `ruff check .` clean.
+
+---
+
 ## Integration of the `Nitin` branch into `main` (2026-11-29)
 
 Merged `main` into `Nitin` (main kept as the base; its Docker, CI gates, lint config, scripts, trained content/virality models and redesigned frontend are untouched) and layered on the pieces main did not have:

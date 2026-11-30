@@ -45,6 +45,7 @@ data/processed/*
 !data/processed/content_classifier_metrics.json
 !data/processed/virality_benchmark.json
 !data/processed/content_benchmark.json
+!data/processed/coordination_benchmark.json
 data/pheme/
 qdrant_data/
 *.tar

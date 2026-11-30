@@ -1,0 +1,364 @@
+{
+  "simulation": true,
+  "disclaimer": "Synthetic data with planted rings. Measures algorithm behaviour on the simulated patterns; it is not an accuracy estimate on real platform data.",
+  "base_scenario": {
+    "n_organic": 500,
+    "n_rings": 6,
+    "ring_size": [
+      5,
+      10
+    ],
+    "n_communities": 4,
+    "community_size": [
+      8,
+      15
+    ],
+    "n_urls": 300,
+    "n_hashtags": 100,
+    "n_viral_tweets": 5,
+    "camouflage_events": [
+      2,
+      4
+    ],
+    "wave_participation": 0.85,
+    "hashtag_only_rings": false,
+    "hours": 72,
+    "burst_share": 0.3,
+    "seed": 0
+  },
+  "dev_seeds": [
+    100,
+    101,
+    102
+  ],
+  "test_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "example_dataset": {
+    "events": 2166,
+    "users": 587,
+    "ring_users": 46,
+    "community_users": 41
+  },
+  "min_cluster_size": 3,
+  "scenarios": {
+    "default": {
+      "overrides": {},
+      "configs": {
+        "legacy_components": {
+          "profile": {
+            "idf": false,
+            "min_shared_content": 0
+          },
+          "method": "components",
+          "min_similarity": 0.6,
+          "dev_f1": 0.2048,
+          "precision": 0.1552,
+          "precision_sd": 0.0201,
+          "recall": 0.6631,
+          "recall_sd": 0.0505,
+          "f1": 0.2512,
+          "f1_sd": 0.0293,
+          "organic_flag_rate": 0.2363,
+          "organic_flag_rate_sd": 0.0242,
+          "community_flag_rate": 1.0,
+          "community_flag_rate_sd": 0.0,
+          "rings_recovered": 0.4583,
+          "rings_recovered_sd": 0.1614,
+          "clusters": 13.5,
+          "clusters_sd": 2.2913
+        },
+        "legacy_louvain": {
+          "profile": {
+            "idf": false,
+            "min_shared_content": 0
+          },
+          "method": "louvain",
+          "min_similarity": 0.6,
+          "dev_f1": 0.2058,
+          "precision": 0.1575,
+          "precision_sd": 0.0207,
+          "recall": 0.6631,
+          "recall_sd": 0.0505,
+          "f1": 0.2542,
+          "f1_sd": 0.0299,
+          "organic_flag_rate": 0.2308,
+          "organic_flag_rate_sd": 0.024,
+          "community_flag_rate": 1.0,
+          "community_flag_rate_sd": 0.0,
+          "rings_recovered": 0.4375,
+          "rings_recovered_sd": 0.1852,
+          "clusters": 18.125,
+          "clusters_sd": 2.7128
+        },
+        "robust_any_components": {
+          "profile": {
+            "idf": true,
+            "min_shared_content": 2
+          },
+          "method": "components",
+          "min_similarity": 0.6,
+          "dev_f1": 0.5477,
+          "precision": 0.4398,
+          "precision_sd": 0.044,
+          "recall": 0.8466,
+          "recall_sd": 0.064,
+          "f1": 0.578,
+          "f1_sd": 0.0482,
+          "organic_flag_rate": 0.0128,
+          "organic_flag_rate_sd": 0.0105,
+          "community_flag_rate": 0.9344,
+          "community_flag_rate_sd": 0.0385,
+          "rings_recovered": 0.8333,
+          "rings_recovered_sd": 0.1179,
+          "clusters": 11.75,
+          "clusters_sd": 1.5612
+        },
+        "robust_any_louvain": {
+          "profile": {
+            "idf": true,
+            "min_shared_content": 2
+          },
+          "method": "louvain",
+          "min_similarity": 0.6,
+          "dev_f1": 0.5477,
+          "precision": 0.4398,
+          "precision_sd": 0.044,
+          "recall": 0.8466,
+          "recall_sd": 0.064,
+          "f1": 0.578,
+          "f1_sd": 0.0482,
+          "organic_flag_rate": 0.0128,
+          "organic_flag_rate_sd": 0.0105,
+          "community_flag_rate": 0.9344,
+          "community_flag_rate_sd": 0.0385,
+          "rings_recovered": 0.8333,
+          "rings_recovered_sd": 0.1179,
+          "clusters": 11.75,
+          "clusters_sd": 1.5612
+        },
+        "robust_artifacts_components": {
+          "profile": {
+            "idf": true,
+            "min_shared_content": 2,
+            "evidence_prefixes": [
+              "url",
+              "retweet"
+            ]
+          },
+          "method": "components",
+          "min_similarity": 0.5,
+          "dev_f1": 0.8044,
+          "precision": 0.7541,
+          "precision_sd": 0.0757,
+          "recall": 0.9557,
+          "recall_sd": 0.0264,
+          "f1": 0.8405,
+          "f1_sd": 0.0474,
+          "organic_flag_rate": 0.0145,
+          "organic_flag_rate_sd": 0.0114,
+          "community_flag_rate": 0.1625,
+          "community_flag_rate_sd": 0.0559,
+          "rings_recovered": 0.9792,
+          "rings_recovered_sd": 0.0551,
+          "clusters": 10.125,
+          "clusters_sd": 2.0879
+        },
+        "robust_artifacts_louvain": {
+          "profile": {
+            "idf": true,
+            "min_shared_content": 2,
+            "evidence_prefixes": [
+              "url",
+              "retweet"
+            ]
+          },
+          "method": "louvain",
+          "min_similarity": 0.5,
+          "dev_f1": 0.8044,
+          "precision": 0.7541,
+          "precision_sd": 0.0757,
+          "recall": 0.9557,
+          "recall_sd": 0.0264,
+          "f1": 0.8405,
+          "f1_sd": 0.0474,
+          "organic_flag_rate": 0.0145,
+          "organic_flag_rate_sd": 0.0114,
+          "community_flag_rate": 0.1625,
+          "community_flag_rate_sd": 0.0559,
+          "rings_recovered": 0.9792,
+          "rings_recovered_sd": 0.0551,
+          "clusters": 10.125,
+          "clusters_sd": 2.0879
+        }
+      }
+    },
+    "low_participation": {
+      "overrides": {
+        "wave_participation": 0.5
+      },
+      "configs": {
+        "legacy_components": {
+          "profile": {
+            "idf": false,
+            "min_shared_content": 0
+          },
+          "method": "components",
+          "min_similarity": 0.2,
+          "dev_f1": 0.1364,
+          "precision": 0.0734,
+          "precision_sd": 0.0079,
+          "recall": 1.0,
+          "recall_sd": 0.0,
+          "f1": 0.1367,
+          "f1_sd": 0.0136,
+          "organic_flag_rate": 1.0,
+          "organic_flag_rate_sd": 0.0,
+          "community_flag_rate": 1.0,
+          "community_flag_rate_sd": 0.0,
+          "rings_recovered": 1.0,
+          "rings_recovered_sd": 0.0,
+          "clusters": 1,
+          "clusters_sd": 0.0
+        },
+        "robust_any_components": {
+          "profile": {
+            "idf": true,
+            "min_shared_content": 2
+          },
+          "method": "components",
+          "min_similarity": 0.5,
+          "dev_f1": 0.2578,
+          "precision": 0.1824,
+          "precision_sd": 0.0352,
+          "recall": 0.5641,
+          "recall_sd": 0.0963,
+          "f1": 0.2751,
+          "f1_sd": 0.0507,
+          "organic_flag_rate": 0.1288,
+          "organic_flag_rate_sd": 0.0276,
+          "community_flag_rate": 1.0,
+          "community_flag_rate_sd": 0.0,
+          "rings_recovered": 0.2917,
+          "rings_recovered_sd": 0.0722,
+          "clusters": 23,
+          "clusters_sd": 4.1833
+        },
+        "robust_artifacts_components": {
+          "profile": {
+            "idf": true,
+            "min_shared_content": 2,
+            "evidence_prefixes": [
+              "url",
+              "retweet"
+            ]
+          },
+          "method": "components",
+          "min_similarity": 0.5,
+          "dev_f1": 0.435,
+          "precision": 0.5393,
+          "precision_sd": 0.0726,
+          "recall": 0.415,
+          "recall_sd": 0.0994,
+          "f1": 0.4614,
+          "f1_sd": 0.0608,
+          "organic_flag_rate": 0.0163,
+          "organic_flag_rate_sd": 0.0103,
+          "community_flag_rate": 0.1625,
+          "community_flag_rate_sd": 0.0559,
+          "rings_recovered": 0.2292,
+          "rings_recovered_sd": 0.116,
+          "clusters": 8.375,
+          "clusters_sd": 2.4463
+        }
+      }
+    },
+    "hashtag_only_rings": {
+      "overrides": {
+        "hashtag_only_rings": true
+      },
+      "configs": {
+        "legacy_components": {
+          "profile": {
+            "idf": false,
+            "min_shared_content": 0
+          },
+          "method": "components",
+          "min_similarity": 0.5,
+          "dev_f1": 0.1714,
+          "precision": 0.1032,
+          "precision_sd": 0.0166,
+          "recall": 0.7716,
+          "recall_sd": 0.0873,
+          "f1": 0.1819,
+          "f1_sd": 0.0278,
+          "organic_flag_rate": 0.5717,
+          "organic_flag_rate_sd": 0.0507,
+          "community_flag_rate": 1.0,
+          "community_flag_rate_sd": 0.0,
+          "rings_recovered": 0.625,
+          "rings_recovered_sd": 0.2165,
+          "clusters": 7.5,
+          "clusters_sd": 2.7386
+        },
+        "robust_any_components": {
+          "profile": {
+            "idf": true,
+            "min_shared_content": 2
+          },
+          "method": "components",
+          "min_similarity": 0.6,
+          "dev_f1": 0.3459,
+          "precision": 0.299,
+          "precision_sd": 0.0495,
+          "recall": 0.4356,
+          "recall_sd": 0.0873,
+          "f1": 0.3538,
+          "f1_sd": 0.0609,
+          "organic_flag_rate": 0.0138,
+          "organic_flag_rate_sd": 0.0118,
+          "community_flag_rate": 0.9459,
+          "community_flag_rate_sd": 0.0294,
+          "rings_recovered": 0.1458,
+          "rings_recovered_sd": 0.1301,
+          "clusters": 11,
+          "clusters_sd": 1.9365
+        },
+        "robust_artifacts_components": {
+          "profile": {
+            "idf": true,
+            "min_shared_content": 2,
+            "evidence_prefixes": [
+              "url",
+              "retweet"
+            ]
+          },
+          "method": "components",
+          "min_similarity": 0.2,
+          "dev_f1": 0.0777,
+          "precision": 0.0612,
+          "precision_sd": 0.0154,
+          "recall": 0.3609,
+          "recall_sd": 0.0728,
+          "f1": 0.1047,
+          "f1_sd": 0.0256,
+          "organic_flag_rate": 0.4848,
+          "organic_flag_rate_sd": 0.0222,
+          "community_flag_rate": 0.7019,
+          "community_flag_rate_sd": 0.0384,
+          "rings_recovered": 0.0417,
+          "rings_recovered_sd": 0.0722,
+          "clusters": 1.875,
+          "clusters_sd": 0.927
+        }
+      }
+    }
+  }
+}

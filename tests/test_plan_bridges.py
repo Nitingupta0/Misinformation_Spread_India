@@ -39,24 +39,27 @@ def test_graph_adapter_roundtrip() -> None:
 
 
 @pytest.mark.asyncio
-async def test_coordination_wiring() -> None:
-    item = make_item(title="Shared hoax")
+async def test_anonymous_shares_are_not_flagged_as_coordination() -> None:
+    """Regression: share timestamps used to be turned into one fabricated account per
+    share, so ANY shared story looked like a perfectly coordinated group."""
+    item = make_item(title="Widely shared story")
     now = datetime.now(timezone.utc)
-    item.spread_timestamps = [now, now]
+    item.spread_count = 6
+    item.spread_timestamps = [now] * 6
 
     detector = FakeNewsDetector()
     result = await detector.detect(StoryCluster(cluster_id=item.id, items=[item]))
 
-    assert result.cib_detected is True
-    assert result.actor_cluster_id is not None
+    assert result.cib_detected is False
+    assert result.actor_cluster_id is None
+    assert "Coordinated amplification" not in result.explanation
 
 
 @pytest.mark.asyncio
-async def test_detect_actors_returns_cluster_list() -> None:
-    item = make_item(title="Another coordinated spread")
+async def test_detect_actors_needs_account_level_evidence() -> None:
+    item = make_item(title="Another widely shared story")
     now = datetime.now(timezone.utc)
-    item.spread_timestamps = [now, now]
+    item.spread_timestamps = [now, now, now]
 
-    clusters = await detect_actors([item])
-    assert isinstance(clusters, list)
-    assert len(clusters) >= 1
+    assert await detect_actors([item]) == []
+    assert await detect_actors([]) == []
