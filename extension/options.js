@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, normaliseBaseUrl } from "./lib/api.js";
+import { DEFAULT_SETTINGS, normaliseBaseUrl, testConnection } from "./lib/api.js";
 
 const $ = id => document.getElementById(id);
 const status = msg => { $("status").textContent = msg; };
@@ -20,4 +20,11 @@ $("save").addEventListener("click", async () => {
   }
   await chrome.storage.sync.set({ apiBase, apiKey: $("apiKey").value.trim() });
   status("Saved.");
+});
+
+// Tests whatever is currently typed in the form (saved or not).
+$("test").addEventListener("click", async () => {
+  status("Testing…");
+  const result = await testConnection({ apiBase: $("apiBase").value, apiKey: $("apiKey").value.trim() });
+  status(result.message);
 });

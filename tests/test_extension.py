@@ -35,6 +35,8 @@ def test_permissions_are_minimal():
     assert set(MANIFEST["permissions"]) <= allowed
     # Broad host access must be optional (user-granted), never install-time.
     assert all(h.startswith(("http://localhost", "http://127.0.0.1")) for h in MANIFEST["host_permissions"])
+    # Local development servers may run on any port (8000, 8001, ...).
+    assert {"http://localhost/*", "http://127.0.0.1/*"} <= set(MANIFEST["host_permissions"])
     assert "<all_urls>" not in MANIFEST["host_permissions"]
 
 
