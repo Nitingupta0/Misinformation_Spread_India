@@ -608,7 +608,7 @@ class TestSuggestions:
         assert parse_language_floors(line.split("=", 1)[1]) == {"te": float("inf"), "ta": float("inf")}
 
 
-def test_probe_model_comparison_wording():
+def test_probe_model_comparison_is_relative_to_english():
     sys.path.insert(0, str(ROOT / "scripts"))
     try:
         spec = importlib.util.spec_from_file_location("probe_model_cli", ROOT / "scripts" / "probe_model.py")
@@ -616,9 +616,15 @@ def test_probe_model_comparison_wording():
         spec.loader.exec_module(module)
     finally:
         sys.path.remove(str(ROOT / "scripts"))
-    now = {"mean": 0.79, "share_ge_90": 0.24}
-    assert module.compare(now, {"mean": 0.25, "share_ge_90": 0.0}).startswith("FIXES the collapse")
-    assert module.compare({"mean": 0.5, "share_ge_90": 0.0}, {"mean": 0.3, "share_ge_90": 0.0}).startswith("better")
-    assert module.compare({"mean": 0.3, "share_ge_90": 0.0}, {"mean": 0.6, "share_ge_90": 0.0}).startswith("WORSE")
-    assert module.compare(now, {"mean": 0.78, "share_ge_90": 0.2}) == "about the same"
-    assert module.compare(None, now).startswith("n/a")
+    mean = lambda m: {"mean": m}  # noqa: E731
+    en_now, en_cand = mean(0.20), mean(0.78)  # e5-style: every score is higher, English included
+    kw = {"current_en": en_now, "candidate_en": en_cand}
+    # Telugu collapsed under the current model (+0.48 over English) but sits level with English under e5 (+0.03)
+    assert module.compare(mean(0.68), mean(0.81), **kw).startswith("FIXES the collapse")
+    # a uniform rise from ~0.2-0.3 to ~0.8 is a scale change, not degradation
+    assert module.compare(mean(0.28), mean(0.81), **kw).startswith("about the same")
+    # a language that becomes MORE inflated relative to English under the candidate is flagged
+    assert module.compare(mean(0.25), mean(0.95), **kw).startswith("WORSE relative")
+    assert module.compare(mean(0.35), mean(0.78), **kw).startswith("better")
+    assert module.compare(None, mean(0.5), **kw).startswith("n/a")
+    assert module.compare(mean(0.5), mean(0.5)).startswith("n/a (needs English")

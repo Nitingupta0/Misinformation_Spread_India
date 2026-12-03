@@ -22,7 +22,7 @@ from _bootstrap import bootstrap_src
 
 bootstrap_src()
 
-from probe_similarity import DEFAULT_LANGUAGES, fetch_vectors, pair_stats, verdict_for
+from probe_similarity import DEFAULT_LANGUAGES, fetch_vectors, pair_stats
 
 
 async def fetch_texts(url: str, collection: str, language: str, limit: int) -> list[str]:
@@ -50,17 +50,27 @@ async def fetch_texts(url: str, collection: str, language: str, limit: int) -> l
         await client.close()
 
 
-def compare(current: dict | None, candidate: dict | None) -> str:
+def compare(current: dict | None, candidate: dict | None, *, current_en: dict | None = None,
+            candidate_en: dict | None = None) -> str:
+    """Judge a candidate for one language *relative to English under the same model*.
+
+    Models use very different similarity scales (e5 squeezes every score into roughly 0.7-1.0), so comparing
+    absolute means across models would call a healthy model "worse". What matters is how far a language sits
+    above English within each model: that gap is the collapse. This says nothing about whether related pairs
+    score higher than unrelated ones; use scripts/eval_retrieval.py for that."""
     if current is None or candidate is None:
         return "n/a (too few entries)"
-    drop = current["mean"] - candidate["mean"]
-    if candidate["share_ge_90"] < 0.01 <= current["share_ge_90"]:
-        return f"FIXES the collapse (mean {current['mean']:.2f} -> {candidate['mean']:.2f})"
-    if drop >= 0.10:
-        return f"better (mean {current['mean']:.2f} -> {candidate['mean']:.2f})"
-    if drop <= -0.10:
-        return f"WORSE (mean {current['mean']:.2f} -> {candidate['mean']:.2f})"
-    return "about the same"
+    if current_en is None or candidate_en is None:
+        return "n/a (needs English as the reference)"
+    gap_now = current["mean"] - current_en["mean"]
+    gap_cand = candidate["mean"] - candidate_en["mean"]
+    if gap_now >= 0.25 and gap_cand < 0.10:
+        return f"FIXES the collapse (gap over English {gap_now:+.2f} -> {gap_cand:+.2f})"
+    if gap_cand - gap_now >= 0.10:
+        return f"WORSE relative to English ({gap_now:+.2f} -> {gap_cand:+.2f})"
+    if gap_now - gap_cand >= 0.10:
+        return f"better ({gap_now:+.2f} -> {gap_cand:+.2f})"
+    return f"about the same ({gap_now:+.2f} -> {gap_cand:+.2f})"
 
 
 async def main_async(args) -> int:
@@ -71,21 +81,27 @@ async def main_async(args) -> int:
     url = args.qdrant_url or QDRANT_URL
     print(f"Loading {args.model} ...")
     model = SentenceTransformer(args.model)
-    print(f"\nRandom pairs of DIFFERENT entries per language. 'now' = stored vectors, 'cand' = {args.model}\n")
-    print(f"{'lang':<5}{'n':>5} {'mean now':>9}{'mean cand':>10}{'p95 now':>9}{'p95 cand':>9}{'>=.90 now':>10}{'>=.90 cand':>11}   result")
+    print(f"\nRandom pairs of DIFFERENT entries per language. 'now' = stored vectors, 'cand' = {args.model}")
+    print("Judged relative to English under the same model (scales differ between models).\n")
+    results = {}
     for language in args.languages:
         stored = await fetch_vectors(url, QDRANT_COLLECTION, language, args.per_language)
         texts = await fetch_texts(url, QDRANT_COLLECTION, language, args.per_language)
-        now = pair_stats(stored, n_pairs=args.pairs)
         vectors = model.encode([args.prefix + t for t in texts], show_progress_bar=False, normalize_embeddings=True) if texts else []
-        cand = pair_stats(vectors, n_pairs=args.pairs) if len(texts) >= 2 else None
+        results[language] = (
+            pair_stats(stored, n_pairs=args.pairs),
+            pair_stats(vectors, n_pairs=args.pairs) if len(texts) >= 2 else None,
+        )
+    now_en, cand_en = results.get("en", (None, None))
+    print(f"{'lang':<5}{'n':>5} {'mean now':>9}{'mean cand':>10}{'p95 now':>9}{'p95 cand':>9}   result")
+    for language, (now, cand) in results.items():
         if now is None or cand is None:
-            print(f"{language:<5}{len(texts):>5}   (not enough entries)")
+            print(f"{language:<5}{'<2':>5}   (not enough entries)")
             continue
-        print(f"{language:<5}{now['entries']:>5} {now['mean']:>9.2f}{cand['mean']:>10.2f}{now['p95']:>9.2f}{cand['p95']:>9.2f}"
-              f"{now['share_ge_90']:>10.1%}{cand['share_ge_90']:>11.1%}   {compare(now, cand)}  [{verdict_for(cand, None)[:14]}]")
-    print("\nA candidate is only worth migrating to if it fixes the collapse for te/ta WITHOUT making en/hi worse,")
-    print("and a high similarity should still mean related. Check that on real claim pairs before re-embedding the KB.")
+        verdict = "reference" if language == "en" else compare(now, cand, current_en=now_en, candidate_en=cand_en)
+        print(f"{language:<5}{now['entries']:>5} {now['mean']:>9.2f}{cand['mean']:>10.2f}{now['p95']:>9.2f}{cand['p95']:>9.2f}   {verdict}")
+    print("\nThis only shows that unrelated texts no longer look alike. It does NOT show that related texts score higher")
+    print("than unrelated ones. Run scripts/eval_retrieval.py before migrating anything.")
     return 0
 
 

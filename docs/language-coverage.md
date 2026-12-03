@@ -48,9 +48,37 @@ This is a mitigation, not a fix: it makes the system stop trusting retrieval whe
 `python scripts/probe_model.py intfloat/multilingual-e5-small --prefix "passage: "` re-embeds a sample of your own KB text with a
 candidate model and compares the same statistics with the stored vectors, writing nothing. Candidates worth testing: 
 `intfloat/multilingual-e5-small` (384-d, the same size as today), `sentence-transformers/LaBSE` (768-d), `BAAI/bge-m3` (1024-d).
-A candidate is worth migrating to only if it removes the Tamil/Telugu collapse **without** making English/Hindi worse, and a high
-similarity still means "related" on real claim pairs. Migrating means re-embedding the whole KB into a new collection and
-switching `EMBEDDING_MODEL` / `VECTOR_SIZE` / `QDRANT_COLLECTION`; that has not been done or measured.
+That script only looks at **unrelated** pairs, and it judges each language against English *under the same model*. Models use
+different similarity scales (multilingual-e5 squeezes every score into roughly 0.7-1.0, so even English "unrelated" pairs average
+about 0.8), so comparing raw numbers across models, or applying today's 0.40/0.92 bands to a new model, is meaningless. It can show
+that a candidate stops treating everything as similar; it cannot show that it still finds the *related* text.
+
+## Does it still find the right text? `eval_retrieval.py`
+
+`python scripts/eval_retrieval.py [model] [--query-prefix "query: " --passage-prefix "passage: "]` uses real labelled pairs. FakeCovid
+gives, for each fact-check, the English claim and the headline of the original article in its own language (site-name suffixes are
+stripped). For each language it embeds the claims and the native headlines and asks whether the correct headline is ranked first
+among all of that language's headlines. The metrics are rank-based, so MiniLM, e5 and LaBSE compare fairly:
+
+| metric | meaning |
+| --- | --- |
+| `recall@1`, `recall@5`, `MRR` | how high the correct headline ranks (read `recall@1` against `chance@1` = 1/n) |
+| `AUROC` | chance the correct headline outscores a random wrong one; 0.5 = no signal |
+
+A model whose similarities collapse (everything scores alike) gets AUROC 0.5 here, whatever its raw numbers look like. Sample sizes
+are small for some languages (Tamil 56, Malayalam 66, Punjabi 16, Urdu 17 pairs), so check `n` before trusting a figure. This is
+cross-lingual (English claim to native headline), which is a harder task than same-language matching, but it is the same for every
+model being compared.
+
+A candidate is worth migrating to only if it (1) removes the Tamil/Telugu collapse, (2) does not make English/Hindi worse on
+`recall@1`/`MRR`/`AUROC`, and (3) scores clearly above chance on the languages it is meant to fix. Migrating means re-embedding the
+whole KB into a new collection and switching `EMBEDDING_MODEL` / `VECTOR_SIZE` / `QDRANT_COLLECTION`, and recalibrating the similarity
+thresholds for the new model's scale. None of that has been done.
+
+Because the embedder also underlies the de-duplication thresholds, `CHECK_MATCH_SIMILARITY_THRESHOLD`, the trained content classifier
+and the negation tests, a global swap is a larger change than it looks. If a candidate only wins on the unsupported languages, the
+lower-risk design is language-routed retrieval: keep MiniLM for en/hi/mr/gu/ur and add a second collection embedded with the new
+model for ta/te/bn/ml/pa/kn only. That is a design option, not something implemented.
 
 ## Honesty note
 
