@@ -163,6 +163,14 @@ The monitoring page's **System Overview** tab shows live aggregates from `GET /v
 
 <img src="docs/assets/analytics.png" alt="Live analytics on the monitoring page" width="760">
 
+## Verify Your Local Setup
+
+```bash
+python scripts/doctor.py
+```
+
+One command that checks Python and packages, `.env`, which local ports are in use and by what (it tells NetSentry apart from other apps), the API key, and a real `/v1/check` round trip, then says what to fix. It uses only the standard library, never prints your key, and exits non-zero if anything failed. `python scripts/doctor.py --url http://localhost:8001 --key <key>` tests a specific server.
+
 ## Browser Extension
 
 Select text on any page → right-click → **Check with NetSentry**. Manifest V3, no build step, minimal permissions; see [`extension/README.md`](extension/README.md). Load it unpacked while `python run.py` is running; its JS logic has unit tests (`node --test extension/tests/*.test.mjs`).

@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 PYTHON ?= python
 
-.PHONY: help install run demo test smoke lint fix docker extension benchmark
+.PHONY: help install run demo test smoke lint fix docker extension benchmark doctor
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -36,3 +36,6 @@ extension:  ## Package the browser extension as dist/netsentry-extension.zip
 benchmark:  ## Fetch datasets and run the held-out-source content benchmark
 	$(PYTHON) scripts/fetch_datasets.py hindi ifnd
 	$(PYTHON) scripts/benchmark_content.py --datasets hindi ifnd
+
+doctor:  ## Check the local setup (ports, API key, a real /v1/check round trip)
+	$(PYTHON) scripts/doctor.py
