@@ -12,7 +12,7 @@ export const MAX_CLAIM_LENGTH = 5000;
 export const VERDICTS = Object.freeze({
   FAKE: { label: "Likely false", tone: "bad" },
   REAL: { label: "Likely true", tone: "good" },
-  UNVERIFIED: { label: "Not enough evidence", tone: "neutral" },
+  UNVERIFIED: { label: "No matching fact-check found", tone: "neutral" },
 });
 
 /** Normalise a user-typed API address; returns null if it is not a usable http(s) URL. */
@@ -219,6 +219,11 @@ export function verdictView(verdict) {
     label: meta.label,
     tone: meta.tone,
     confidencePct: Math.round((verdict.confidence ?? 0) * 100),
+    // A percentage next to "no matching fact-check" reads as confidence in something; only show it for a ruling.
+    showConfidence: verdict.label === "FAKE" || verdict.label === "REAL",
+    caveat: verdict.label === "FAKE" || verdict.label === "REAL"
+      ? null
+      : "No fact-check on this claim was found in our database. That does not mean it is true or false; it may be new.",
     explanation: verdict.explanation ?? "",
     warning: verdict.coverage_warning ?? null,
     coordinated: Boolean(verdict.cib_detected),

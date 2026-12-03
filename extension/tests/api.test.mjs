@@ -68,7 +68,7 @@ test("verdictView maps labels, confidence and fact-check links", () => {
     fact_check_url: "https://x.y/z", fact_check_title: "T",
   });
   assert.deepEqual(v, {
-    label: "Likely false", tone: "bad", confidencePct: 88, explanation: "e", warning: "w",
+    label: "Likely false", tone: "bad", confidencePct: 88, showConfidence: true, caveat: null, explanation: "e", warning: "w",
     coordinated: true, factCheck: { url: "https://x.y/z", title: "T", note: null, related: false },
   });
   assert.equal(verdictView({ label: "???" }).tone, "neutral");
@@ -92,6 +92,14 @@ test("verdictView flags a related fact-check so the UI can warn about it", () =>
   const v = verdictView({ label: "FAKE", confidence: 0.7, fact_check_url: "https://x.y/z", fact_check_similarity: 0.5, fact_check_relevance: "related" });
   assert.equal(v.factCheck.related, true);
   assert.match(v.factCheck.note, /50% similar/);
+});
+
+test("an unverified result shows no percentage and says it is not a finding", () => {
+  const v = verdictView({ label: "UNVERIFIED", confidence: 0.09 });
+  assert.equal(v.label, "No matching fact-check found");
+  assert.equal(v.showConfidence, false);
+  assert.match(v.caveat, /does not mean it is true or false/);
+  assert.equal(verdictView({ label: "REAL", confidence: 0.7 }).caveat, null);
 });
 
 test("network errors name the address that was tried", async () => {

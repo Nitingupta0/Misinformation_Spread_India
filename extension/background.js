@@ -35,12 +35,12 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     const verdict = verdictView(await checkClaim(settings, checked.claim, info.pageUrl ?? tab.url));
     await show(tab.id, {
       tone: verdict.tone,
-      title: `${verdict.label} · ${verdict.confidencePct}%`,
+      title: verdict.showConfidence ? `${verdict.label} · ${verdict.confidencePct}%` : verdict.label,
       claim: checked.claim,
       body: verdict.explanation,
       warning: verdict.warning ?? (verdict.coordinated ? "Spread pattern resembles coordinated amplification." : null),
       link: verdict.factCheck,
-      foot: "Automated assessment — verify with trusted sources.",
+      foot: verdict.caveat ?? "Automated assessment — verify with trusted sources.",
     });
   } catch (error) {
     await show(tab.id, { tone: "error", title: "Check failed", claim: checked.claim, body: error.message });

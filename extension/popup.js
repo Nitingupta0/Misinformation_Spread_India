@@ -60,7 +60,13 @@ $("check").addEventListener("click", async () => {
         extra.push(n);
       }
     }
-    show(v.tone, `${v.label} · ${v.confidencePct}%`, v.explanation, extra);
+    if (v.caveat) {
+      const c = document.createElement("p");
+      c.className = "note";
+      c.textContent = v.caveat;
+      extra.push(c);
+    }
+    show(v.tone, v.showConfidence ? `${v.label} · ${v.confidencePct}%` : v.label, v.explanation, extra);
   } catch (error) {
     show("error", "Check failed", error.message);
   } finally {
