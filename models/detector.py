@@ -52,6 +52,12 @@ from sources.fetcher import NewsItem
 
 logger = logging.getLogger(__name__)
 
+# Explicit label of a near-exact already-seeded story, when no fact-checker
+# verdict is available. Deliberately weaker than the Tier 0 floor/ceiling:
+# the source that supplied the label is not necessarily a fact-checker.
+KNOWN_STORY_FAKE_FLOOR = 0.65
+KNOWN_STORY_REAL_CEILING = 0.30
+
 
 # ---------------------------------------------------------------------------
 # DetectionResult — the core output contract (frozen schema; see system spec)
@@ -87,6 +93,7 @@ class DetectionResult:
     debug_explanation: str = ""
     scored_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     topic_tags: list[str] = field(default_factory=list)
+    contradiction_flip: bool = False   # provenance: verdict came from the query-time guard
 
 
 # ---------------------------------------------------------------------------
@@ -365,10 +372,27 @@ class FakeNewsDetector:
         self._source = SourceScorer()
         self._cross = CrossSourceScorer()
 
-    async def detect(self, cluster: StoryCluster) -> DetectionResult:
+    async def detect(
+        self,
+        cluster: StoryCluster,
+        contradiction_flip: bool = False,
+        contradiction_reference: Optional[str] = None,
+        contradiction_polarity: str = "FAKE",
+        propagated_label: Optional[str] = None,
+    ) -> DetectionResult:
         """
         Run all four scorers, fuse scores, apply overrides and source gate.
         Never raises — all component failures default to 0.0.
+
+        `contradiction_flip` is set by pipeline.process_item when a /v1/check
+        claim explicitly negates a trusted reference story. It is applied last
+        (after the source gate) so the verdict cannot be downgraded by a
+        high-risk-topic gate. `contradiction_polarity` is REAL when the
+        negated reference was itself a verified debunk (denying a false claim
+        states a true one), otherwise FAKE.
+
+        `propagated_label` is the explicit label of a near-exact seeded story
+        the submission matched; it is a weaker signal than a Tier 0 verdict.
         """
         rep = cluster.representative
         items = cluster.items
@@ -446,12 +470,39 @@ class FakeNewsDetector:
                     floor_applied = True
                 final_score = floored
 
+        # --- Explicit label of a near-exact known story ---
+        known_label_applied = False
+        if propagated_label in ("fake", "misleading"):
+            if final_score < KNOWN_STORY_FAKE_FLOOR:
+                known_label_applied = True
+            final_score = max(final_score, KNOWN_STORY_FAKE_FLOOR)
+        elif propagated_label in ("real", "true", "verified"):
+            if final_score > KNOWN_STORY_REAL_CEILING:
+                known_label_applied = True
+            final_score = min(final_score, KNOWN_STORY_REAL_CEILING)
+
         # --- Label assignment ---
         if final_score >= FAKE_THRESHOLD:
             label = "FAKE"
         elif final_score <= REAL_THRESHOLD:
             label = "REAL"
         else:
+            label = "UNVERIFIED"
+
+        # Unverified user submissions with no fact-check, no RAG verdict and
+        # no known-story label have no evidence FOR the claim, whether this is
+        # the first submission or a later wording variant of the same novel
+        # claim.  Absence of warning signals is not proof of truth.
+        no_evidence_gate = (
+            all(item.source_tier >= 3 for item in items)
+            and rep.source_tier >= 3
+            and fact_checker_verdict is None
+            and rag_verdict is None
+            and not known_label_applied
+            and not contradiction_flip
+            and label == "REAL"
+        )
+        if no_evidence_gate:
             label = "UNVERIFIED"
 
         # --- Coverage multiplier on confidence ---
@@ -513,6 +564,12 @@ class FakeNewsDetector:
                     "We couldn't find a fact-check or strong signal that confirms or debunks this claim."
                 )
 
+        if no_evidence_gate:
+            human_parts.append(
+                "There's no trusted source or fact-check behind this specific claim, "
+                "so we're leaving it unverified rather than calling it true."
+            )
+
         if source_score > 0.6:
             human_parts.append(
                 "It's circulating mainly through low-credibility channels — unverified social accounts "
@@ -539,6 +596,12 @@ class FakeNewsDetector:
             debug_explanation = f"Tier 0 verdict: {fact_checker_verdict}. " + debug_explanation
         if floor_applied:
             debug_explanation = "Floor applied. " + debug_explanation
+        if known_label_applied:
+            debug_explanation = (
+                f"Known-story label applied ({propagated_label}). " + debug_explanation
+            )
+        if no_evidence_gate:
+            debug_explanation = "No-evidence gate applied. " + debug_explanation
 
         result = DetectionResult(
             cluster_id=cluster.cluster_id,
@@ -582,6 +645,49 @@ class FakeNewsDetector:
                 result.explanation += " Coordinated amplification signals were detected for this story."
         except Exception as exc:
             logger.warning("Coordination detection failed (%s); continuing without CIB signal", exc)
+
+        # Query-time contradiction guard, applied AFTER every other override
+        # (including the source gate) so a verified reference cannot be
+        # inherited by a claim that asserts the opposite of it.
+        if contradiction_flip:
+            reference_title = contradiction_reference or rep.title
+            # No fact-checker and no score floor were involved — do not claim
+            # otherwise in debug output or persisted records.
+            result.fact_checker_verdict = None
+            result.floor_applied = False
+            result.contradiction_flip = True
+            result.awaiting_tier1_confirmation = False
+            if contradiction_polarity == "REAL":
+                real_score = min(REAL_THRESHOLD - 0.05, 0.15)
+                result.final_score = real_score
+                result.label = "REAL"
+                result.confidence = round(
+                    abs(real_score - 0.5) * 2 * coverage_mult, 3
+                )
+                result.explanation = (
+                    "This claim states the opposite of a verified false claim "
+                    f'("{_quote(reference_title)}"), so it is accurate. It is '
+                    "scored as the corrected claim rather than as a paraphrase "
+                    "of the debunk."
+                )
+            else:
+                fake_score = max(FAKE_THRESHOLD + 0.05, 0.85)
+                result.final_score = fake_score
+                result.label = "FAKE"
+                result.confidence = round(
+                    abs(fake_score - 0.5) * 2 * coverage_mult, 3
+                )
+                result.explanation = (
+                    "This claim states the opposite of a verified true story "
+                    f'("{_quote(reference_title)}"), so it is false. It is scored '
+                    "as a new, contradictory claim rather than as a paraphrase of "
+                    "the verified report."
+                )
+            result.debug_explanation = (
+                f"Query-time contradiction guard applied "
+                f"(polarity={contradiction_polarity}, no fact-checker involved). "
+                + result.debug_explanation
+            )
 
         logger.debug(
             "Cluster %s → label=%s score=%.3f confidence=%.3f coverage=%s",
