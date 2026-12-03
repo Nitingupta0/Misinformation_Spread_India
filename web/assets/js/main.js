@@ -195,6 +195,213 @@
     void loadExecutionLog();
     void loadViralityBenchmark();
     initViralityDemo();
+    initIngestDemo();
+  }
+
+  // -------------------------------------------------------------------------
+  // Live ingestion timeline demo (deterministic replay over the real pipeline)
+  // -------------------------------------------------------------------------
+  function initIngestDemo() {
+    const scenarioSelect = $("#ingest-scenario");
+    const loadBtn = $("#ingest-load-btn");
+    const stepBtn = $("#ingest-step-btn");
+    const playBtn = $("#ingest-play-btn");
+    const resetBtn = $("#ingest-reset-btn");
+    const status = $("#ingest-status");
+    const timeline = $("#ingest-timeline");
+    const graph = $("#ingest-graph");
+    const featureRows = $("#ingest-feature-rows");
+    const formula = $("#ingest-formula");
+    const matchLine = $("#ingest-match");
+    if (!scenarioSelect || !loadBtn) return;
+
+    const BASE_FORMULA = [
+      "tgnn = 0.35*rate + 0.40*cascade + 0.25*depth",
+      "virality = 0.45*rate + 0.35*cascade + 0.20*depth"
+    ].join("\n");
+
+    let scenarios = null;
+    let stepIndex = 0;
+    let playing = false;
+
+    const setStatus = (text) => { if (status) status.textContent = text; };
+    const resetPanels = () => {
+      if (timeline) timeline.innerHTML = '<p class="font-label-mono text-label-mono text-on-surface-variant uppercase">NO_INGESTED_STEPS_YET</p>';
+      if (graph) graph.innerHTML = '<span class="font-label-mono text-label-mono text-on-surface-variant uppercase">GRAPH_WAITING_FOR_FIRST_INGEST</span>';
+      if (featureRows) featureRows.textContent = "WAITING";
+      if (formula) formula.textContent = BASE_FORMULA;
+      if (matchLine) matchLine.textContent = "MINILM MATCH: —";
+    };
+
+    async function ensureScenario() {
+      if (!scenarios) {
+        const data = await request("/v1/ingest/scenario");
+        scenarios = data.scenarios || {};
+      }
+      return scenarios[scenarioSelect.value] || [];
+    }
+
+    async function runStep() {
+      const events = await ensureScenario();
+      if (stepIndex >= events.length) {
+        setStatus("SCENARIO COMPLETE // PRESS RESET TO REPLAY");
+        return false;
+      }
+      const payload = events[stepIndex];
+      stepIndex += 1;
+      setStatus(`INGESTING STEP ${stepIndex}/${events.length}…`);
+      const result = await request("/v1/ingest", { method: "POST", body: JSON.stringify(payload) });
+      renderIngestStep(result);
+      return true;
+    }
+
+    loadBtn.addEventListener("click", async () => {
+      try {
+        setStatus("LOADING SCENARIO…");
+        scenarios = null;
+        const data = await request("/v1/ingest/scenario");
+        scenarios = data.scenarios || {};
+        await request("/v1/ingest/reset", { method: "POST" });
+        stepIndex = 0;
+        resetPanels();
+        const total = (scenarios[scenarioSelect.value] || []).length;
+        setStatus(`SCENARIO ${scenarioSelect.value.toUpperCase()} // ${total} STEPS // PRESS STEP`);
+      } catch (error) {
+        setStatus(`ERROR: ${error.message}`);
+      }
+    });
+
+    stepBtn.addEventListener("click", async () => {
+      if (playing) return;
+      try {
+        await runStep();
+      } catch (error) {
+        setStatus(`ERROR: ${error.message}`);
+      }
+    });
+
+    playBtn.addEventListener("click", async () => {
+      if (playing) {
+        playing = false;
+        playBtn.textContent = "AUTO-PLAY";
+        return;
+      }
+      playing = true;
+      playBtn.textContent = "STOP";
+      try {
+        while (playing) {
+          const more = await runStep();
+          if (!more) break;
+          await new Promise((resolve) => setTimeout(resolve, 2200));
+        }
+      } catch (error) {
+        setStatus(`ERROR: ${error.message}`);
+      } finally {
+        playing = false;
+        playBtn.textContent = "AUTO-PLAY";
+      }
+    });
+
+    resetBtn.addEventListener("click", async () => {
+      try {
+        playing = false;
+        await request("/v1/ingest/reset", { method: "POST" });
+        stepIndex = 0;
+        resetPanels();
+        setStatus("TIMELINE CLEARED // IN-PROCESS CLUSTERS UNCHANGED");
+      } catch (error) {
+        setStatus(`ERROR: ${error.message}`);
+      }
+    });
+
+    function renderIngestStep(result) {
+      const event = result.event || {};
+      const verdict = result.verdict || {};
+      const graphData = result.graph || {};
+      if (timeline) {
+        const empty = timeline.querySelector("p");
+        if (empty) timeline.innerHTML = "";
+        const row = document.createElement("article");
+        row.className = "border-b-[1.5px] border-primary pb-2 flex flex-col gap-1 font-label-mono text-label-mono";
+        row.innerHTML = `
+          <div class="flex justify-between gap-2">
+            <span>STEP ${escapeHtml(event.step)} // ${escapeHtml(event.source_name)} (T${escapeHtml(event.source_tier)})</span>
+            <span data-verdict="${verdictClass(verdict.label)}">${escapeHtml(verdict.label)}</span>
+          </div>
+          <div class="text-on-surface-variant">conf ${Math.round(Number(verdict.confidence || 0) * 100)}% // final ${fmtNum(event.final_score, 3)} // src ${fmtNum(event.source_score, 3)} // cross ${fmtNum(event.cross_source_score, 3)}</div>
+          <div class="text-on-surface-variant">tgnn ${fmtNum(event.tgnn_score, 3)} // virality ${fmtNum(event.virality_score, 3)} // nodes ${escapeHtml(event.node_count)} edges ${escapeHtml(event.edge_count)}${event.cib_detected ? " // CIB_DETECTED" : ""}</div>
+        `;
+        timeline.appendChild(row);
+        timeline.scrollTop = timeline.scrollHeight;
+      }
+      if (matchLine) {
+        const joined = event.matched_existing_cluster ? "JOINED EXISTING CLUSTER" : "NEW CLUSTER";
+        matchLine.textContent = `MINILM MATCH: cosine ${fmtNum(event.match_similarity, 3)} // ${joined} // cluster ${event.cluster_id || "—"}`;
+      }
+      renderIngestGraph(graphData);
+      renderIngestFeatures(graphData);
+      setStatus(`STEP ${event.step} DONE // ${verdict.label} (${Math.round(Number(verdict.confidence || 0) * 100)}%)`);
+    }
+
+    function renderIngestGraph(graphData) {
+      if (!graph) return;
+      const tweets = (graphData.nodes || []).filter((node) => node.type === "tweet");
+      const replyEdges = (graphData.edges || []).filter((edge) => edge.edge_type === "reply");
+      if (!tweets.length) {
+        graph.innerHTML = '<span class="font-label-mono text-label-mono text-on-surface-variant uppercase">NO_GRAPH_FOR_THIS_STEP</span>';
+        return;
+      }
+      const width = 360;
+      const perRow = 6;
+      const rows = Math.ceil(tweets.length / perRow);
+      const height = 60 + rows * 46;
+      const positions = new Map();
+      tweets.forEach((node, index) => {
+        const row = Math.floor(index / perRow);
+        const col = index % perRow;
+        const x = perRow === 1 ? width / 2 : 34 + col * ((width - 68) / (perRow - 1));
+        positions.set(node.node_id, { x, y: 42 + row * 46 });
+      });
+      const lines = replyEdges.map((edge) => {
+        const from = positions.get(edge.src);
+        const to = positions.get(edge.dst);
+        if (!from || !to) return "";
+        return `<line x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}" stroke="#6b7280" stroke-width="1" opacity="0.5" />`;
+      }).join("");
+      const circles = tweets.map((node) => {
+        const point = positions.get(node.node_id);
+        const isSource = node.kind === "source";
+        return `<g>
+          <circle cx="${point.x}" cy="${point.y}" r="${isSource ? 8 : 5}" fill="${isSource ? "#1f2937" : "#c7d2c0"}" stroke="#1f2937" stroke-width="1">
+            <title>${escapeHtml(node.text || node.node_id)}</title>
+          </circle>
+        </g>`;
+      }).join("");
+      graph.innerHTML = `<svg viewBox="0 0 ${width} ${height}" class="w-full h-auto" role="img" aria-label="Temporal cascade graph with ${tweets.length} tweet nodes"><g>${lines}</g><g>${circles}</g></svg>`;
+    }
+
+    function renderIngestFeatures(graphData) {
+      const features = graphData.features || {};
+      const normalized = graphData.normalized || {};
+      const scores = graphData.scores || {};
+      if (featureRows) {
+        const keys = ["node_count", "user_count", "tweet_count", "edge_authored", "edge_reply", "edge_reply_user", "edge_mention", "cascade_size", "depth", "span_seconds"];
+        featureRows.innerHTML = keys.map((key) => `
+          <div class="flex justify-between gap-2 border-b border-primary/30 py-1">
+            <span>${escapeHtml(key)}</span>
+            <span class="text-primary">${fmtNum(features[key], key === "span_seconds" ? 1 : 0)}</span>
+          </div>`).join("");
+      }
+      if (formula) {
+        formula.textContent = [
+          `rate=${fmtNum(normalized.rate, 3)} cascade=${fmtNum(normalized.cascade, 3)} depth=${fmtNum(normalized.depth, 3)}`,
+          "tgnn = 0.35*rate + 0.40*cascade + 0.25*depth",
+          `     = 0.35*${fmtNum(normalized.rate, 3)} + 0.40*${fmtNum(normalized.cascade, 3)} + 0.25*${fmtNum(normalized.depth, 3)} = ${fmtNum(scores.tgnn_score, 3)}`,
+          "virality = 0.45*rate + 0.35*cascade + 0.20*depth",
+          `         = 0.45*${fmtNum(normalized.rate, 3)} + 0.35*${fmtNum(normalized.cascade, 3)} + 0.20*${fmtNum(normalized.depth, 3)} = ${fmtNum(scores.virality_score, 3)}`
+        ].join("\n");
+      }
+    }
   }
 
   async function loadViralityBenchmark() {

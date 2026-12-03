@@ -9,7 +9,7 @@
 $env:API_MASTER_KEY = "demo-key-2026"
 .\.venv311\Scripts\python.exe run.py --host 127.0.0.1 --port 8000 --seed-demo
 ```
-Wait for ~120 s (50 demo stories seed, then MiniLM loads). Degraded mode is expected
+Wait ~2–3 min (50 demo stories seed, then MiniLM loads). Degraded mode is expected
 (Postgres/Redis/Qdrant absent) and does not block the demo.
 
 ## 1. Pages and health
@@ -47,11 +47,33 @@ synonym user submissions now all UNVERIFIED ~0.394 and mutually consistent (the 
 0.85 override from a truncation-manufactured "no" is gone). Story 30 typo and story 31
 reorder show the two residual cutoff cases; state them honestly.
 
+## 3b. Live-ingestion drip feed (the core USP)
+Open `http://localhost:8000/evaluator` and scroll to **Drip-Feed Ingestion**.
+
+1. Pick `RUMOR_ARC // AMPLIFICATION → DEBUNK` and press **LOAD**, then **AUTO-PLAY**.
+   - Step 1: a tier-3 claim alone → **UNVERIFIED** (no-evidence gate).
+   - Step 2–3: WhatsApp / Facebook amplification → graph grows (nodes 2 → 20 → 52,
+     cascade 1 → 10 → 26), `tgnn` 0.352 → 0.432 → 0.464, `CIB_DETECTED` turns on.
+   - Step 4: AltNews (tier 0) debunk → **FAKE 0.70** (fake floor).
+2. Pick `BILL_ARC // UNVERIFIED → CORROBORATED → NEGATION`, LOAD, AUTO-PLAY.
+   - Step 1 → UNVERIFIED; Step 2: The Hindu joins the same cluster → **REAL 0.388**
+     (MiniLM cosine 0.925, cross-source corroboration, CIB stays off);
+     Step 3: negated claim → **FAKE 0.70** via the contradiction guard.
+3. Point at the right pane: the live arithmetic
+   `tgnn = 0.35*rate + 0.40*cascade + 0.25*depth` and
+   `virality = 0.45*rate + 0.35*cascade + 0.20*depth` comes from real graph features.
+   Say plainly: **this is the shipped deterministic heuristic, not the trained TGN**;
+   the only neural model at ingest is the frozen MiniLM encoder used for clustering.
+4. Restart the server and press LOAD + AUTO-PLAY again: identical progression
+   (deterministic replay; clusters are in-process, not persisted).
+
 ## 4. Test evidence
 ```
-.\.venv311\Scripts\python.exe -m pytest tests/ -q
+.\.venv311\Scripts\python.exe -m pytest tests/ --ignore=tests/e2e -q
+.\.venv311\Scripts\python.exe -m pytest tests/e2e/test_ingestion_demo.py -q
 ```
-Expected: **481 passed / 0 failed** (post-fix full suite, 2026-11-30; 487.22 s).
+Expected: **492 passed** (tracked suite, 2026-12-03; 636.85 s) plus **8 passed**
+(ingestion-demo acceptance tests) = **500 passed / 0 failed**.
 
 ## 5. Honest limitations to state if asked
 - Trained Phase 6 layer failed its gate and is NOT in the product; the shipped detector is a
@@ -62,3 +84,6 @@ Expected: **481 passed / 0 failed** (post-fix full suite, 2026-11-30; 487.22 s).
 ## Do NOT present
 - Any claim of >=95% model accuracy; the >=95% rule is the agent's change-confidence gate.
 - Any number from the earlier inverted Phase 6 held-out set (superseded).
+- The temporal/graph scores as "TGNN" or as a trained neural model's output. They are the
+  shipped deterministic graph-feature heuristic; the trained TGN remains research-only.
+- The ingest demo as persisted state: it is a deterministic replay over in-process clusters.

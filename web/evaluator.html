@@ -263,6 +263,77 @@
                 </div>
             </div>
         </section>
+        <!-- Live Ingestion Timeline Demo -->
+        <section id="ingest-panel" class="border-b-[1.5px] border-primary w-full">
+            <div class="flex justify-between items-center px-4 py-2 border-b-[1.5px] border-primary bg-surface-container">
+                <span class="font-label-mono text-label-mono text-primary">// LIVE_INGESTION_TIMELINE</span>
+                <span class="font-label-mono text-label-mono text-primary">DEMO // DETERMINISTIC_REPLAY</span>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2">
+                <!-- Left: controls + verdict timeline -->
+                <div class="border-b-[1.5px] lg:border-b-0 lg:border-r-[1.5px] border-primary p-padding-section flex flex-col gap-6">
+                    <div>
+                        <h2 class="font-nav-link text-nav-link text-primary uppercase mb-2">Drip-Feed Ingestion</h2>
+                        <p id="ingest-honesty" class="font-label-mono text-label-mono text-on-surface-variant">
+                            TEMPORAL/GRAPH SCORES ARE DETERMINISTIC HEURISTICS OVER REAL GRAPH FEATURES
+                            (RATE, CASCADE, DEPTH) — THE SHIPPED PRODUCTION PATH. THE TRAINED TGN IS
+                            RESEARCH-ONLY. THE ONLY NEURAL MODEL AT INGEST IS THE FROZEN MINILM ENCODER
+                            USED FOR CLUSTERING. CLUSTERS ARE IN-PROCESS; THE DEMO REPLAYS DETERMINISTICALLY.
+                        </p>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label class="font-label-mono text-label-mono text-on-surface-variant uppercase"
+                            for="ingest-scenario">Scenario</label>
+                        <select id="ingest-scenario"
+                            class="w-full bg-background border-[1.5px] border-primary rounded-none px-4 py-3 font-label-mono text-label-mono text-primary focus:border-secondary-container appearance-none">
+                            <option value="rumor_arc">RUMOR_ARC // AMPLIFICATION → DEBUNK</option>
+                            <option value="bill_arc">BILL_ARC // UNVERIFIED → CORROBORATED → NEGATION</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button id="ingest-load-btn" type="button"
+                            class="bg-primary text-on-primary font-nav-link text-nav-link uppercase px-4 py-3 rounded-none border-[1.5px] border-primary hover:bg-bg-sage hover:text-primary transition-colors">LOAD</button>
+                        <button id="ingest-step-btn" type="button"
+                            class="bg-background text-primary font-nav-link text-nav-link uppercase px-4 py-3 rounded-none border-[1.5px] border-primary hover:bg-primary hover:text-on-primary transition-colors">STEP</button>
+                        <button id="ingest-play-btn" type="button"
+                            class="bg-background text-primary font-nav-link text-nav-link uppercase px-4 py-3 rounded-none border-[1.5px] border-primary hover:bg-primary hover:text-on-primary transition-colors">AUTO-PLAY</button>
+                        <button id="ingest-reset-btn" type="button"
+                            class="bg-background text-secondary-container font-nav-link text-nav-link uppercase px-4 py-3 rounded-none border-[1.5px] border-secondary-container hover:bg-secondary-container hover:text-background transition-colors">RESET</button>
+                    </div>
+                    <div id="ingest-status" role="status" aria-live="polite"
+                        class="font-label-mono text-label-mono text-primary min-h-[1.5rem]"></div>
+                    <div id="ingest-timeline"
+                        class="flex flex-col gap-2 max-h-[420px] overflow-y-auto border-t-[1.5px] border-primary pt-4">
+                        <p class="font-label-mono text-label-mono text-on-surface-variant uppercase">NO_INGESTED_STEPS_YET</p>
+                    </div>
+                </div>
+                <!-- Right: neural match + graph + features/formula -->
+                <div class="p-padding-section flex flex-col gap-5 bg-surface-container-low">
+                    <div id="ingest-match"
+                        class="font-label-mono text-label-mono text-primary border-[1.5px] border-primary bg-background px-4 py-3">
+                        MINILM MATCH: —
+                    </div>
+                    <div id="ingest-graph"
+                        class="border-[1.5px] border-primary bg-background min-h-[240px] flex items-center justify-center">
+                        <span class="font-label-mono text-label-mono text-on-surface-variant uppercase">GRAPH_WAITING_FOR_FIRST_INGEST</span>
+                    </div>
+                    <div id="ingest-features" class="w-full border-[1.5px] border-primary bg-background">
+                        <div class="grid grid-cols-2 border-b-[1.5px] border-primary bg-surface-container px-3 py-2">
+                            <span class="font-label-mono text-label-mono text-on-surface-variant">GRAPH_FEATURE</span>
+                            <span class="font-label-mono text-label-mono text-on-surface-variant text-right">VALUE</span>
+                        </div>
+                        <div class="px-3 py-3 font-label-mono text-label-mono text-on-surface-variant" id="ingest-feature-rows">
+                            WAITING
+                        </div>
+                    </div>
+                    <div id="ingest-formula"
+                        class="font-label-mono text-label-mono text-primary bg-primary text-surface-bright p-4 border-[1.5px] border-primary whitespace-pre-wrap">
+                        tgnn = 0.35*rate + 0.40*cascade + 0.25*depth
+                        virality = 0.45*rate + 0.35*cascade + 0.20*depth
+                    </div>
+                </div>
+            </div>
+        </section>
         <!-- Virality Research Section -->
         <section class="border-b-[1.5px] border-primary w-full">
             <div class="flex justify-between items-center px-4 py-2 border-b-[1.5px] border-primary bg-surface-container">
