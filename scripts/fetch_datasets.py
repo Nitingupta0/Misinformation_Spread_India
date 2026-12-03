@@ -5,6 +5,9 @@ Datasets are fetched from public GitHub mirrors with ``git clone --depth 1``:
   hindi  Hindi Fake News Detection Dataset (Bonagiri et al., 2021) — MIT licence.
          https://github.com/BSAkash/Hindi-Fake-News-Detection-Dataset
          Please cite the paper listed in that repository's README.
+  fakecovid  FakeCovid (Shahi & Nandini, 2020): 7,623 fact-checked COVID-19 claims from 92 IFCN
+         fact-checkers in 40 languages (1,400+ from India). CC0-1.0 (public domain).
+         https://github.com/Gautamshahi/FakeCovid
   ifnd   IFND — Indian Fake News Dataset (English headlines). Redistributed via a
          community mirror; the licence is not stated, so it is used for local
          benchmarking only. Check the original source before reuse.
@@ -44,6 +47,24 @@ def fetch_hindi() -> Path:
     return target
 
 
+def fetch_fakecovid() -> Path:
+    target = DEST / "fakecovid"
+    tmp = DEST / "_fakecovid_repo"
+    if not (target / "FakeCovid_July2020.csv").exists():
+        _clone("https://github.com/Gautamshahi/FakeCovid", tmp)
+        target.mkdir(parents=True, exist_ok=True)
+        shutil.copy(tmp / "data" / "FakeCovid_July2020.csv", target / "FakeCovid_July2020.csv")
+        (target / "LICENSE.txt").write_text(
+            "FakeCovid - A Multilingual Cross-domain Fact Check News Dataset for COVID-19\n"
+            "Shahi & Nandini, ICWSM Workshop on Cyber Social Threats, 2020.\n"
+            "Licence: CC0-1.0 (as declared on https://github.com/Gautamshahi/FakeCovid)\n",
+            encoding="utf-8",
+        )
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(f"fakecovid -> {target}")
+    return target
+
+
 def fetch_ifnd() -> Path:
     target = DEST / "ifnd"
     tmp = DEST / "_ifnd_repo"
@@ -59,11 +80,11 @@ def fetch_ifnd() -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("datasets", nargs="*", choices=["hindi", "ifnd"], default=["hindi"])
+    parser.add_argument("datasets", nargs="*", choices=["hindi", "fakecovid", "ifnd"], default=["hindi"])
     args = parser.parse_args()
     DEST.mkdir(parents=True, exist_ok=True)
     for name in args.datasets:
-        {"hindi": fetch_hindi, "ifnd": fetch_ifnd}[name]()
+        {"hindi": fetch_hindi, "fakecovid": fetch_fakecovid, "ifnd": fetch_ifnd}[name]()
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 PYTHON ?= python
 
-.PHONY: help install run demo test smoke lint fix docker extension benchmark doctor
+.PHONY: help install run demo test smoke lint fix docker extension benchmark doctor data
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -39,3 +39,7 @@ benchmark:  ## Fetch datasets and run the held-out-source content benchmark
 
 doctor:  ## Check the local setup (ports, API key, a real /v1/check round trip)
 	$(PYTHON) scripts/doctor.py
+
+data:  ## Fetch the public fact-check datasets and preview the knowledge-base import (dry run)
+	$(PYTHON) scripts/fetch_datasets.py fakecovid hindi
+	$(PYTHON) scripts/ingest_datasets.py --dry-run

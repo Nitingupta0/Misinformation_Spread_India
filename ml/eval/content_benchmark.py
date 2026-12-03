@@ -69,6 +69,8 @@ def domain_of(url_or_name: str) -> str:
 def load_hindi_dataset(directory: Path | str, *, use_summary_chars: int = 0) -> list[Sample]:
     """Hindi Fake News Detection Dataset (Bonagiri et al., MIT): fake.xlsx + authentic.xlsx.
 
+    Articles are de-duplicated by URL (6,487 + 6,157 raw rows are only 3,503 + 5,183 distinct articles).
+
     ``use_summary_chars`` appends that many characters of the article summary to
     the headline (0 = headline only, which is the closest match to a claim).
     """
@@ -76,12 +78,19 @@ def load_hindi_dataset(directory: Path | str, *, use_summary_chars: int = 0) -> 
 
     directory = Path(directory)
     samples: list[Sample] = []
+    seen_urls: set[str] = set()
     for filename, label in (("fake.xlsx", 1), ("authentic.xlsx", 0)):
         frame = pd.read_excel(directory / filename)
         for row in frame.itertuples(index=False):
             title = str(getattr(row, "Title", "") or "").strip()
             if not title or title == "nan":
                 continue
+            # The raw files repeat articles (e.g. 15 Vishvas News pages appear ~200 times each):
+            # without this, copies of one article land in both train and test and inflate scores.
+            url = str(getattr(row, "URL", "") or "").strip() or title
+            if url in seen_urls:
+                continue
+            seen_urls.add(url)
             text = title
             if use_summary_chars > 0:
                 summary = str(getattr(row, "Summary", "") or "")

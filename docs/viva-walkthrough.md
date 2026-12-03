@@ -37,8 +37,8 @@ On any news page select a sentence → right-click → **Check with NetSentry** 
 ## 6. The honest evaluation (2 min) — `docs/benchmark.md`
 "Public datasets label *where text was published*, so models can learn the
 site's style. With a simple baseline we tested on **unseen sources**: Hindi macro-F1
-drops from 0.964 (random split) to 0.887; English 0.960 → 0.933; the worst Hindi
-fold is 59 %. Our production classifier's 0.940 is a random-split number, so we
+drops from 0.955 (random split) to 0.857; English 0.960 → 0.933; the worst Hindi
+fold is 40 %. Our production classifier's 0.940 is a random-split number, so we
 present it as an upper bound — and it is a style/source model, not a fact-checker.
 Running it under the held-out-source protocol is our next experiment."
 
