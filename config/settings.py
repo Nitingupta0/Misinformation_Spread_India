@@ -81,6 +81,67 @@ RAG_FLOOR_MIN_CONFIDENCE: Final[float] = 0.70   # rag_confidence must clear this
 # RAG similarity bands
 RAG_HIGH_SIM: Final[float] = 0.92   # use verdict directly, no LLM (near-exact match only)
 RAG_LOW_SIM: Final[float] = 0.40    # below this → return None (heuristic takes over)
+# Without a working LLM, the ambiguous band falls back to copying the top match's verdict (the blend
+# 0.5 + (v - 0.5) * sim leaves "unverified" for any sim > 0.25). Matches below this similarity are
+# then ignored instead. Default = RAG_LOW_SIM = current behaviour; raise it after running
+# scripts/sweep_fallback.py. Never below RAG_LOW_SIM.
+RAG_FALLBACK_MIN_SIM: Final[float] = max(RAG_LOW_SIM, float(os.getenv("RAG_FALLBACK_MIN_SIM", str(RAG_LOW_SIM))))
+
+# A fact-check is evidence about a *specific* claim at a *specific* time. An old fact-check that is only
+# topically similar to a fresh article says nothing about it (a 2018 debunk was cited against a new story).
+# Matches older than RAG_STALE_AFTER_DAYS are therefore ignored unless they are near-identical
+# (similarity >= RAG_STALE_MIN_SIM), which is what a recirculating hoax looks like. Set
+# RAG_STALE_AFTER_DAYS=0 to switch the rule off. Defaults are judgement calls: calibrate with
+# scripts/explain_match.py on real articles.
+RAG_STALE_AFTER_DAYS: Final[int] = max(0, int(os.getenv("RAG_STALE_AFTER_DAYS", "365")))
+RAG_STALE_MIN_SIM: Final[float] = max(RAG_LOW_SIM, float(os.getenv("RAG_STALE_MIN_SIM", "0.80")))
+# A fact-check is only *shown* as evidence (link, title, "Evidence" line) when it could support what the user
+# is told: the LLM ruled FAKE/REAL from it, the match is near-exact, or its similarity is at least this value.
+# Below it, a related-but-different story (a cricket result next to a Ganesh Visarjan video) is context nobody
+# asked for and reads as proof. This only controls what is cited; the verdict is computed the same way.
+RAG_CITE_MIN_SIM: Final[float] = max(RAG_LOW_SIM, float(os.getenv("RAG_CITE_MIN_SIM", "0.70")))
+# A very close match to a FRESH fact-check is the same claim in practice (a debunk published this month, a claim
+# going round this month): it is treated like a near-exact match instead of being left to the LLM, which answered
+# UNVERIFIED for a notice whose debunk title repeated the claim word for word (similarity 0.853). Fresh = published
+# within RAG_FRESH_DAYS. Measured on one case only; tune with scripts/explain_match.py.
+RAG_FRESH_DIRECT_SIM: Final[float] = max(RAG_LOW_SIM, float(os.getenv("RAG_FRESH_DIRECT_SIM", "0.85")))
+RAG_FRESH_DAYS: Final[int] = max(0, int(os.getenv("RAG_FRESH_DAYS", "120")))
+
+def parse_language_floors(raw: str) -> dict[str, float]:
+    """Parse ``"ta=off,te=off,hi=0.7"`` into ``{"ta": inf, "te": inf, "hi": 0.7}``.
+
+    ``off`` (also ``none``/``disable``) turns knowledge-base retrieval off for that language
+    (the floor becomes unreachable); a number is the minimum similarity a match needs there.
+    Unparseable entries are ignored."""
+    floors: dict[str, float] = {}
+    for part in (raw or "").split(","):
+        code, sep, value = part.strip().partition("=")
+        code, value = code.strip().lower(), value.strip().lower()
+        if not sep or not code:
+            continue
+        if value in {"off", "none", "disable", "disabled"}:
+            floors[code] = float("inf")
+            continue
+        try:
+            floors[code] = min(max(float(value), 0.0), 1.0)
+        except ValueError:
+            continue
+    return floors
+
+
+# Per-language retrieval floors. The embedding model (paraphrase-multilingual-MiniLM-L12-v2) was not
+# trained on Tamil, Telugu, Bengali, Malayalam, Punjabi or Kannada; measured on the KB, unrelated Tamil/
+# Telugu entries score 0.79/0.68 on average, so a high similarity there is not evidence. Where the probe
+# (scripts/probe_similarity.py --suggest) shows this, set e.g. RAG_LANGUAGE_MIN_SIM=ta=off,te=off.
+# Default: empty = no per-language floors (behaviour unchanged).
+RAG_LANGUAGE_MIN_SIM: Final[dict[str, float]] = parse_language_floors(os.getenv("RAG_LANGUAGE_MIN_SIM", ""))
+
+
+def language_floor(language: str) -> float | None:
+    """Configured floor for ``language`` (exact code first, then its base, e.g. hi-Latn -> hi)."""
+    code = (language or "").lower()
+    return RAG_LANGUAGE_MIN_SIM.get(code, RAG_LANGUAGE_MIN_SIM.get(code.split("-")[0]))
+
 
 # Source-gate recheck cadence (seconds) and max wait before archiving as UNVERIFIED
 SOURCE_GATE_RECHECK_SECONDS: Final[int] = 30 * 60    # 30 minutes

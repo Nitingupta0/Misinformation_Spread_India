@@ -10,6 +10,10 @@ Imported items use the same schema and ids as the live ingester, so the import i
 running it twice overwrites rather than duplicates. Each stored point carries a ``dataset`` field
 naming its origin and licence. See docs/data-expansion.md for what is and is not imported, and why.
 
+Undo (reversible: re-run the import to put the points back):
+  python scripts/ingest_datasets.py --remove-imported --dry-run    # count the points that would be removed
+  python scripts/ingest_datasets.py --remove-imported              # delete ONLY points whose `dataset` field marks them as imported
+
 Examples
 --------
   python scripts/ingest_datasets.py --datasets fakecovid --scope indic --export kb_preview.jsonl --dry-run
@@ -28,6 +32,7 @@ from _bootstrap import bootstrap_src
 bootstrap_src()
 
 from rag.dataset_import import (
+    IMPORT_DATASETS,
     ImportStats,
     dedupe,
     load_fakecovid,
@@ -92,6 +97,32 @@ async def ingest(items: list, qdrant_url: str, batch: int) -> None:
         await client.close()
 
 
+async def remove_imported(qdrant_url: str, *, dry_run: bool) -> None:
+    """Delete only the points this importer wrote (payload ``dataset`` in IMPORT_DATASETS)."""
+    try:
+        from qdrant_client import AsyncQdrantClient
+        from qdrant_client.http import models as qm
+    except ImportError as exc:  # pragma: no cover - environment dependent
+        raise SystemExit(f"Missing dependency: {exc}. Run: pip install -r requirements.txt") from exc
+
+    from config.settings import QDRANT_COLLECTION
+
+    selector = qm.Filter(must=[qm.FieldCondition(key="dataset", match=qm.MatchAny(any=list(IMPORT_DATASETS)))])
+    client = AsyncQdrantClient(url=qdrant_url)
+    try:
+        total = await _count(client, QDRANT_COLLECTION)
+        imported = (await client.count(collection_name=QDRANT_COLLECTION, count_filter=selector, exact=True)).count
+        print(f"Collection '{QDRANT_COLLECTION}': {total} points, of which {imported} were written by this importer.")
+        if dry_run or imported == 0:
+            print("(dry run: nothing deleted)" if dry_run else "Nothing to remove.")
+            return
+        await client.delete(collection_name=QDRANT_COLLECTION, points_selector=qm.FilterSelector(filter=selector))
+        after = await _count(client, QDRANT_COLLECTION)
+        print(f"Removed {total - after} points; {after} remain. Live-ingested points were not touched.")
+    finally:
+        await client.close()
+
+
 async def _count(client, collection: str) -> int:
     try:
         return (await client.count(collection_name=collection, exact=True)).count
@@ -110,7 +141,15 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=0, help="import only the first N items (smoke test)")
     parser.add_argument("--dry-run", action="store_true", help="report only; no model, no Qdrant")
     parser.add_argument("--export", type=Path, help="also write the items as JSON Lines")
+    parser.add_argument("--remove-imported", action="store_true",
+                        help="delete only the points this importer wrote (combine with --dry-run to just count them)")
     args = parser.parse_args()
+
+    if args.remove_imported:
+        from config.settings import QDRANT_URL
+
+        asyncio.run(remove_imported(args.qdrant_url or QDRANT_URL, dry_run=args.dry_run))
+        return
 
     items, report = load_items(args.datasets, args.data_root, args.scope)
     if args.limit:

@@ -32,6 +32,9 @@ class KBMatch:
     language: str
     rag_language_coverage: str
     similarity: float       # cosine similarity to the query
+    dataset: str = ""       # provenance of bulk-imported points ("" for live-ingested items)
+    date: str = ""          # publication date of the fact-check (ISO 8601; "" if unknown)
+    ingested_at: str = ""   # when the point was written to the KB
 
 
 class KnowledgeBase:
@@ -85,6 +88,9 @@ class KnowledgeBase:
                 language=payload.get("language", "en"),
                 rag_language_coverage=payload.get("rag_language_coverage", "none"),
                 similarity=float(hit.score),
+                dataset=payload.get("dataset", ""),
+                date=str(payload.get("date") or ""),
+                ingested_at=str(payload.get("ingested_at") or ""),
             ))
         return matches
 

@@ -28,6 +28,9 @@ import aiohttp
 import feedparser
 
 from config.settings import GROQ_API_KEY, GROQ_MODEL
+from rag.evidence import to_iso
+from rag.groq_options import request_options
+from rag.groq_throttle import parse_retry_after, throttle
 
 # Heavy ML/vector-store deps stay out of module scope: this module also holds pure
 # helpers (verdict/topic extraction) that must import without a torch install, so
@@ -118,15 +121,30 @@ class FactCheckItem:
     dataset: str = ""       # provenance for bulk-imported items, e.g. "fakecovid (CC0-1.0)"; "" for live feeds
 
 
-_FAKE_SIGNAL_PATTERNS = (
-    re.compile(r"\bfact\s*check\s*[:\-]\s*(?:false|fake|misleading)\b"),
-    re.compile(r"\b(?:false|fake|misinformation|hoax|fabricated)\b"),
+# --- Heuristic verdict from a fact-check's own headline/summary (used only when the source gives no rating) ---
+# Fact-checkers publish mostly debunks, and their articles are full of the words "real", "true" and "truth"
+# ("the real owner", "जानें सच") that say nothing about the verdict. So the HEADLINE decides, "real" needs an
+# explicit affirmative phrase, and any negation flips it ("Is Not Real" is a debunk).
+_NEG = r"(?:not|never|no|isn't|aren't|wasn't|weren't|doesn't|don't|didn't|n't)"
+_REALISH = r"(?:real|true|genuine|authentic|correct|accurate|legit|legitimate)"
+_NEGATED_REAL = re.compile(rf"\b{_NEG}\s+(?:\w+\s+){{0,2}}{_REALISH}\b|\bno\s+truth\b|\bfalse\s+claim\b")
+_TITLE_FAKE = (
+    re.compile(r"\b(?:false|fake|fakes|hoax|fabricated|misinformation|misleading|baseless|bogus|scam|fraud|morphed|photoshopped)\b"),
+    re.compile(r"\b(?:ai[-\s]?generated|digitally\s+(?:altered|edited)|doctored|deepfake|face[-\s]?swap)\b"),
+    re.compile(r"\b(?:old|unrelated|unconnected)\s+(?:video|photo|image|clip|picture)s?\b"),
+    re.compile(r"^\s*no[,:]"),                                                 # "No, the video does not show ..."
+    re.compile(r"\b(?:does|do|did|is|are|was|were|has|have)\s*n[o']?t\s+(?:show|depict|feature|belong|relate|mention|say|claim)"),
+    re.compile(r"झूठ|फर्जी|फ़र्ज़ी|भ्रामक|गलत|अफवाह|असंबंधित|पुराना\s+(?:वीडियो|फोटो|तस्वीर)"),
+)
+_BODY_FAKE = (
+    re.compile(r"\b(?:false|fake|hoax|fabricated|misinformation|misleading)\b"),
     re.compile(r"झूठ|फर्जी|भ्रामक|गलत"),
 )
-_REAL_SIGNAL_PATTERNS = (
-    re.compile(r"\bfact\s*check\s*[:\-]\s*(?:true|real|verified)\b"),
-    re.compile(r"\b(?:true|real|verified|confirmed|factual|correct)\b"),
-    re.compile(r"सच|सत्य|पुष्टि"),
+_TITLE_REAL = (
+    re.compile(r"\bfact\s*check\s*[:\-]\s*(?:true|real|correct|verified)\b"),
+    re.compile(rf"\b(?:is|are|was|were)\s+{_REALISH}\b"),
+    re.compile(r"\b(?:verified|confirmed)\b"),
+    re.compile(r"की\s+पुष्टि|सही\s+है|सत्य\s+है"),
 )
 _NEGATED_FAKE_PATTERN = re.compile(
     r"\b(?:not|never|no)\s+(?:an?\s+)?(?:false|fake|misinformation|hoax|fabricated)\b"
@@ -138,14 +156,21 @@ def _normalize_verdict_text(title: str, summary: str) -> str:
     return re.sub(r"<[^>]+>", " ", text)
 
 
+def _norm(text: str) -> str:
+    return re.sub(r"<[^>]+>", " ", unicodedata.normalize("NFKC", text or "").casefold().replace("\u2019", "'"))
+
+
 def _extract_explicit_verdict(title: str, summary: str) -> str | None:
-    text = _normalize_verdict_text(title, summary)
-    if _NEGATED_FAKE_PATTERN.search(text):
-        return "real"
-    if any(pattern.search(text) for pattern in _FAKE_SIGNAL_PATTERNS):
+    """"fake" / "real" when the headline (or, for debunk cues only, the summary) states a rating, else None."""
+    head, body = _norm(title), _norm(summary)
+    if _NEGATED_FAKE_PATTERN.search(head):
+        return "real"                                   # "not false", "no hoax"
+    if _NEGATED_REAL.search(head) or any(p.search(head) for p in _TITLE_FAKE):
         return "fake"
-    if any(pattern.search(text) for pattern in _REAL_SIGNAL_PATTERNS):
+    if any(p.search(head) for p in _TITLE_REAL):
         return "real"
+    if _NEGATED_REAL.search(body) or any(p.search(body) for p in _BODY_FAKE):
+        return "fake"
     return None
 
 
@@ -154,7 +179,7 @@ def extract_verdict(title: str, summary: str) -> str:
 
 
 async def _ask_groq_verdict(title: str, summary: str) -> str | None:
-    if not GROQ_API_KEY:
+    if not GROQ_API_KEY or throttle.pause_remaining() > 0:
         return None
     prompt = (
         "Classify the fact-check verdict for this Indian news item. "
@@ -165,12 +190,13 @@ async def _ask_groq_verdict(title: str, summary: str) -> str | None:
         "model": GROQ_MODEL,
         "messages": [{"role": "user", "content": prompt}],
         "temperature": 0.0,
-        "max_tokens": 40,
+        **request_options(GROQ_MODEL, default_max_tokens=40),
     }
     headers = {
         "Authorization": f"Bearer {GROQ_API_KEY}",
         "Content-Type": "application/json",
     }
+    await throttle.wait_turn()
     try:
         async with aiohttp.ClientSession() as session, session.post(
             GROQ_API_URL,
@@ -178,6 +204,9 @@ async def _ask_groq_verdict(title: str, summary: str) -> str | None:
             headers=headers,
             timeout=aiohttp.ClientTimeout(total=20),
         ) as response:
+            if response.status == 429:
+                throttle.note_rate_limited(parse_retry_after(getattr(response, "headers", None)))
+                return None
             if response.status != 200:
                 return None
             data = await response.json()
@@ -244,7 +273,7 @@ async def fetch_feed(session: aiohttp.ClientSession, feed: FeedSource) -> list[F
         title = getattr(entry, "title", "").strip()
         summary = getattr(entry, "summary", "").strip()
         url = getattr(entry, "link", "").strip()
-        pub_date = getattr(entry, "published", datetime.now(timezone.utc).isoformat())
+        pub_date = to_iso(getattr(entry, "published", ""), default=datetime.now(timezone.utc).isoformat())
 
         if not title or not url:
             continue

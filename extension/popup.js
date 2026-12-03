@@ -53,8 +53,20 @@ $("check").addEventListener("click", async () => {
       a.rel = "noopener noreferrer";
       a.textContent = v.factCheck.title;
       extra.push(a);
+      if (v.factCheck.note) {
+        const n = document.createElement("p");
+        n.className = v.factCheck.related ? "warn" : "note";
+        n.textContent = `Evidence: ${v.factCheck.note}`;
+        extra.push(n);
+      }
     }
-    show(v.tone, `${v.label} · ${v.confidencePct}%`, v.explanation, extra);
+    if (v.caveat) {
+      const c = document.createElement("p");
+      c.className = "note";
+      c.textContent = v.caveat;
+      extra.push(c);
+    }
+    show(v.tone, v.showConfidence ? `${v.label} · ${v.confidencePct}%` : v.label, v.explanation, extra);
   } catch (error) {
     show("error", "Check failed", error.message);
   } finally {

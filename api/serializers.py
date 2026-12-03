@@ -58,6 +58,10 @@ class PublicVerdict:
     fact_check_source: Optional[str] = None
     fact_check_url: Optional[str] = None
     fact_check_title: Optional[str] = None
+    fact_check_similarity: Optional[float] = None   # 0-1: how close the cited fact-check is to this text
+    fact_check_date: Optional[str] = None            # when that fact-check was published (ISO 8601), if known
+    fact_check_age_days: Optional[int] = None
+    fact_check_relevance: Optional[str] = None       # "direct" (near-identical) | "related" (same topic only)
     api_version: str = API_VERSION
     tgnn_score: Optional[float] = None
     virality_score: Optional[float] = None
@@ -141,6 +145,10 @@ def to_public(
         fact_check_source=result.matched_source,
         fact_check_url=result.matched_url,
         fact_check_title=result.matched_title,
+        fact_check_similarity=(result.evidence or {}).get("similarity"),
+        fact_check_date=(result.evidence or {}).get("date"),
+        fact_check_age_days=(result.evidence or {}).get("age_days"),
+        fact_check_relevance=(result.evidence or {}).get("relevance"),
         tgnn_score=round(result.tgnn_score, 3) if result.tgnn_score is not None else None,
         virality_score=round(result.virality_score, 3) if result.virality_score is not None else None,
         cib_detected=result.cib_detected,

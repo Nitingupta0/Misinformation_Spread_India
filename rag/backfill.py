@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Optional
 
 import aiohttp
+from rag.evidence import age_days, to_iso
 from rag.ingester import (
     EMBEDDING_MODEL,
     LANG_COVERAGE,
@@ -306,7 +307,7 @@ async def fetch_rss_page(
         title = getattr(entry, "title", "").strip()
         summary = getattr(entry, "summary", "").strip()
         link = getattr(entry, "link", "").strip()
-        pub_date = getattr(entry, "published", datetime.now(timezone.utc).isoformat())
+        pub_date = to_iso(getattr(entry, "published", ""), default=datetime.now(timezone.utc).isoformat())
 
         if not title or not link:
             continue
@@ -342,6 +343,17 @@ async def fetch_rss_page(
 # Per-source backfill
 # ---------------------------------------------------------------------------
 
+def split_by_age(items: list[FactCheckItem], since_days: Optional[int]) -> tuple[list[FactCheckItem], bool]:
+    """(items newer than ``since_days``, True when the page holds nothing newer).
+
+    Archive pages run newest to oldest, so a page with only older items means the gap is covered. Items with an
+    unreadable date are kept (better one extra embedding than a missing fact-check)."""
+    if since_days is None or not items:
+        return items, False
+    recent = [it for it in items if (age_days(to_iso(it.date)) is None) or age_days(to_iso(it.date)) <= since_days]
+    return recent, not recent
+
+
 async def backfill_source(
     session: aiohttp.ClientSession,
     qdrant: "AsyncQdrantClient",
@@ -350,8 +362,12 @@ async def backfill_source(
     checkpoint: dict,
     max_pages: int,
     delay: float,
+    since_days: Optional[int] = None,
 ) -> int:
-    """Backfill one source. Returns total items upserted."""
+    """Backfill one source. Returns total items upserted.
+
+    ``since_days``: only items published within that many days are stored, and the source stops at the first page
+    that has nothing that recent (catch-up after the live ingester was off)."""
     ck_key = src.key
     last_done = checkpoint.get(ck_key, 0)
     if last_done >= 99999:
@@ -377,6 +393,10 @@ async def backfill_source(
                             "isn't advancing, stopping", src.key, page)
                 break
             seen_ids.update(it.id for it in items)
+            items, beyond_gap = split_by_age(items, since_days)
+            if beyond_gap:
+                logger.info("[%s] Page %d has nothing from the last %d days; gap covered", src.key, page, since_days)
+                break
 
             upserted = await upsert_items(qdrant, model, items)
             total_upserted += upserted
@@ -410,6 +430,10 @@ async def backfill_source(
 
             consecutive_empty = 0
             seen_ids.update(it.id for it in items)
+            items, beyond_gap = split_by_age(items, since_days)
+            if beyond_gap:
+                logger.info("[%s] Page %d has nothing from the last %d days; gap covered", src.key, page, since_days)
+                break
             upserted = await upsert_items(qdrant, model, items)
             total_upserted += upserted
             checkpoint[ck_key] = page
@@ -427,9 +451,9 @@ async def backfill_source(
 # Main
 # ---------------------------------------------------------------------------
 
-async def run_backfill(max_pages: int = 999, delay: float = 2.0) -> None:
+async def run_backfill(max_pages: int = 999, delay: float = 2.0, since_days: Optional[int] = None) -> None:
     logger.info("=== Backfill starting at %s ===", datetime.now(timezone.utc).isoformat())
-    logger.info("Max pages per source: %d, delay: %.1fs", max_pages, delay)
+    logger.info("Max pages per source: %d, delay: %.1fs, since_days: %s", max_pages, delay, since_days)
 
     try:
         from sentence_transformers import SentenceTransformer
@@ -455,7 +479,7 @@ async def run_backfill(max_pages: int = 999, delay: float = 2.0) -> None:
     async with aiohttp.ClientSession(connector=connector, headers=HEADERS) as session:
         for src in BACKFILL_SOURCES:
             try:
-                count = await backfill_source(session, qdrant, model, src, checkpoint, max_pages, delay)
+                count = await backfill_source(session, qdrant, model, src, checkpoint, max_pages, delay, since_days)
                 grand_total += count
                 logger.info("[%s] Done — %d upserted this run", src.key, count)
             except Exception as exc:
@@ -470,6 +494,8 @@ def main():
     parser.add_argument("--max-pages", type=int, default=999, help="Max pages per source (default: all)")
     parser.add_argument("--delay", type=float, default=2.0, help="Seconds between page fetches (default: 2.0)")
     parser.add_argument("--reset", action="store_true", help="Clear checkpoint and start from page 1")
+    parser.add_argument("--since-days", type=int, default=None,
+                        help="Catch-up mode: store only items from the last N days and stop each source at the first older page")
     args = parser.parse_args()
 
     if args.reset and CHECKPOINT_PATH.exists():
@@ -485,7 +511,7 @@ def main():
         ],
     )
 
-    asyncio.run(run_backfill(max_pages=args.max_pages, delay=args.delay))
+    asyncio.run(run_backfill(max_pages=args.max_pages, delay=args.delay, since_days=args.since_days))
 
 
 if __name__ == "__main__":

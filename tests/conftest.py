@@ -154,3 +154,18 @@ def mock_embedder(monkeypatch):
     monkeypatch.setattr("core.deduplicator.embed_texts", fake_embed)
     monkeypatch.setattr("nlp.multilingual_embedder._model_instance", MagicMock())
     return fake_embed
+
+
+@pytest.fixture
+def hermetic_rag(monkeypatch):
+    """Pin the RAG layer to CI conditions: no knowledge-base hits and no LLM key.
+
+    Tests that use the real embedding model still go through RAGScorer, which would otherwise query
+    whatever Qdrant happens to be running and use whatever GROQ_API_KEY the environment holds. Their
+    verdicts then depend on the machine (they pass in CI, where neither exists, and fail on a
+    machine with a filled KB). Use this for tests about clustering/negation/consistency logic."""
+    async def no_hits(self, vector, top_k=5):
+        return []
+
+    monkeypatch.setattr("rag.knowledge_base.KnowledgeBase.search", no_hits)
+    monkeypatch.setattr("rag.rag_scorer.GROQ_API_KEY", None)

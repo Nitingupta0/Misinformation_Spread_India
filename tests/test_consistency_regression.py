@@ -11,8 +11,12 @@ from __future__ import annotations
 
 import pytest
 
+
 import pipeline
 from tests.conftest import make_item
+
+# Verdicts here must not depend on the local knowledge base or .env (they pass in CI, where neither exists).
+pytestmark = pytest.mark.usefixtures("hermetic_rag")
 
 
 @pytest.fixture

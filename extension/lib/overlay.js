@@ -73,6 +73,12 @@ export function renderOverlay(payload) {
     a.textContent = payload.link.title;
     p.append(a);
     card.append(p);
+    if (payload.link.note) {
+      const note = document.createElement("p");
+      note.className = payload.link.related ? "warn" : "";
+      note.textContent = `Evidence: ${payload.link.note}`;
+      card.append(note);
+    }
   }
   if (payload.foot) {
     const foot = document.createElement("div");

@@ -15,8 +15,11 @@ Datasets are fetched from public GitHub mirrors with ``git clone --depth 1``:
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
+import stat
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -25,6 +28,22 @@ from _bootstrap import bootstrap_src
 bootstrap_src()
 
 DEST = Path("data/external")
+
+
+def _make_writable_and_retry(func, path, _exc_info) -> None:
+    """git marks its object files read-only; on Windows that makes rmtree fail. Fix the bit and retry."""
+    os.chmod(path, stat.S_IWRITE)
+    func(path)
+
+
+def _remove_tree(path: Path) -> None:
+    """``shutil.rmtree`` that also works on Windows checkouts (read-only .git files)."""
+    if not path.exists():
+        return
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_make_writable_and_retry)
+    else:
+        shutil.rmtree(path, onerror=_make_writable_and_retry)
 
 
 def _clone(url: str, target: Path) -> None:
@@ -42,7 +61,7 @@ def fetch_hindi() -> Path:
         target.mkdir(parents=True, exist_ok=True)
         for name in ("fake.xlsx", "authentic.xlsx", "LICENSE", "README.md"):
             shutil.copy(tmp / name, target / name)
-        shutil.rmtree(tmp, ignore_errors=True)
+        _remove_tree(tmp)
     print(f"hindi -> {target}")
     return target
 
@@ -60,7 +79,7 @@ def fetch_fakecovid() -> Path:
             "Licence: CC0-1.0 (as declared on https://github.com/Gautamshahi/FakeCovid)\n",
             encoding="utf-8",
         )
-        shutil.rmtree(tmp, ignore_errors=True)
+        _remove_tree(tmp)
     print(f"fakecovid -> {target}")
     return target
 
@@ -73,7 +92,7 @@ def fetch_ifnd() -> Path:
         target.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(tmp / "Datasets" / "archive (1).zip") as archive:
             archive.extract("IFND.csv", target)
-        shutil.rmtree(tmp, ignore_errors=True)
+        _remove_tree(tmp)
     print(f"ifnd -> {target}")
     return target
 

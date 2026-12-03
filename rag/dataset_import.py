@@ -38,6 +38,9 @@ from typing import Optional
 from config.sources import SOURCE_REGISTRY
 from nlp.language_detector import detect_language, get_coverage
 from rag.ingester import FactCheckItem, extract_topic_tags
+from rag.provenance import FAKECOVID_TAG, HINDI_TAG, IMPORT_DATASETS
+
+# Values written to the payload's ``dataset`` field: how imported points are told apart (and removed).
 
 CONTENT_LIMIT = 1500
 TITLE_LIMIT = 300
@@ -142,11 +145,12 @@ def _item_id(source_key: str, url: str) -> str:
 
 
 def _iso_date(value: str) -> str:
+    """ISO date, or ``""`` when unknown. Never "now": a missing date must not make an old fact-check look fresh."""
     text = (value or "").strip().replace("/", "-")
     try:
         return datetime.fromisoformat(text).replace(tzinfo=timezone.utc).isoformat()
     except ValueError:
-        return datetime.now(timezone.utc).isoformat()
+        return ""
 
 
 def _clean(text: Optional[str], limit: int) -> str:
@@ -230,7 +234,7 @@ def load_fakecovid(path: Path | str, *, scope: str = "india", stats: Optional[Im
                 tier=tier,
                 date=_iso_date(row.get("published_date") or ""),
                 topic_tags=extract_topic_tags(f"{claim} {headline}"),
-                dataset="fakecovid (CC0-1.0)",
+                dataset=FAKECOVID_TAG,
             )
 
 
@@ -281,7 +285,7 @@ def hindi_row_to_item(row: dict, stats: Optional[ImportStats] = None) -> Optiona
         tier=tier,
         date=_iso_date(str(row.get("dates") or "")[:19]),
         topic_tags=extract_topic_tags(f"{title} {summary[:200]}"),
-        dataset="hindi-fake-news (MIT)",
+        dataset=HINDI_TAG,
     )
 
 
@@ -353,6 +357,6 @@ async def upsert_in_batches(client, model, items: list[FactCheckItem], *, batch_
 
 
 __all__ = [
-    "ImportStats", "dedupe", "hindi_row_to_item", "load_fakecovid", "load_hindi", "map_verdict",
+    "FAKECOVID_TAG", "HINDI_TAG", "IMPORT_DATASETS", "ImportStats", "dedupe", "hindi_row_to_item", "load_fakecovid", "load_hindi", "map_verdict",
     "resolve_language", "source_profile", "summarize", "upsert_in_batches",
 ]

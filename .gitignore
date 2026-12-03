@@ -58,6 +58,7 @@ models/trained/*
 !models/trained/virality_logistic.joblib
 data/external/
 dist/
+!models/trained/content_classifier.joblib
 
 # Logs and temporary files
 logs/
@@ -107,3 +108,6 @@ _recovered/
 mig_plan.md
 next1.md
 next_2.md
+
+# local model-evaluation output (scripts/eval_retrieval.py --output)
+eval_*.json

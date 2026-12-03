@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildCheckRequest, checkClaim, cleanClaim, describeFailure, findLocalServer, identifyServer, normaliseBaseUrl, testConnection, validateClaim, verdictView,
+  buildCheckRequest, checkClaim, cleanClaim, describeFailure, findLocalServer, identifyServer, normaliseBaseUrl, testConnection, validateClaim, verdictView, evidenceNote,
 } from "../lib/api.js";
 
 const settings = { apiBase: "http://localhost:8000/", apiKey: "k" };
@@ -68,11 +68,38 @@ test("verdictView maps labels, confidence and fact-check links", () => {
     fact_check_url: "https://x.y/z", fact_check_title: "T",
   });
   assert.deepEqual(v, {
-    label: "Likely false", tone: "bad", confidencePct: 88, explanation: "e", warning: "w",
-    coordinated: true, factCheck: { url: "https://x.y/z", title: "T" },
+    label: "Likely false", tone: "bad", confidencePct: 88, showConfidence: true, caveat: null, explanation: "e", warning: "w",
+    coordinated: true, factCheck: { url: "https://x.y/z", title: "T", note: null, related: false },
   });
   assert.equal(verdictView({ label: "???" }).tone, "neutral");
   assert.equal(verdictView({ label: "REAL" }).factCheck, null);
+});
+
+test("evidenceNote says how close, how old and whether it is only a related story", () => {
+  assert.equal(
+    evidenceNote({ fact_check_similarity: 0.62, fact_check_date: "2018-05-01T00:00:00+00:00", fact_check_age_days: 3140, fact_check_relevance: "related" }),
+    "62% similar · published May 2018 (8 years ago) · about a similar story, not necessarily this one",
+  );
+  assert.equal(
+    evidenceNote({ fact_check_similarity: 0.95, fact_check_date: "2026-11-20T00:00:00+00:00", fact_check_age_days: 13, fact_check_relevance: "direct" }),
+    "95% similar · published Nov 2026",
+  );
+  assert.equal(evidenceNote({ fact_check_date: "garbage" }), null);
+  assert.equal(evidenceNote({}), null);
+});
+
+test("verdictView flags a related fact-check so the UI can warn about it", () => {
+  const v = verdictView({ label: "FAKE", confidence: 0.7, fact_check_url: "https://x.y/z", fact_check_similarity: 0.5, fact_check_relevance: "related" });
+  assert.equal(v.factCheck.related, true);
+  assert.match(v.factCheck.note, /50% similar/);
+});
+
+test("an unverified result shows no percentage and says it is not a finding", () => {
+  const v = verdictView({ label: "UNVERIFIED", confidence: 0.09 });
+  assert.equal(v.label, "No matching fact-check found");
+  assert.equal(v.showConfidence, false);
+  assert.match(v.caveat, /does not mean it is true or false/);
+  assert.equal(verdictView({ label: "REAL", confidence: 0.7 }).caveat, null);
 });
 
 test("network errors name the address that was tried", async () => {
