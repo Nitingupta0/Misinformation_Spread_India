@@ -28,6 +28,7 @@ import aiohttp
 import feedparser
 
 from config.settings import GROQ_API_KEY, GROQ_MODEL
+from rag.groq_options import request_options
 
 # Heavy ML/vector-store deps stay out of module scope: this module also holds pure
 # helpers (verdict/topic extraction) that must import without a torch install, so
@@ -165,7 +166,7 @@ async def _ask_groq_verdict(title: str, summary: str) -> str | None:
         "model": GROQ_MODEL,
         "messages": [{"role": "user", "content": prompt}],
         "temperature": 0.0,
-        "max_tokens": 40,
+        **request_options(GROQ_MODEL, default_max_tokens=40),
     }
     headers = {
         "Authorization": f"Bearer {GROQ_API_KEY}",

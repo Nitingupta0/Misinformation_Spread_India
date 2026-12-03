@@ -55,6 +55,16 @@ Merged `main` into `Nitin` (main kept as the base; its Docker, CI gates, lint co
 - Validation: `pytest tests/` -> 508 passed; `ruff check .` (main's config) clean; bandit, compileall, frontend contract job and Node tests pass.
 
 ---
+## Post-import verdict changes: findings and fixes (2026-12-03)
+
+- **Local evidence (real Qdrant + model):** for the four claims checked (electoral bonds, RBI, ISRO, Chennai floods) no imported point appears in the top 8 matches and the RAG verdict is identical with and without them; the top match is a live-feed "misleading" entry at similarity 0.56-0.63 each time. So the import did **not** cause the 2 `test_negation_regression.py` failures; the no-LLM fallback acting on the existing KB did. Not yet confirmed by a no-import baseline run of the tests.
+- **Groq:** the 404 was the model name (`llama-3.3-70b-versatile` no longer in the key's list). Switching to the reasoning model `openai/gpt-oss-120b` fixed the 404 but not the verdicts: with `max_tokens=100` it returns HTTP 200 with empty content (`finish_reason=length`), so every call still fell back. 1000 tokens returns valid JSON.
+- **Fixes (this change):** `rag/groq_options.py` (reasoning-model budget + `reasoning_effort`, env overrides) used by both the scorer and the ingester; empty Groq replies are diagnosed in the log; `RAG_FALLBACK_MIN_SIM` gate on the no-LLM fallback (default unchanged) + `scripts/sweep_fallback.py` to choose it from data; `hermetic_rag` fixture so the two real-embedding regression modules no longer depend on the local KB or `.env`; `.env.example` and `docs/data-expansion.md` updated. 59 + 9 new tests.
+- **Rejected from the review:** the suggested `if top.similarity > 0.25` -> `0.80` patch: that condition is not in the code (it is the arithmetic of `0.5 + (v-0.5)*sim` crossing 0.6), and an unmeasured 0.80 would also drop legitimate cross-language matches. Replaced by the measured gate above.
+- **Open:** run `scripts/sweep_fallback.py` and the 16 regression tests locally; decide with Arpan whether to raise the default gate.
+
+---
+
 ## Post-import verdict changes: diagnosis tooling (2026-12-03)
 
 - **Reported (local run, real Qdrant + model):** import wrote all 4,936 points (68,488 -> 73,424). `tests/test_negation_regression.py` then failed 2 of its tests (`test_negated_true_story_is_fake_not_inherited_real`, `test_truncated_word_does_not_create_false_negation`): the credible seed story ("Supreme Court upholds electoral bonds judgment", The Hindu) came back UNVERIFIED instead of REAL, before any negation logic runs. The same run showed Groq answering 404.

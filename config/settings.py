@@ -81,6 +81,11 @@ RAG_FLOOR_MIN_CONFIDENCE: Final[float] = 0.70   # rag_confidence must clear this
 # RAG similarity bands
 RAG_HIGH_SIM: Final[float] = 0.92   # use verdict directly, no LLM (near-exact match only)
 RAG_LOW_SIM: Final[float] = 0.40    # below this → return None (heuristic takes over)
+# Without a working LLM, the ambiguous band falls back to copying the top match's verdict (the blend
+# 0.5 + (v - 0.5) * sim leaves "unverified" for any sim > 0.25). Matches below this similarity are
+# then ignored instead. Default = RAG_LOW_SIM = current behaviour; raise it after running
+# scripts/sweep_fallback.py. Never below RAG_LOW_SIM.
+RAG_FALLBACK_MIN_SIM: Final[float] = max(RAG_LOW_SIM, float(os.getenv("RAG_FALLBACK_MIN_SIM", str(RAG_LOW_SIM))))
 
 # Source-gate recheck cadence (seconds) and max wait before archiving as UNVERIFIED
 SOURCE_GATE_RECHECK_SECONDS: Final[int] = 30 * 60    # 30 minutes

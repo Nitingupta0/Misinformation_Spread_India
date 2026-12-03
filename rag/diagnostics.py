@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from config.settings import RAG_HIGH_SIM, RAG_LOW_SIM
+from config.settings import RAG_FALLBACK_MIN_SIM, RAG_HIGH_SIM, RAG_LOW_SIM
 from rag.knowledge_base import KBMatch
 from rag.rag_scorer import _verdict_to_fake_score
 
@@ -25,8 +25,11 @@ class Decision:
     note: str
 
 
-def decide(matches: list[KBMatch], *, llm_available: bool) -> Decision:
-    """What the RAG scorer concludes from ``matches`` (best match decides the band)."""
+def decide(matches: list[KBMatch], *, llm_available: bool, fallback_min_sim: float | None = None) -> Decision:
+    """What the RAG scorer concludes from ``matches`` (best match decides the band).
+
+    ``fallback_min_sim`` is the no-LLM gate (default: the configured ``RAG_FALLBACK_MIN_SIM``)."""
+    gate = RAG_FALLBACK_MIN_SIM if fallback_min_sim is None else max(RAG_LOW_SIM, fallback_min_sim)
     if not matches:
         return Decision("no-match", None, None, None, "no KB matches: the heuristic takes over")
     top = max(matches, key=lambda m: m.similarity)
@@ -42,6 +45,10 @@ def decide(matches: list[KBMatch], *, llm_available: bool) -> Decision:
         return Decision("ambiguous", None, None, top,
                         "ambiguous band: the LLM arbitrates between the top 3 matches (its answer is not reproduced here)")
 
+    if top.similarity < gate:
+        return Decision("ambiguous", None, None, top,
+                        f"ambiguous band, no LLM, and similarity {top.similarity:.2f} < fallback gate {gate:.2f}: "
+                        "a merely related match is ignored, so no RAG signal")
     score = _verdict_to_fake_score(top.verdict)
     blended = 0.5 + (score - 0.5) * top.similarity
     verdict = "FAKE" if blended > 0.6 else ("REAL" if blended < 0.4 else "UNVERIFIED")
@@ -57,10 +64,10 @@ def without_imported(matches: list[KBMatch]) -> list[KBMatch]:
     return [m for m in matches if not m.dataset]
 
 
-def explain(matches: list[KBMatch], *, llm_available: bool) -> dict:
+def explain(matches: list[KBMatch], *, llm_available: bool, fallback_min_sim: float | None = None) -> dict:
     """Decision with all points vs. with imported points ignored, plus whether they differ."""
-    with_all = decide(matches, llm_available=llm_available)
-    without = decide(without_imported(matches), llm_available=llm_available)
+    with_all = decide(matches, llm_available=llm_available, fallback_min_sim=fallback_min_sim)
+    without = decide(without_imported(matches), llm_available=llm_available, fallback_min_sim=fallback_min_sim)
     return {
         "with_all_points": with_all,
         "ignoring_imported": without,

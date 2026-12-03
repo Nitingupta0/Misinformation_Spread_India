@@ -8,6 +8,8 @@ Query flow (per system spec):
      > 0.92            → use top verdict directly, no LLM, conf = sim × coverage_mult
      0.40 – 0.92       → Groq with top-3 context; Groq down/unset → similarity score
      < 0.40            → return None (heuristic takes over)
+    0.40 – 0.92       → Groq arbitrates; without Groq the similarity fallback only acts at or above
+                        RAG_FALLBACK_MIN_SIM (default 0.40 = unchanged), otherwise no RAG signal
 
 India note: the coverage multiplier (strong 1.00 | partial 0.90 | weak 0.75 |
 none 0.60) is the enforcement point of the weak-language honesty rule for RAG.
@@ -30,11 +32,13 @@ from config.settings import (
     GROQ_API_KEY,
     GROQ_MODEL,
     RAG_ENABLED,
+    RAG_FALLBACK_MIN_SIM,
     RAG_HIGH_SIM,
     RAG_LOW_SIM,
 )
 from nlp.language_detector import annotate_language
 from rag.embedder import embed_claim
+from rag.groq_options import request_options
 from rag.knowledge_base import KBMatch, KnowledgeBase
 
 logger = logging.getLogger(__name__)
@@ -135,7 +139,12 @@ class RAGScorer:
                 used_llm=True,
             )
 
-        # Groq unavailable → fall back to similarity-weighted verdict
+        # Groq unavailable → fall back to similarity-weighted verdict, but only for close matches.
+        # Below RAG_FALLBACK_MIN_SIM a merely *related* fact-check is not evidence about this claim:
+        # blending alone would copy its verdict for any similarity above 0.25 (see docs/data-expansion.md).
+        if max_sim < RAG_FALLBACK_MIN_SIM:
+            logger.debug("No LLM and best similarity %.2f < %.2f: no RAG signal", max_sim, RAG_FALLBACK_MIN_SIM)
+            return None
         fake_score = _verdict_to_fake_score(top.verdict)
         # Blend toward uncertainty proportional to similarity
         blended = 0.5 + (fake_score - 0.5) * max_sim
@@ -183,7 +192,7 @@ class RAGScorer:
             "model": GROQ_MODEL,
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.0,
-            "max_tokens": 100,
+            **request_options(GROQ_MODEL, default_max_tokens=100),
         }
         headers = {
             "Authorization": f"Bearer {GROQ_API_KEY}",
@@ -204,6 +213,16 @@ class RAGScorer:
             return None
         except Exception as exc:
             logger.warning("Groq unexpected error (%s); falling back to similarity", exc)
+            return None
+
+        choice = (data.get("choices") or [{}])[0] if isinstance(data, dict) else {}
+        if not str((choice.get("message") or {}).get("content") or "").strip():
+            logger.warning(
+                "Groq returned no content (finish_reason=%s, model=%s). Reasoning models need a larger "
+                "token budget: set GROQ_MAX_TOKENS (e.g. 1000) or pick a non-reasoning GROQ_MODEL; "
+                "falling back to similarity",
+                choice.get("finish_reason"), GROQ_MODEL,
+            )
             return None
 
         try:
