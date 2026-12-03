@@ -1,8 +1,8 @@
 """Catch the knowledge base up with recent fact-checks, then report how fresh it is.
 
     python scripts/refresh_kb.py --report-only          # how fresh is the KB? writes nothing
-    python scripts/refresh_kb.py                        # backfill the newest pages of every source + one feed pass
-    python scripts/refresh_kb.py --max-pages 8          # reach further back (a longer gap)
+    python scripts/refresh_kb.py                        # fill the gap since the newest stored fact-check, then one feed pass
+    python scripts/refresh_kb.py --since-days 120       # choose how far back to fill (default: the gap + 7 days)
 
 Why: the live ingester had been off for over a month, so fact-checks of this month's hoaxes were not in the
 KB and the check could not recognise them. The feeds only expose the newest few items; the archive pages
@@ -30,6 +30,7 @@ bootstrap_src()
 from rag.evidence import age_days
 
 WINDOWS = (7, 30, 90)
+DEFAULT_SINCE_DAYS = 60   # when the KB has no live item to measure the gap from
 
 
 def summarize_freshness(payloads: list[dict], now: datetime | None = None) -> dict:
@@ -108,15 +109,20 @@ def move_checkpoint_aside() -> Path | None:
     return target
 
 
-async def refresh(max_pages: int, delay: float, qdrant_url: str, feeds: bool) -> None:
+async def refresh(max_pages: int, delay: float, qdrant_url: str, feeds: bool, since_days: int | None) -> None:
     from rag.backfill import run_backfill
     from rag.ingester import run_ingestion
 
-    print("Before:\n" + format_report(await freshness(qdrant_url)) + "\n")
+    before = await freshness(qdrant_url)
+    print("Before:\n" + format_report(before) + "\n")
+    if since_days is None:
+        newest = before["newest_age_days"]
+        since_days = DEFAULT_SINCE_DAYS if newest is None else newest + 7
+    print(f"Filling the gap: fact-checks published in the last {since_days} days (each source stops at the first older page).\n")
     moved = move_checkpoint_aside()
     if moved:
         print(f"Old backfill checkpoint kept as {moved}\n")
-    await run_backfill(max_pages=max_pages, delay=delay)
+    await run_backfill(max_pages=max_pages, delay=delay, since_days=since_days)
     if feeds:
         await run_ingestion()
     print("\nAfter:\n" + format_report(await freshness(qdrant_url)))
@@ -126,8 +132,9 @@ def main() -> None:
     from config.settings import QDRANT_URL
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--max-pages", type=int, default=4, help="archive pages per source (newest first)")
-    parser.add_argument("--delay", type=float, default=1.5, help="seconds between page fetches")
+    parser.add_argument("--max-pages", type=int, default=80, help="safety cap on archive pages per source")
+    parser.add_argument("--since-days", type=int, default=None, help="how far back to fill (default: the gap + 7 days)")
+    parser.add_argument("--delay", type=float, default=1.0, help="seconds between page fetches")
     parser.add_argument("--no-feeds", action="store_true", help="skip the RSS pass (it asks Groq to label some items)")
     parser.add_argument("--report-only", action="store_true", help="only print how fresh the KB is")
     parser.add_argument("--qdrant-url", default=None)
@@ -140,7 +147,7 @@ def main() -> None:
     if args.report_only:
         print(format_report(asyncio.run(freshness(url))))
         return
-    asyncio.run(refresh(args.max_pages, args.delay, url, feeds=not args.no_feeds))
+    asyncio.run(refresh(args.max_pages, args.delay, url, feeds=not args.no_feeds, since_days=args.since_days))
 
 
 if __name__ == "__main__":

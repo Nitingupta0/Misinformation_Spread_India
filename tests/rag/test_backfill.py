@@ -7,6 +7,7 @@ import pytest
 from rag.backfill import (
     BackfillSource,
     backfill_source,
+    split_by_age,
     fetch_wp_page,
     load_checkpoint,
     save_checkpoint,
@@ -206,3 +207,53 @@ async def test_backfill_source_rss_stops_after_three_empty_pages(monkeypatch, tm
     count = await backfill_source(None, None, None, src, {}, max_pages=10, delay=0)
     assert count == 0
     assert fetched_pages == [1, 2, 3]
+
+
+def _dated(item_id: str, days_ago: int | None) -> FactCheckItem:
+    from datetime import datetime, timedelta, timezone
+
+    item = _wp_item(item_id)
+    item.date = "garbage" if days_ago is None else (datetime.now(timezone.utc) - timedelta(days=days_ago)).isoformat()
+    return item
+
+
+def test_split_by_age_keeps_recent_and_unreadable_dates() -> None:
+    items = [_dated("a", 3), _dated("b", 200), _dated("c", None)]
+    kept, beyond = split_by_age(items, 30)
+    assert [i.id for i in kept] == ["a", "c"] and not beyond
+
+
+def test_split_by_age_flags_a_page_with_nothing_recent() -> None:
+    kept, beyond = split_by_age([_dated("a", 200), _dated("b", 300)], 30)
+    assert kept == [] and beyond
+
+
+def test_split_by_age_without_a_cutoff_changes_nothing() -> None:
+    items = [_dated("a", 900)]
+    assert split_by_age(items, None) == (items, False)
+    assert split_by_age([], 30) == ([], False)
+
+
+@pytest.mark.asyncio
+async def test_backfill_source_rss_stops_at_the_first_page_older_than_the_gap(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr("rag.backfill.CHECKPOINT_PATH", tmp_path / "ck.json")
+    pages = {1: [_dated("p1a", 2), _dated("p1b", 5)], 2: [_dated("p2a", 20), _dated("p2b", 200)],
+             3: [_dated("p3a", 300)], 4: [_dated("p4a", 400)]}
+    fetched: list[int] = []
+    stored: list[str] = []
+
+    async def fake_fetch_rss_page(session, src, page):
+        fetched.append(page)
+        return pages.get(page, [])
+
+    async def fake_upsert(qdrant, model, items):
+        stored.extend(i.id for i in items)
+        return len(items)
+
+    monkeypatch.setattr("rag.backfill.fetch_rss_page", fake_fetch_rss_page)
+    monkeypatch.setattr("rag.backfill.upsert_items", fake_upsert)
+    src = BackfillSource("test", "Test", "en", 0.9, 0, rss_paged_url="https://x/feed?paged={}")
+    count = await backfill_source(None, None, None, src, {}, max_pages=50, delay=0, since_days=30)
+    assert fetched == [1, 2, 3]                     # page 3 has nothing recent: stop, never ask for page 4
+    assert stored == ["p1a", "p1b", "p2a"]          # the 200-day-old item on page 2 is not embedded
+    assert count == 3

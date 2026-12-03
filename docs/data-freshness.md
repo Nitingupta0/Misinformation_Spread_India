@@ -12,15 +12,19 @@ python scripts/probe_feeds.py          # which feeds answer, and how old is the 
 python scripts/refresh_kb.py --report-only   # how fresh is the stored KB, per source
 ```
 
-## 2. Pull what the feeds offer (one run, no loop)
+## 2. Fill the gap (one run, no loop)
 
 ```bash
-python scripts/refresh_kb.py --max-pages 6    # archive pages (newest first) of every source + one feed pass
-python scripts/refresh_kb.py --max-pages 6 --no-feeds   # same without the RSS pass, if Groq rate limits get in the way
+python scripts/refresh_kb.py                  # fills from the newest stored fact-check (+7 days) up to today, then one feed pass
+python scripts/refresh_kb.py --since-days 120 # or choose how far back to fill
+python scripts/refresh_kb.py --no-feeds       # skip the RSS pass (it uses Groq to label some items)
 ```
 
-The old backfill checkpoint is moved aside (not deleted) so the newest pages are fetched again; stored items are overwritten
-with identical data, not duplicated.
+It writes only: archive pages are read newest first, every source stops at the first page with nothing inside the gap,
+and items older than that are not embedded. Nothing is deleted. Items already stored are overwritten with identical
+data, not duplicated. Safe to interrupt (Ctrl-C) and re-run: progress is checkpointed per page, and the old checkpoint
+file is kept as `data/backfill_checkpoint.<timestamp>.bak`. BOOM (English and Bengali) cannot be paged, so it only
+contributes the latest window its feed returns.
 
 ## 3. More sources: Google Fact Check Tools API (free key, optional)
 
