@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from config.settings import RAG_FALLBACK_MIN_SIM, RAG_HIGH_SIM, RAG_LOW_SIM, language_floor
-from rag.evidence import trusted_date, usable_matches
+from rag.evidence import is_direct, trusted_date, usable_matches
 from rag.knowledge_base import KBMatch
 from rag.rag_scorer import SEARCH_TOP_K, _verdict_to_fake_score
 
@@ -51,10 +51,10 @@ def decide(
         limit = RAG_LOW_SIM if lang_floor is None else max(RAG_LOW_SIM, lang_floor)
         return Decision("none", None, None, top, f"best similarity {top.similarity:.2f} < {limit}: no RAG signal")
 
-    if top.similarity > RAG_HIGH_SIM:
+    if is_direct(top):
         score = _verdict_to_fake_score(top.verdict)
         verdict = "FAKE" if score > 0.6 else ("REAL" if score < 0.4 else "UNVERIFIED")
-        return Decision("high", verdict, score, top, f"near-exact match (> {RAG_HIGH_SIM}): the matched verdict is used directly")
+        return Decision("high", verdict, score, top, f"near-exact match (> {RAG_HIGH_SIM}) or a very close, fresh one: the matched verdict is used directly")
 
     if llm_available:
         return Decision("ambiguous", None, None, top,

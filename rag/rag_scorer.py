@@ -34,14 +34,13 @@ from config.settings import (
     GROQ_MODEL,
     RAG_ENABLED,
     RAG_FALLBACK_MIN_SIM,
-    RAG_HIGH_SIM,
     RAG_LOW_SIM,
     RAG_STALE_AFTER_DAYS,
     language_floor,
 )
 from nlp.language_detector import annotate_language
 from rag.embedder import embed_claim
-from rag.evidence import should_cite, trusted_date, usable_matches
+from rag.evidence import is_direct, should_cite, trusted_date, usable_matches
 from rag.groq_options import request_options
 from rag.groq_throttle import parse_retry_after, throttle
 from rag.knowledge_base import KBMatch, KnowledgeBase
@@ -64,6 +63,7 @@ class RAGVerdict:
     matched_title: Optional[str] = None
     matched_date: Optional[str] = None
     used_llm: bool = False
+    direct: bool = False        # verdict taken straight from a near-exact / fresh very close match
 
 
 SEARCH_TOP_K = 5   # candidates the scorer sees; rag.diagnostics mirrors this so explanations match reality
@@ -136,8 +136,8 @@ class RAGScorer:
         if max_sim < RAG_LOW_SIM or (floor is not None and max_sim < floor):
             return None
 
-        # Band 1: high similarity → direct verdict, no LLM
-        if max_sim > RAG_HIGH_SIM:
+        # Band 1: near-exact (or very close and fresh) → direct verdict, no LLM
+        if is_direct(top):
             fake_score = _verdict_to_fake_score(top.verdict)
             verdict = "FAKE" if fake_score > 0.6 else ("REAL" if fake_score < 0.4 else "UNVERIFIED")
             return RAGVerdict(
@@ -147,6 +147,7 @@ class RAGScorer:
                 max_similarity=max_sim,
                 rag_language_coverage=coverage,
                 used_llm=False,
+                direct=True,
                 **_citation(top, verdict, False),
             )
 

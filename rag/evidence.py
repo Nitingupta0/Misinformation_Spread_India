@@ -12,7 +12,14 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from typing import Optional
 
-from config.settings import RAG_CITE_MIN_SIM, RAG_HIGH_SIM, RAG_STALE_AFTER_DAYS, RAG_STALE_MIN_SIM
+from config.settings import (
+    RAG_CITE_MIN_SIM,
+    RAG_FRESH_DAYS,
+    RAG_FRESH_DIRECT_SIM,
+    RAG_HIGH_SIM,
+    RAG_STALE_AFTER_DAYS,
+    RAG_STALE_MIN_SIM,
+)
 from rag.knowledge_base import KBMatch
 from rag.provenance import HISTORICAL_DATASETS
 
@@ -86,13 +93,23 @@ def usable_matches(matches: list[KBMatch], now: datetime | None = None) -> list[
     return [m for m in matches if not is_unfit(m, now)]
 
 
+def is_direct(match: KBMatch, now: datetime | None = None) -> bool:
+    """Near-exact match, or a very close match to a fresh fact-check: its verdict is used without asking the LLM."""
+    if match.similarity > RAG_HIGH_SIM:
+        return True
+    if RAG_FRESH_DAYS <= 0 or match.similarity < RAG_FRESH_DIRECT_SIM:
+        return False
+    age = age_days(trusted_date(match), now)
+    return age is not None and age <= RAG_FRESH_DAYS
+
+
 def should_cite(match: KBMatch, verdict: str, *, used_llm: bool) -> bool:
     """Whether ``match`` may be shown to the user as evidence for ``verdict``.
 
     Near-exact matches always; an LLM ruling of FAKE/REAL (it judged the claim against the match); otherwise
     only when the similarity is at least ``RAG_CITE_MIN_SIM``. An UNVERIFIED verdict by the LLM means the
     match did not settle the claim, so it is cited only if it is still clearly on topic."""
-    if match.similarity > RAG_HIGH_SIM:
+    if is_direct(match):
         return True
     if used_llm and verdict in ("FAKE", "REAL"):
         return True

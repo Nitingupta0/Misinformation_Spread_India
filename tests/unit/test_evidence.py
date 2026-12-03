@@ -162,7 +162,7 @@ class TestScorer:
 
     def test_a_fresher_relevant_match_is_used_when_an_old_one_is_dropped(self, monkeypatch):
         recent_new = recent(30)
-        result = _score(monkeypatch, [match(0.62, date=OLD, title="old"), match(0.66, date=recent_new, title="new")])
+        result = _score(monkeypatch, [match(0.62, date=OLD, title="old"), match(0.72, date=recent_new, title="new")])
         assert result is not None and result.matched_title == "new"
         assert result.matched_date == recent_new
 
@@ -367,3 +367,46 @@ class TestCitation:
         scorer._rag = type("R", (), {"score": staticmethod(uncited)})()
         _scores, info = asyncio.run(scorer.score_with_evidence(StoryCluster(cluster_id=item.id, items=[item])))
         assert info is None
+
+
+# -------------------------------------------------- very close match to a fresh fact-check
+class TestFreshDirect:
+    def test_is_direct_rules(self):
+        from config.settings import RAG_FRESH_DAYS, RAG_FRESH_DIRECT_SIM
+
+        assert evidence.is_direct(match(RAG_HIGH_SIM + 0.01, date=OLD), NOW)                 # near-exact: any age
+        assert evidence.is_direct(match(RAG_FRESH_DIRECT_SIM, date=iso(10)), NOW)            # very close and fresh
+        assert not evidence.is_direct(match(RAG_FRESH_DIRECT_SIM - 0.01, date=iso(10)), NOW)  # close, not enough
+        assert not evidence.is_direct(match(0.88, date=iso(RAG_FRESH_DAYS + 1)), NOW)         # close but not fresh
+        assert not evidence.is_direct(match(0.88, date=""), NOW)                              # unknown date: not fresh
+
+    def test_the_nursing_notice_case_is_decided_without_the_llm(self, monkeypatch):
+        """Debunk titled like the claim (similarity 0.853, published today): FAKE, cited, LLM never consulted."""
+        called = []
+
+        async def llm(self, *_a, **_k):
+            called.append(1)
+            return ("UNVERIFIED", 0.2)
+
+        monkeypatch.setattr(RAGScorer, "_ask_groq", llm)
+        result = _score(monkeypatch, [match(0.853, date=recent(0), title="Notification for 8,959 vacancies is fake")],
+                        groq_key="k")
+        assert called == [] and result.verdict == "FAKE" and result.direct and result.matched_url == "https://x.test/a"
+
+    def test_the_same_similarity_on_an_old_fact_check_still_goes_to_the_llm(self, monkeypatch):
+        async def llm(self, *_a, **_k):
+            return ("UNVERIFIED", 0.2)
+
+        monkeypatch.setattr(RAGScorer, "_ask_groq", llm)
+        result = _score(monkeypatch, [match(0.853, date=recent(200))], groq_key="k")
+        assert result.verdict == "UNVERIFIED" and not result.direct
+
+    @pytest.mark.parametrize("sim", [0.84, 0.853, 0.9, 0.95])
+    @pytest.mark.parametrize("date", ["FRESH", "OLD", ""])
+    def test_diagnostics_mirror_agrees_with_the_scorer(self, monkeypatch, sim, date):
+        d = recent(20) if date == "FRESH" else (recent(200) if date == "OLD" else "")
+        real = _score(monkeypatch, [match(sim, date=d)])
+        mirror = diag.decide([match(sim, date=d)], llm_available=False)
+        assert (mirror.verdict is None) == (real is None)
+        if real is not None:
+            assert (mirror.band == "high") == real.direct and mirror.verdict == real.verdict

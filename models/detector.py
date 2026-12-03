@@ -48,7 +48,7 @@ from config.settings import (
 )
 from config.sources import is_tier0_override_eligible
 from core.deduplicator import StoryCluster
-from rag.evidence import age_days, relevance
+from rag.evidence import age_days
 from sources.fetcher import NewsItem
 
 logger = logging.getLogger(__name__)
@@ -163,7 +163,7 @@ class ContentScorer:
                             "similarity": round(rag_result.max_similarity, 3),
                             "date": rag_result.matched_date,
                             "age_days": age_days(rag_result.matched_date),
-                            "relevance": relevance(rag_result.max_similarity),
+                            "relevance": "direct" if rag_result.direct else "related",
                         }
                     return (
                         (

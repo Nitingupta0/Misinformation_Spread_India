@@ -117,3 +117,20 @@ async def test_upsert_items():
         upserted = await upsert_items(mock_client, mock_model, [item])
 
     assert upserted == 1
+
+
+def test_a_debunk_that_says_not_real_is_not_stored_as_real() -> None:
+    """Regression: 'Video Is Not Real' contains 'real', and any 'real' in the text used to mean a true rating."""
+    assert extract_verdict("Monkey dancing in front of Ram idol? Video Is Not Real", "") == "fake"
+    assert extract_verdict("No, Viral Video Does Not Show Monkey Having A 'Darshan'", "The video is real footage of a temple") == "fake"
+    assert extract_verdict("This Indian Army Nursing Officer recruitment notification for 8,959 vacancies is fake", "") == "fake"
+
+
+def test_words_like_real_true_and_truth_in_the_body_do_not_make_a_debunk_real() -> None:
+    assert extract_verdict("Is the viral video real?", "The real owner of the car said the claim is true for his city") == "misleading"
+    assert extract_verdict("वायरल वीडियो का सच जानें", "") == "misleading"          # "know the truth": neutral, not a rating
+
+
+def test_an_explicit_true_rating_in_the_headline_still_counts() -> None:
+    assert extract_verdict("The claim is true: the PM did announce the scheme", "") == "real"
+    assert extract_verdict("Fact Check: True", "") == "real"

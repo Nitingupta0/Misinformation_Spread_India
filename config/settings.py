@@ -99,7 +99,13 @@ RAG_STALE_MIN_SIM: Final[float] = max(RAG_LOW_SIM, float(os.getenv("RAG_STALE_MI
 # is told: the LLM ruled FAKE/REAL from it, the match is near-exact, or its similarity is at least this value.
 # Below it, a related-but-different story (a cricket result next to a Ganesh Visarjan video) is context nobody
 # asked for and reads as proof. This only controls what is cited; the verdict is computed the same way.
-RAG_CITE_MIN_SIM: Final[float] = max(RAG_LOW_SIM, float(os.getenv("RAG_CITE_MIN_SIM", "0.60")))
+RAG_CITE_MIN_SIM: Final[float] = max(RAG_LOW_SIM, float(os.getenv("RAG_CITE_MIN_SIM", "0.70")))
+# A very close match to a FRESH fact-check is the same claim in practice (a debunk published this month, a claim
+# going round this month): it is treated like a near-exact match instead of being left to the LLM, which answered
+# UNVERIFIED for a notice whose debunk title repeated the claim word for word (similarity 0.853). Fresh = published
+# within RAG_FRESH_DAYS. Measured on one case only; tune with scripts/explain_match.py.
+RAG_FRESH_DIRECT_SIM: Final[float] = max(RAG_LOW_SIM, float(os.getenv("RAG_FRESH_DIRECT_SIM", "0.85")))
+RAG_FRESH_DAYS: Final[int] = max(0, int(os.getenv("RAG_FRESH_DAYS", "120")))
 
 def parse_language_floors(raw: str) -> dict[str, float]:
     """Parse ``"ta=off,te=off,hi=0.7"`` into ``{"ta": inf, "te": inf, "hi": 0.7}``.
