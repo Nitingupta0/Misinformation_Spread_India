@@ -38,6 +38,8 @@ from config.settings import (
     WEIGHT_TEMPORAL,
 )
 from config.sources import SOURCE_REGISTRY
+from nlp.multilingual_embedder import cosine_similarity, embed_single
+from nlp.text_utils import normalize_for_matching
 
 logger = logging.getLogger(__name__)
 
@@ -160,6 +162,8 @@ SCENARIOS: dict[str, list[dict]] = {
             "label": "fake",
         },
     ],
+    # 20 steps: social claim -> amplification -> regional/trusted corroboration
+    # -> three fact-checker confirmations -> two negations -> recovery.
     "bill_arc": [
         {
             "title": "Parliament passes the new data protection bill",
@@ -168,9 +172,45 @@ SCENARIOS: dict[str, list[dict]] = {
                 "protection bill today and that it takes effect immediately."
             ),
             "source_key": "unverified_twitter",
+            "spread_count": 2,
         },
-        # Wording is chosen so the trusted report merges into the same cluster:
-        # measured claim coverage 0.75 against the first item's text.
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "Forwarded message: Parliament has passed the new data protection "
+                "bill today and it takes effect immediately."
+            ),
+            "source_key": "whatsapp_forward",
+            "spread_count": 4,
+        },
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "Facebook page shares the claim that Parliament has passed the new "
+                "data protection bill today and it takes effect immediately."
+            ),
+            "source_key": "unknown_fb_page",
+            "spread_count": 6,
+        },
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "Twitter thread repeats that Parliament has passed the new data "
+                "protection bill today and it takes effect immediately."
+            ),
+            "source_key": "unverified_twitter",
+            "spread_count": 8,
+        },
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "Thinanthi reports Parliament has passed the new data protection "
+                "bill today and it will take effect immediately."
+            ),
+            "source_key": "thinanthi",
+        },
+        # Trusted corroboration: wording is chosen so each item merges into the
+        # same cluster (claim coverage measured against the representative).
         {
             "title": "Parliament passes the new data protection bill",
             "content": (
@@ -192,6 +232,24 @@ SCENARIOS: dict[str, list[dict]] = {
         {
             "title": "Parliament passes the new data protection bill",
             "content": (
+                "NDTV reports Parliament has passed the new data protection bill "
+                "today and it will take effect immediately."
+            ),
+            "source_key": "ndtv",
+            "label": "real",
+        },
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "Indian Express confirms Parliament has passed the new data "
+                "protection bill today and it will take effect immediately."
+            ),
+            "source_key": "indian_express",
+            "label": "real",
+        },
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
                 "PIB Fact Check: Parliament has passed the new data protection "
                 "bill today and it will take effect immediately."
             ),
@@ -199,9 +257,94 @@ SCENARIOS: dict[str, list[dict]] = {
             "label": "real",
         },
         {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "AltNews fact check: Parliament has passed the new data protection "
+                "bill today and it will take effect immediately."
+            ),
+            "source_key": "altnews_en",
+            "label": "real",
+        },
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "BOOM fact check: Parliament has passed the new data protection "
+                "bill today and it will take effect immediately."
+            ),
+            "source_key": "boom_en",
+            "label": "real",
+        },
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "Factly fact check: Parliament has passed the new data protection "
+                "bill today and it will take effect immediately."
+            ),
+            "source_key": "factly_en",
+            "label": "real",
+        },
+        {
             "title": "Parliament does not pass the new data protection bill",
-            "content": "Parliament does not pass the new data protection bill.",
+            "content": (
+                "Parliament does not pass the new data protection bill today and "
+                "it will take effect immediately."
+            ),
             "source_key": "unverified_twitter",
+        },
+        {
+            "title": "Parliament has not passed the new data protection bill",
+            "content": (
+                "Parliament has not passed the new data protection bill today and "
+                "it will take effect immediately."
+            ),
+            "source_key": "whatsapp_forward",
+        },
+        # Recovery: an affirmative duplicate must leave the negation cluster and
+        # rejoin the verified story.
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "The Hindu confirms Parliament has passed the new data protection "
+                "bill today; it will take effect immediately."
+            ),
+            "source_key": "the_hindu",
+            "label": "real",
+        },
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "ANI confirms Parliament has passed the new data protection bill "
+                "today; it will take effect immediately."
+            ),
+            "source_key": "ani",
+            "label": "real",
+        },
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "AltNews fact check update: Parliament has passed the new data "
+                "protection bill today and it will take effect immediately."
+            ),
+            "source_key": "altnews_en",
+            "label": "real",
+        },
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "PIB Fact Check update: Parliament has passed the new data "
+                "protection bill today and it will take effect immediately."
+            ),
+            "source_key": "pib_factcheck",
+            "label": "real",
+        },
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "The Hindu final update: Parliament has passed the new data "
+                "protection bill today; it will take effect immediately."
+            ),
+            "source_key": "the_hindu",
+            "label": "real",
         },
     ],
 }
@@ -378,9 +521,8 @@ def _pipeline_stages(
     tier: int,
     credibility: float,
     public: dict,
-    matched_id: Optional[str],
+    joined: bool,
     match_sim: float,
-    result_cluster_id: Optional[str],
 ) -> tuple[list[dict], list[str]]:
     """Derive the stage-by-stage trace from the real verdict fields."""
     breakdown = public.get("score_breakdown") or {}
@@ -403,7 +545,7 @@ def _pipeline_stages(
     if "Query-time contradiction guard" in debug:
         gates.append("CONTRADICTION_GUARD")
     if "Floor applied" in debug:
-        gates.append("TIER0_FLOOR")
+        gates.append("TIER0_CEILING" if final <= 0.25 else "TIER0_FLOOR")
     if "Known-story label applied" in debug:
         gates.append("LABEL_PROPAGATION")
     if "Tier 0 verdict" in debug:
@@ -417,7 +559,7 @@ def _pipeline_stages(
             f"rag={breakdown['rag_verdict']}@{breakdown.get('rag_confidence')}"
         )
     if "Floor applied" in debug:
-        overrides.append("floor +0.85")
+        overrides.append("ceiling 0.25" if final <= 0.25 else "floor 0.85")
     if "Known-story label applied" in debug:
         overrides.append("known-label propagation")
     if "Query-time contradiction guard" in debug:
@@ -444,12 +586,14 @@ def _pipeline_stages(
             "label": "MINILM EMBED MATCH",
             "status": "passed",
             "detail": (
-                f"cosine {match_sim:.3f} · "
+                f"cosine {match_sim:.3f} vs "
+                + ("cluster centroid" if joined else "nearest cluster")
+                + " · "
                 + (
                     "joined existing cluster"
-                    if matched_id and result_cluster_id == matched_id
-                    else "matched, then split by a guard"
-                    if matched_id
+                    if joined
+                    else "split by contradiction guard"
+                    if "CONTRADICTION_GUARD" in gates
                     else "new cluster"
                 )
             ),
@@ -552,9 +696,6 @@ async def _run_ingest(body: IngestRequest) -> dict:
         ],
     )
 
-    # The match score is the neural-embedding decision the demo displays.
-    matched_id, match_sim = await pipeline_module._find_matching_cluster_with_score(item)
-
     try:
         result = await pipeline_module.process_item(item)
     except Exception as exc:
@@ -573,9 +714,32 @@ async def _run_ingest(body: IngestRequest) -> dict:
     graph = _graph_snapshot(result.cluster_id)
     items = _items_snapshot(result.cluster_id)
     actors = await _actors_snapshot(result.cluster_id)
+
+    # The displayed match is measured against the cluster that actually
+    # received the item (a pre-match can be overridden by the guard re-search).
+    # For a new cluster, show the nearest existing cluster instead of 0.000.
+    joined = len(items) > 1
+    match_sim = 0.0
+    centroids = pipeline_module._cluster_centroids
+    if centroids:
+        vec = await embed_single(
+            normalize_for_matching(f"{item.title} {item.content[:200]}")
+        )
+        if vec is not None:
+            if joined:
+                centroid = centroids.get(result.cluster_id)
+                if centroid is not None:
+                    match_sim = cosine_similarity(vec, centroid)
+            else:
+                nearest = [
+                    cosine_similarity(vec, centroid)
+                    for cluster_id, centroid in centroids.items()
+                    if cluster_id != result.cluster_id and centroid
+                ]
+                match_sim = max(nearest, default=0.0)
+
     stages, gates = _pipeline_stages(
-        body, name, tier, credibility, public, matched_id, match_sim,
-        result.cluster_id,
+        body, name, tier, credibility, public, joined, match_sim
     )
 
     event = {
@@ -588,7 +752,8 @@ async def _run_ingest(body: IngestRequest) -> dict:
         "label": public["label"],
         "confidence": public["confidence"],
         "cluster_id": public["cluster_id"],
-        "matched_existing_cluster": matched_id,
+        "matched_existing_cluster": result.cluster_id if joined else None,
+        "joined_cluster": joined,
         "match_similarity": round(match_sim, 4),
         "final_score": public["score_breakdown"]["final_score"],
         "source_score": public["score_breakdown"]["source_score"],

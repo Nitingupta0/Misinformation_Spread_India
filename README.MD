@@ -163,8 +163,10 @@ Invoke-RestMethod -Uri http://localhost:8000/v1/ingest/graph -Headers $h
 ```
 
 Scenarios: `rumor_arc` (7 steps: tier-3 claim → four amplification steps →
-two tier-0 debunks) and `bill_arc` (5 steps: UNVERIFIED → three trusted
-corroborations → negation guard). Cluster state is in-process, so the demo
+two tier-0 debunks) and `bill_arc` (20 steps: social amplification → regional
+outlet → a single trusted report withheld by the source gate → a second trusted
+outlet resolves it → four more outlets → three fact-checker confirmations →
+two negations flipped by the contradiction guard → five-step recovery). Cluster state is in-process, so the demo
 survives restarts by **deterministic replay** of the same scenario; restart the
 server before replaying if you want the graph to regrow from zero.
 `GET /v1/ingest/sources` lists valid `source_key` values, and

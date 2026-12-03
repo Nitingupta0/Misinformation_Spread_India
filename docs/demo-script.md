@@ -57,10 +57,19 @@ Open `http://localhost:8000/evaluator` and scroll to **Drip-Feed Ingestion**.
      CIB OFF → ON, actor cluster grows to 28.
    - Steps 6–7: AltNews and Newschecker (tier 0) → **FAKE 0.70**, cascade 70/71,
      `TIER0_FLOOR` + `TIER0_VERDICT` gate chips.
-2. Pick `BILL_ARC // 5 STAGES`, LOAD, AUTO-PLAY.
-   - Step 1 → UNVERIFIED; Steps 2–4: The Hindu → PTI → PIB Fact Check join the same
-     cluster → **REAL** each time (MiniLM cosine 0.925, cross-source corroboration,
-     CIB stays off); Step 5: negated claim → **FAKE 0.70** via `CONTRADICTION_GUARD`.
+2. Pick `BILL_ARC // 20 STAGES`, LOAD, AUTO-PLAY. This is the full-depth arc:
+   - Steps 1–5: tier-3 claim + WhatsApp/Facebook/Twitter amplification (spreads 2/4/6/8),
+     then Thinanthi tier-2 → **UNVERIFIED** (cascade 3 → 25).
+   - Step 6: The Hindu joins, but a single trusted report is **withheld** by the source
+     gate → still **UNVERIFIED**.
+   - Step 7: PTI resolves the gate → **REAL** (`LABEL_PROPAGATION` chip); steps 8–10
+     (NDTV, Indian Express, PIB) stay **REAL**.
+   - Steps 11–13: AltNews/BOOM/Factly confirmations → **REAL** with `TIER0_CEILING`.
+   - Steps 14–15: two negations → **FAKE 0.70** via `CONTRADICTION_GUARD`
+     (cosine 0.812/0.967 vs nearest cluster).
+   - Steps 16–20: The Hindu/ANI/AltNews/PIB/Hindu recovery → **REAL** each time;
+     affirmative duplicates leave the negation clusters and rejoin the verified story.
+     Final cascade 38, actors 8, tgnn 0.488.
 3. Walk the left rail: 8 pipeline stages light up per step (INGEST → LANGUAGE →
    MINILM EMBED MATCH → CLUSTER STATE → 4 SCORERS → WEIGHTED FUSION →
    OVERRIDES/GATES → VERDICT), with the gate chips and the score-evolution chart.

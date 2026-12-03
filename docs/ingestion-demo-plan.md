@@ -172,8 +172,9 @@ baseline and the 16 regression tests must stay green.
 - [x] Live smoke: clean `run.py --seed-demo`; both arcs over HTTP with `X-API-Key: demo-key-2026`.
       `rumor_arc` (7 steps): UNVERIFIED×5 with cascade 1→8→19→40→69, tgnn 0.352→0.550, CIB off→on,
       actors up to 28; then AltNews + Newschecker tier-0 → **FAKE 0.70** (cascade 70/71,
-      TIER0_FLOOR/TIER0_VERDICT). `bill_arc` (5 steps): UNVERIFIED → **REAL** after The Hindu, PTI,
-      PIB (cosine 0.925, same cluster, CIB off) → negation **FAKE 0.70** (CONTRADICTION_GUARD).
+      TIER0_FLOOR/TIER0_VERDICT). `bill_arc` (20 steps): **UNVERIFIED×6** (social + one
+      withheld trusted report) → **REAL×7** (PTI resolves the gate; label propagation) →
+      **FAKE×2** (negations, CONTRADICTION_GUARD) → **REAL×5** (recovery), cascade 3→38.
       **Killed and restarted the server, replayed both — identical labels and numbers.**
 - [x] Independent review (`orch-reviewer`): **PASS**; nits fixed (tautological assertion, fusion
       weights imported from settings, advisory match label, best-effort graph snapshot, step index on

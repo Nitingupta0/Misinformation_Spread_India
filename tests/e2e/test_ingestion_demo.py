@@ -169,26 +169,38 @@ async def test_bill_arc_negation_flips_to_fake(e2e_client, auth_headers):
         "scenarios"
     ]["bill_arc"]
 
+    assert len(scenario) == 20
     results = []
     for event in scenario:
         resp = _post(e2e_client, auth_headers, event)
         assert resp.status_code == 200, resp.text
         results.append(resp.json())
 
-    # Single untrusted claim, then corroboration from three trusted outlets.
-    assert results[0]["verdict"]["label"] == "UNVERIFIED"
-    assert [r["verdict"]["label"] for r in results[1:4]] == ["REAL", "REAL", "REAL"]
-    for result in results[1:4]:
-        assert any(source["tier"] <= 1 for source in result["verdict"]["sources"])
-        # Different outlets covering one story are corroboration, not
-        # coordination: per-source hosts keep the CIB flag off.
-        assert result["verdict"]["cib_detected"] is False
+    # Social amplification + one regional outlet + a single trusted report are
+    # still not enough: the source gate withholds confirmation until a second
+    # major outlet arrives.
+    assert [r["verdict"]["label"] for r in results[:6]] == ["UNVERIFIED"] * 6
+    assert results[5]["verdict"]["label"] == "UNVERIFIED"  # The Hindu alone
 
-    # The negation is contradicted by the trusted cluster and flips to FAKE.
-    negated = results[-1]
-    assert negated["verdict"]["label"] == "FAKE"
-    assert "opposite of a verified true story" in negated["verdict"]["explanation"]
-    assert "CONTRADICTION_GUARD" in negated["event"]["gates"]
+    # PTI resolves the gate; the remaining trusted outlets corroborate.
+    assert [r["verdict"]["label"] for r in results[6:13]] == ["REAL"] * 7
+    for result in results[6:13]:
+        assert any(source["tier"] <= 1 for source in result["verdict"]["sources"])
+
+    # Three tier-0 fact-check confirmations apply the real ceiling.
+    assert all(
+        "TIER0_CEILING" in result["event"]["gates"] for result in results[10:13]
+    )
+
+    # Two negations are contradicted by the verified cluster and flip to FAKE.
+    assert [r["verdict"]["label"] for r in results[13:15]] == ["FAKE", "FAKE"]
+    for result in results[13:15]:
+        assert "opposite of a verified true story" in result["verdict"]["explanation"]
+        assert "CONTRADICTION_GUARD" in result["event"]["gates"]
+
+    # Recovery: affirmative duplicates leave the negation clusters and rejoin
+    # the verified story.
+    assert [r["verdict"]["label"] for r in results[15:]] == ["REAL"] * 5
 
 
 async def test_replay_endpoint_reproduces_timeline(e2e_client, auth_headers):
@@ -198,9 +210,12 @@ async def test_replay_endpoint_reproduces_timeline(e2e_client, auth_headers):
     assert resp.status_code == 200
     body = resp.json()
     assert body["scenario"] == "bill_arc"
-    assert len(body["steps"]) == 5
+    assert len(body["steps"]) == 20
     labels = [step["verdict"]["label"] for step in body["steps"]]
-    assert labels == ["UNVERIFIED", "REAL", "REAL", "REAL", "FAKE"]
+    assert labels[:6] == ["UNVERIFIED"] * 6
+    assert labels[6:13] == ["REAL"] * 7
+    assert labels[13:15] == ["FAKE", "FAKE"]
+    assert labels[15:] == ["REAL"] * 5
 
     timeline = e2e_client.get("/v1/ingest/timeline", headers=auth_headers).json()
-    assert timeline["count"] == 5
+    assert timeline["count"] == 20
