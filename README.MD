@@ -6,11 +6,11 @@ A unified early-warning system for misinformation cascades, combining temporal g
 
 The codebase is fully unified. The legacy research pipeline (`src/netsentry`) has been merged into the production platform and deleted. All code now lives in the project root.
 
-- **Test suite:** 500 passed, 0 failed locally — the 492-test tracked suite plus 8 new ingestion-demo acceptance tests (2026-12-03) — with 11 non-failing external-service/deprecation warnings. The tracked baseline follows the 2026-11-30 consistency-fix round, which added 11 real-embedding regression tests to the 481-test post-truncation baseline.
+- **Test suite:** 501 passed, 0 failed locally — the 492-test core tracked suite plus 9 ingestion-demo acceptance tests (2026-12-03) — with 11 non-failing external-service/deprecation warnings. The tracked baseline follows the 2026-11-30 consistency-fix round, which added 11 real-embedding regression tests to the 481-test post-truncation baseline. The 169 uncommitted `tests/e2e/test_tier1..4` tests are excluded from this figure and CI (128 pass / 41 fail against current code; see `docs/progress.md`).
 - **Verdict reliability:** a query-time contradiction guard blocks a negated trusted story from inheriting its seed verdict. The 2026-11-30 reliability pass found and fixed a real defect: the 200-char `title` slice manufactured a standalone "no" negation cue from the word "nominal", forcing a true ISRO story to FAKE. With the correct oracle (the exact user submission), post-fix only 2/136 seeded wording variants (1.47%) flip; see `docs/consistency-baseline.md`, `docs/grade-recovery-plan.md`, `docs/grade-risk-matrix.md`, and `.court/grade-recovery-case.md`. A follow-up consistency-fix round hardened matching (NFKC/casefold/punctuation normalisation, lexical-coverage fallback, negation-clusters de-contamination, polarity-aware debunk guard, coverage-guarded label propagation, trusted-cluster preference, and an UNVERIFIED no-evidence gate). A clean-seeded 9-base × 7-variant live `/v1/check` matrix then scored **63/63 (100%)**, up from 39/63 (61.9%) before the fixes. The Phase 6 trained-layer candidate FAILED its adoption gate and was NOT wired into the product.
-- **Runtime & CI:** API server, canonical vanilla frontend assets, and research modules validate locally; the Docker daemon is reachable and the Compose configuration validates. GitHub Actions runs six gated jobs on every push — ruff lint, `compileall` syntax, bandit security, a frontend DOM/asset/a11y contract job, the full suite on Python 3.11 and 3.12 behind a 60% coverage gate, and a Docker build + Compose validation (`.github/workflows/ci.yml`)
+- **Runtime & CI:** API server, canonical vanilla frontend assets, and research modules validate locally; the Docker daemon is reachable and the Compose configuration validates. GitHub Actions runs six gated jobs on every push to `main`/`arpan` and PRs to `main` — ruff lint, `compileall` syntax, bandit security, a frontend DOM/asset/a11y contract job, the full suite on Python 3.11 and 3.12 behind a 60% coverage gate, and a Docker build + Compose validation (`.github/workflows/ci.yml`)
 - **API fields:** `tgnn_score`, `virality_score`, `cib_detected` are populated in live responses
-- **Deep analysis:** see `docs/report_deepseek.md` for a full component-by-component review and recommended next steps
+- **Deep analysis:** see `docs/report_deepseek.md` for a full component-by-component review, and `docs/ground-reality-2026-12-03.md` for the evidence-backed scope audit (what is done vs left)
 
 ## What This System Does
 
@@ -35,7 +35,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 ├── README.MD              ← this file
 ├── GUIDE.md               ← architecture & design guide
 ├── Dockerfile             ← API container image
-├── docker-compose.yml     ← api + qdrant + postgres + redis stack
+├── docker-compose.yml     ← app + ingester + qdrant + postgres + redis stack
 ├── pyproject.toml
 ├── requirements.txt
 ├── run.py                 ← main entry point (FastAPI + optional pipeline)
@@ -60,7 +60,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 ├── rag/                   ← RAG scorer, knowledge base, ingester, general_ingester, backfill
 ├── scripts/               ← CLI entry points (cache, training, coordination) + qa/ probes
 ├── sources/               ← data source monitors (Twitter, Telegram, RSS)
-├── tests/                 ← full pytest suite (492 tests)
+├── tests/                 ← full pytest suite (501 tests incl. ingestion demo)
 │   ├── blackbox/          ← API boundary tests
 │   ├── integration/       ← orchestration + batch tests
 │   ├── ml/                ← ML module tests
@@ -95,7 +95,7 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-`requirements.txt` already pulls in the CPU build of `torch` (`>=2.3`) and `torch-geometric` (`>=2.5.0`), which is all the temporal-GNN research path needs — no separate PyG install step. CI pins the CPU wheel explicitly (`--index-url https://download.pytorch.org/whl/cpu torch==2.5.1`); switch to a CUDA build only if you intend to train on a GPU. `torch-scatter`/`torch-sparse` are not used anywhere in the project.
+`requirements.txt` floats `torch>=2.3` and `torch-geometric>=2.5.0`; the Dockerfile and CI pin the CPU wheel explicitly (`torch==2.5.1` from the CPU index). On Linux, a bare `pip install -r requirements.txt` can pull the CUDA build. These are all the temporal-GNN research path needs — no separate PyG install step. CI pins the CPU wheel explicitly (`--index-url https://download.pytorch.org/whl/cpu torch==2.5.1`); switch to a CUDA build only if you intend to train on a GPU. `torch-scatter`/`torch-sparse` are not used anywhere in the project.
 
 ## Data
 
@@ -118,11 +118,15 @@ Default cache output: `data/processed/pheme_cache.pkl`
 
 ## Common Commands
 
-Run the test suite:
+Run the tracked test suite (excludes the uncommitted e2e tier suites):
 
 ```powershell
-python -m pytest tests/ -q
+python -m pytest tests/ --ignore=tests/e2e -q
+python -m pytest tests/e2e/test_ingestion_demo.py -q
 ```
+
+`pytest tests/ -q` additionally collects the 169 uncommitted `tests/e2e/test_tier1..4` tests,
+which currently have 41 known failures against the shipped code and are not part of CI.
 
 Start the API server with demo data:
 

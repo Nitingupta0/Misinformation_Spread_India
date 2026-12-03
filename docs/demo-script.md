@@ -8,6 +8,7 @@
 # from repo root, branch arpan
 $env:API_MASTER_KEY = "demo-key-2026"
 .\.venv311\Scripts\python.exe run.py --host 127.0.0.1 --port 8000 --seed-demo
+# use .\.venv\Scripts\python.exe if your environment is named .venv
 ```
 Wait ~2–3 min (50 demo stories seed, then MiniLM loads). Degraded mode is expected
 (Postgres/Redis/Qdrant absent) and does not block the demo.
@@ -18,7 +19,7 @@ GET /                     -> 200
 GET /evaluator             -> 200
 GET /monitoring            -> 200
 GET /v1/health             -> 200 {"status":"ok","api_version":"v1",...}
-GET /v1/stories/top?n=3 -H "X-API-Key: demo-key-2026" -> 200, 50 seeded stories
+GET /v1/stories/top?n=3 -H "X-API-Key: demo-key-2026" -> 200 (3 of 50 seeded stories)
 ```
 
 ## 2. The original bug is fixed
@@ -87,8 +88,8 @@ Open `http://localhost:8000/evaluator` and scroll to **Drip-Feed Ingestion**.
 .\.venv311\Scripts\python.exe -m pytest tests/ --ignore=tests/e2e -q
 .\.venv311\Scripts\python.exe -m pytest tests/e2e/test_ingestion_demo.py -q
 ```
-Expected: **492 passed** (tracked suite, 2026-12-03; 636.85 s) plus **8 passed**
-(ingestion-demo acceptance tests) = **500 passed / 0 failed**.
+Expected: **492 passed** (core tracked suite, 2026-12-03) plus **9 passed**
+(ingestion-demo acceptance tests) = **501 passed / 0 failed**.
 
 ## 5. Honest limitations to state if asked
 - Trained Phase 6 layer failed its gate and is NOT in the product; the shipped detector is a

@@ -203,6 +203,25 @@ async def test_bill_arc_negation_flips_to_fake(e2e_client, auth_headers):
     assert [r["verdict"]["label"] for r in results[15:]] == ["REAL"] * 5
 
 
+def test_reset_clears_timeline(e2e_client, auth_headers):
+    ingest = _post(
+        e2e_client,
+        auth_headers,
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": "A viral post claims the bill was passed today.",
+            "source_key": "unverified_twitter",
+        },
+    )
+    assert ingest.status_code == 200
+    assert e2e_client.get("/v1/ingest/timeline", headers=auth_headers).json()["count"] == 1
+
+    reset = e2e_client.post("/v1/ingest/reset", headers=auth_headers)
+    assert reset.status_code == 200
+    assert reset.json()["cleared"] >= 1
+    assert e2e_client.get("/v1/ingest/timeline", headers=auth_headers).json()["count"] == 0
+
+
 async def test_replay_endpoint_reproduces_timeline(e2e_client, auth_headers):
     resp = e2e_client.post(
         "/v1/ingest/replay", headers=auth_headers, json={"name": "bill_arc"}

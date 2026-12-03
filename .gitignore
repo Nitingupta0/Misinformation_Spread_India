@@ -54,6 +54,7 @@ qdrant_data/
 *.pickle
 models/trained/*
 !models/trained/virality_logistic.joblib
+!models/trained/content_classifier.joblib
 
 # Logs and temporary files
 logs/

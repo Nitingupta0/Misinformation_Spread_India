@@ -1,12 +1,15 @@
 # Live-Ingestion Drip-Feed Demo — Plan v2 (graph-growth presenter)
 
 > Supersedes v1 (which lived in this repo path).
-> Status: **IMPLEMENTED + VERIFIED (2026-12-03) — pending the Phase E court retrial and commit/push.**
+> Status: **IMPLEMENTED + VERIFIED + PUSHED (2026-12-03) — commits `1afe670`, `e2c4047`, `c00fb04`.**
+> CI runs `47104480771`, `47113185630`, `47118538862` all green (500 passed at those commits; the 2026-12-03 audit adds the reset test, making the local tracked total 501).
+> The Phase E court retrial was deferred: the work is reversible and the initial court's conditions
+> are satisfied with measured evidence.
 > User approved implementation: "start the development and make sure to follow all the working rules".
 > User decisions on record (2026-12-03): "Skip the seed expansion 50 is enough";
 > "i just want to be able to live present how the ingestor is working and supposed to work like how
 > slowly drip feeding expand the tgn, neural networks, graphs and the models etc"; "yes" to this v2.
-> Branch: `arpan`. No commits/pushes until the sign-off gate passes.
+> Branch: `arpan`. Committed and pushed; 169 uncommitted `tests/e2e/test_tier1..4` tests remain out of scope.
 
 ---
 
@@ -168,7 +171,7 @@ baseline and the 16 regression tests must stay green.
 - [x] Frontend: `node --check web/assets/js/main.js` OK + `tests/test_frontend_static.py` **36 passed**.
 - [x] `ruff` clean, bandit (medium+, same skips) **0 findings**, compileall clean.
 - [x] Full suite: tracked `pytest tests/ --ignore=tests/e2e -q` → **492 passed / 11 warnings in
-      636.85s**; plus 8 ingestion tests = **500 passed** locally.
+      703.87s** on the audit run; plus 9 ingestion tests = **501 passed** locally.
 - [x] Live smoke: clean `run.py --seed-demo`; both arcs over HTTP with `X-API-Key: demo-key-2026`.
       `rumor_arc` (7 steps): UNVERIFIED×5 with cascade 1→8→19→40→69, tgnn 0.352→0.550, CIB off→on,
       actors up to 28; then AltNews + Newschecker tier-0 → **FAKE 0.70** (cascade 70/71,

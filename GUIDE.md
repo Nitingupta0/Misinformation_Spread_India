@@ -111,9 +111,17 @@ All defined in `api/main.py`; routers registered at lines 82–85.
 | `POST /v1/check` | key + rate limit | Body `{text: 10–5000 chars, url?, lang?}`. Query params: `debug` (bool), `heuristic=DEFAULT_FUSION\|STRICT_SOURCE\|TEMPORAL_ONLY`, `threshold` (0–1), `strict` (bool). Returns a `PublicVerdict`. |
 | `GET /v1/stories/top?n=1..100&lang=&debug=` | key + rate limit | Top-n stories by final score desc, optional language filter. Redis-cached 60 s under key `top:{n}:{lang}:{debug}` (`api/routes/stories.py:45-63`). |
 | `GET /v1/stories/{story_id}?debug=` | key + rate limit | One verdict by cluster ID; 404 if absent. |
-| `GET /v1/stats` | **none** | KB size (live Qdrant count), fact-checker org list (deduped from Tier-0 keys), feed counts, fusion weights, thresholds (`api/routes/stats.py`). **Served unauthenticated** — verified 2026-10-17: HTTP 200 with no key *and* with a bogus key (audit finding H-4: it publishes fusion weights, thresholds and the raw Tier-0 org keys to anonymous callers). |
+| `GET /v1/stats` | key + rate limit | KB size (live Qdrant count), fact-checker org list (deduped from Tier-0 keys), feed counts, fusion weights, thresholds (`api/routes/stats.py`). Auth-gated since the 2026-12-03 security pass (it publishes fusion weights and thresholds). |
 | `POST /v1/virality` | key + rate limit | **Virality research surface (not a veracity verdict).** Body `{events: [{timestamp, user_id, tweet_id, in_reply_to_tweet_id?, kind?, text?, mentions?, user?}] (min 1), window_type?, window_value?}`. Returns `{window_type, window_value, virality_class, virality_label, probabilities{low,medium,high}, cascade_size, feature_names, model, disclaimer}`. 401 no key, 422 bad body/unknown window, 503 if the model artifact is absent (`api/routes/virality.py`). |
 | `GET /v1/virality/benchmark` | key + rate limit | LOEO benchmark for the shipped virality model: per-window centroid vs logistic mean macro-F1 plus `overall_mean_macro_f1` (logistic **0.690** vs centroid 0.3935). `disclaimer` + `model` metadata included (`api/routes/virality.py`). |
+| `POST /v1/ingest` | key + rate limit | Demo live-ingestion surface: `{title, content, source_key, source_name?, source_tier?, source_credibility?, label?, language?, url?, spread_count?}`. Runs the same `pipeline.process_item` path and returns the verdict, 8-stage trace, graph, items and actors (`api/routes/ingest.py`). |
+| `GET /v1/ingest/timeline` | key + rate limit | Recorded demo ingest events with per-step snapshots. |
+| `GET /v1/ingest/graph` | key + rate limit | Temporal graph nodes/edges, feature vector, normalized components and live heuristic arithmetic for a cluster. |
+| `GET /v1/ingest/state` | key + rate limit | Current cluster's items, coordination actors and graph. |
+| `GET /v1/ingest/scenario` | key + rate limit | The shipped scenario definitions (`rumor_arc` 7 steps, `bill_arc` 20 steps). |
+| `POST /v1/ingest/replay` | key + rate limit | Re-ingest a named scenario in order (deterministic replay). |
+| `POST /v1/ingest/reset` | key + rate limit | Clear the in-memory demo timeline (clusters unchanged). |
+| `GET /v1/ingest/sources` | key + rate limit | Valid `source_key` values, names, tiers and credibility. |
 | `GET /docs`, `/redoc` | none | OpenAPI UI (FastAPI default). |
 
 Error contract: any unhandled exception returns `{"detail": "Internal error", "api_version": "v1"}` with status 500 — never a stack trace (`api/main.py:124-131`). CORS allows only GET/POST with `X-API-Key`/`Content-Type` headers from `CORS_ORIGINS` (default localhost dev ports).
@@ -285,7 +293,7 @@ nlp/                 language_detector.py (script ranges + Hinglish markers) · 
 rag/                 ingester.py · backfill.py · knowledge_base.py (Qdrant read) · rag_scorer.py (bands + Groq) · embedder.py
 models/detector.py   DetectionResult + 4 scorers + fusion + overrides + source gate
 db/                  models.py (ORM) · postgres_store.py (+in-memory mirror, shared_store) · redis_cache.py
-api/                 main.py · routes/{check,stories,stats}.py · middleware/{auth,ratelimit,audit_log}.py · serializers.py
+api/                 main.py · routes/{check,stories,stats,virality,ingest}.py · middleware/{auth,ratelimit,audit_log}.py · serializers.py
 sources/             fetcher.py (RSS) · twitter_stream.py (parked) · telegram_monitor.py (blocked)
 ml/                  data/ (PHEME loader, truncation, features, datasets) · eval/ (LOEO, virality, metrics) · temporal/ (baseline, tgn, heads, inference) · adapters.py
 graph/               builder.py (temporal graphs) · adapters.py
@@ -293,7 +301,7 @@ actors/              traces.py · cluster.py · detector.py · adapters.py
 alerts/              placeholder (__init__.py only — nothing implemented)
 scripts/             build_cache.py · train_baseline.py · train_tgn.py · run_coordination.py   (bootstrap via scripts/_bootstrap.py)
 web/                 index/evaluator/monitoring/soon.html + assets/{css,js,images}
-tests/               unit · ml · nlp · rag · smoke · blackbox · integration · quality + root-level suites — 473 tests
+tests/               unit · ml · nlp · rag · smoke · blackbox · integration · quality + root-level suites — 501 tracked tests (excludes 169 uncommitted e2e tier tests)
 ```
 
 ---
@@ -434,13 +442,13 @@ NetSentry is a two-track system sharing one async Python process. Track one is a
 
 4. **Possible follow-ups:** dedup thresholds (0.82 batch vs 0.70 asymmetric claim-matching — empirical calibration documented in `pipeline.py:44-50`); why auth fails closed while rate limiting fails open; why PIB Fact Check can never trigger overrides (`is_government` flag); idempotent ingestion via URL-hash IDs; the single-process asyncio concurrency model and its limits.
 
-**Impact framing (be careful to stay truthful):** impact = working end-to-end platform + 473 passing tests + committed baseline evidence + honest-uncertainty design, NOT "deployed at scale" or "X users served." Interviewers respect the distinction.
+**Impact framing (be careful to stay truthful):** impact = working end-to-end platform + 500 tracked passing tests + committed baseline evidence + honest-uncertainty design, NOT "deployed at scale" or "X users served." Interviewers respect the distinction.
 
 ---
 
 ## 9. PROJECT STATUS
 
-Verified 2026-11-28 by running `python -m pytest tests/ -q` → **473 passed, 0 failed** (current suite size).
+Verified 2026-12-03: `python -m pytest tests/ --ignore=tests/e2e -q` → **492 passed**, plus `tests/e2e/test_ingestion_demo.py` → **9 passed** = **501 tracked, 0 failed**. The 2026-11-28 baseline was 473.
 
 ### Fully built and working
 - FastAPI service: all routes (§4.2), auth/rate-limit/audit middleware, CORS, error contract, OpenAPI docs.
@@ -451,7 +459,7 @@ Verified 2026-11-28 by running `python -m pytest tests/ -q` → **473 passed, 0 
 - Demo mode: `python run.py --seed-demo` works offline (in-memory store, heuristic fallbacks).
 - Research baseline: PHEME loader + cache (253 MB pickle present), LOEO protocol, virality binning, centroid baseline with committed metrics (`docs/baseline_metrics.json`, best Macro-F1 0.489 @ 30-min window).
 - Coordination detection: traces → similarity graph → components, wired into live detection.
-- Test suite: 473 tests across unit/ml/nlp/rag/smoke/blackbox/integration/quality layers, zero network required (conftest mocks all externals).
+- Test suite: 501 tracked tests across unit/ml/nlp/rag/smoke/blackbox/integration/quality layers, zero network required (conftest mocks all externals).
 - CI workflows exist under `.github/` (branches wired per git log; **Open question:** current pass status of the remote CI not verifiable from this machine).
 
 ### Partial
@@ -496,7 +504,7 @@ Evidence base: `git log` (40 commits, two authors), `docs/novelty.txt` (team ros
 - The unified-repo migration: adopting the capstone source into the main repository, merging the implementations, resolving merge conflicts (`chore: adopt capstone source code...`, `merged the implementations`, `Resolve merge conflicts, keep local state`).
 - All CI/CD: GitHub Actions setup and repeated repair (`CI/CD added/fixed`, conditional asset mount fix, branch wiring).
 - The frontend consolidation and redesign: deleting React + Streamlit frontends, the vanilla `web/` redesign, full button-wiring pass, evaluator debug overrides backend + frontend (`frontend redesign done`, progress.md 2026-08-18 entries).
-- Quality infrastructure: expanding the suite from 119 → 473 tests across eight layers, structure-enforcement tests, cleanup passes (duplicate dirs, npm artifacts, doc consolidation).
+- Quality infrastructure: expanding the suite from 119 → 501 tracked tests across eight layers, structure-enforcement tests, cleanup passes (duplicate dirs, npm artifacts, doc consolidation).
 - Process/documentation artifacts: PLAN v2 roadmap, todos tracker, design.md spec, report_deepseek.md analysis verification, skills tooling docs.
 
 **Nitin Gupta built** (his commits): the core production platform Phases 1–4 (`feat: India Fake News Detection Platform — Phases 1-4 complete`, 2026-06-22 — config/NLP/RAG/DB/API/dashboard foundation), the backfill skip-logic and BOOM page-cap fixes, and the RAG-scoring-pipeline overhaul including the dead-feed fixes and dedicated infra (`fix: RAG scoring pipeline, dead fact-checker feeds, dedicated infra`, 2026-08-17). The ML/graph/actors research modules arrived via his merge commit (`Merge remote ML/graph/actors work...`) — **Open question:** whether the underlying module authorship is Nitin's alone or includes other teammates' work absorbed through that merge; the history doesn't say.
