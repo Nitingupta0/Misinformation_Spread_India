@@ -13,6 +13,7 @@ from models.detector import ContentScorer, DetectionResult
 from rag import diagnostics as diag
 from rag import evidence
 from rag.knowledge_base import KBMatch
+from rag.provenance import CURATED_TAG, FACTCHECK_API_TAG, HINDI_TAG
 from rag.rag_scorer import RAGScorer, RAGVerdict
 
 NOW = datetime(2026, 12, 3, tzinfo=timezone.utc)
@@ -71,15 +72,21 @@ class TestUnfit:
 
     def test_undated_bulk_imported_item_is_treated_as_old(self):
         """Imported datasets are historical; an item without a date must not be assumed fresh."""
-        assert evidence.is_unfit(match(0.55, date="", dataset="hindi-fake-news"), NOW)
-        assert not evidence.is_unfit(match(0.85, date="", dataset="hindi-fake-news"), NOW)
+        assert evidence.is_unfit(match(0.55, date="", dataset=HINDI_TAG), NOW)
+        assert not evidence.is_unfit(match(0.85, date="", dataset=HINDI_TAG), NOW)
 
     def test_import_day_stamp_on_an_imported_item_counts_as_undated(self):
         """The old importer wrote 'now' for missing dates; the dashboard then showed 2026-12-03 for old items."""
-        stamped = match(0.55, date="2026-12-03T10:00:00+00:00", dataset="hindi-fake-news",
+        stamped = match(0.55, date="2026-12-03T10:00:00+00:00", dataset=HINDI_TAG,
                         ingested_at="2026-12-03T10:00:05+00:00")
         assert evidence.trusted_date(stamped) == "" and evidence.is_unfit(stamped, NOW)
         assert evidence.describe(stamped, NOW)["date"] is None
+
+    @pytest.mark.parametrize("tag", [CURATED_TAG, FACTCHECK_API_TAG])
+    def test_curated_and_api_items_published_today_are_genuinely_fresh(self, tag):
+        """Only the historical bulk datasets can carry an import-day stamp; a fact-check from yesterday is real."""
+        fresh = match(0.55, date="2026-12-03T08:00:00+00:00", dataset=tag, ingested_at="2026-12-03T10:00:00+00:00")
+        assert evidence.trusted_date(fresh) != "" and not evidence.is_unfit(fresh, NOW)
 
     def test_a_live_item_published_the_day_it_was_ingested_is_genuinely_fresh(self):
         live = match(0.55, date="2026-12-03T10:00:00+00:00", ingested_at="2026-12-03T10:05:00+00:00")

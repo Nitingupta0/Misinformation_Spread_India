@@ -17,8 +17,8 @@ from _bootstrap import bootstrap_src
 
 bootstrap_src()
 
-from rag.dataset_import import IMPORT_DATASETS
 from rag.evidence import is_import_stamp
+from rag.provenance import HISTORICAL_DATASETS
 
 
 async def run(qdrant_url: str, *, apply: bool) -> int:
@@ -29,7 +29,7 @@ async def run(qdrant_url: str, *, apply: bool) -> int:
 
     client = AsyncQdrantClient(url=qdrant_url)
     try:
-        flt = qm.Filter(must=[qm.FieldCondition(key="dataset", match=qm.MatchAny(any=list(IMPORT_DATASETS)))])
+        flt = qm.Filter(must=[qm.FieldCondition(key="dataset", match=qm.MatchAny(any=list(HISTORICAL_DATASETS)))])
         offset, scanned, stamped = None, 0, []
         while True:
             points, offset = await client.scroll(

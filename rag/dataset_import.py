@@ -38,11 +38,9 @@ from typing import Optional
 from config.sources import SOURCE_REGISTRY
 from nlp.language_detector import detect_language, get_coverage
 from rag.ingester import FactCheckItem, extract_topic_tags
+from rag.provenance import FAKECOVID_TAG, HINDI_TAG, IMPORT_DATASETS
 
 # Values written to the payload's ``dataset`` field: how imported points are told apart (and removed).
-FAKECOVID_TAG = "fakecovid (CC0-1.0)"
-HINDI_TAG = "hindi-fake-news (MIT)"
-IMPORT_DATASETS = (FAKECOVID_TAG, HINDI_TAG)
 
 CONTENT_LIMIT = 1500
 TITLE_LIMIT = 300

@@ -3,7 +3,6 @@
     python scripts/refresh_kb.py --report-only          # how fresh is the KB? writes nothing
     python scripts/refresh_kb.py                        # backfill the newest pages of every source + one feed pass
     python scripts/refresh_kb.py --max-pages 8          # reach further back (a longer gap)
-    python scripts/refresh_kb.py --loop 6               # repeat every 6 hours (keep this window open)
 
 Why: the live ingester had been off for over a month, so fact-checks of this month's hoaxes were not in the
 KB and the check could not recognise them. The feeds only expose the newest few items; the archive pages
@@ -11,7 +10,8 @@ KB and the check could not recognise them. The feeds only expose the newest few 
 already stored is overwritten with the same data, not duplicated. The backfill checkpoint is moved aside (not
 deleted) because it would otherwise skip the newest pages it already marked done.
 
-Needs Qdrant, the MiniLM model and network access to the fact-checker sites. Groq is not needed for the backfill.
+Run it ahead of time, never during a presentation. Needs Qdrant, the MiniLM model and network access to the
+fact-checker sites. Groq is not needed for the backfill.
 """
 from __future__ import annotations
 
@@ -130,7 +130,6 @@ def main() -> None:
     parser.add_argument("--delay", type=float, default=1.5, help="seconds between page fetches")
     parser.add_argument("--no-feeds", action="store_true", help="skip the RSS pass (it asks Groq to label some items)")
     parser.add_argument("--report-only", action="store_true", help="only print how fresh the KB is")
-    parser.add_argument("--loop", type=float, default=0, metavar="HOURS", help="repeat the feed pass every N hours")
     parser.add_argument("--qdrant-url", default=None)
     args = parser.parse_args()
     url = args.qdrant_url or QDRANT_URL
@@ -142,13 +141,6 @@ def main() -> None:
         print(format_report(asyncio.run(freshness(url))))
         return
     asyncio.run(refresh(args.max_pages, args.delay, url, feeds=not args.no_feeds))
-    while args.loop > 0:
-        print(f"\nNext feed pass in {args.loop:g} hours (Ctrl-C to stop).")
-        time.sleep(args.loop * 3600)
-        from rag.ingester import run_ingestion
-
-        asyncio.run(run_ingestion())
-        print(format_report(asyncio.run(freshness(url))))
 
 
 if __name__ == "__main__":

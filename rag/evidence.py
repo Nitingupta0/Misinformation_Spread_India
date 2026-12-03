@@ -14,6 +14,7 @@ from typing import Optional
 
 from config.settings import RAG_CITE_MIN_SIM, RAG_HIGH_SIM, RAG_STALE_AFTER_DAYS, RAG_STALE_MIN_SIM
 from rag.knowledge_base import KBMatch
+from rag.provenance import HISTORICAL_DATASETS
 
 
 def _parse(value: str | None) -> Optional[datetime]:
@@ -52,7 +53,7 @@ def trusted_date(match: KBMatch) -> str:
     treated as unknown (nothing historical is published the day it is imported)."""
     if _parse(match.date) is None:
         return ""
-    if match.dataset and is_import_stamp(match.date, match.ingested_at):
+    if match.dataset in HISTORICAL_DATASETS and is_import_stamp(match.date, match.ingested_at):
         return ""
     return match.date
 
@@ -76,7 +77,7 @@ def is_unfit(match: KBMatch, now: datetime | None = None, *, stale_after_days: i
     if age is None:
         # No usable date. Live-ingested items always have one; an undated bulk-imported item comes from a
         # historical dataset, so it is treated as old rather than assumed fresh.
-        return bool(match.dataset)
+        return match.dataset in HISTORICAL_DATASETS
     return age > limit
 
 
