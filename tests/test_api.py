@@ -429,3 +429,44 @@ class TestHealth:
         body = resp.json()
         assert body["status"] == "ok"
         assert body["api_version"] == "v1"
+
+
+# ---------------------------------------------------------------------------
+# Audit trail owner + /v1/stats auth regressions
+# ---------------------------------------------------------------------------
+
+class TestAuditOwner:
+    def test_authenticated_request_logs_key_owner(self, client, caplog):
+        import json
+        import logging
+
+        with caplog.at_level(logging.INFO, logger="audit"):
+            resp = client.get("/v1/stories/top", headers=HEADERS)
+        assert resp.status_code == 200
+        records = [
+            json.loads(record.getMessage())
+            for record in caplog.records
+            if record.name == "audit"
+        ]
+        owners = [
+            record.get("api_key_owner")
+            for record in records
+            if record.get("path") == "/v1/stories/top"
+        ]
+        assert owners and owners[-1] == "master"
+
+
+class TestStatsAuth:
+    def test_stats_requires_api_key(self, client):
+        resp = client.get("/v1/stats")
+        assert resp.status_code == 401
+
+    def test_stats_with_api_key(self, client, monkeypatch):
+        from unittest.mock import AsyncMock
+
+        import api.routes.stats as stats_routes
+
+        monkeypatch.setattr(stats_routes._kb, "count", AsyncMock(return_value=7))
+        resp = client.get("/v1/stats", headers=HEADERS)
+        assert resp.status_code == 200
+        assert resp.json()["kb_fact_check_count"] == 7

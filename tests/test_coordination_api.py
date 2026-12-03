@@ -190,7 +190,7 @@ class TestClustersAndAnalytics:
         assert body["clusters"] == [] and body["flagged_accounts"] == 0
 
     def test_analytics_includes_account_coordination(self, client):
-        body = client.get("/v1/stats/analytics").json()
+        body = client.get("/v1/stats/analytics", headers=HEADERS).json()
         assert body["account_coordination"] == {
             "flagged_accounts": 0, "clusters": 0, "buffer_events": 0, "simulated_only": False,
         }
@@ -210,7 +210,7 @@ class TestSimulation:
         clusters = client.get("/v1/coordination/clusters", headers=HEADERS).json()
         assert clusters["clusters"] and all(c["simulated"] for c in clusters["clusters"])
         assert all(m.startswith("acct_") for c in clusters["clusters"] for m in c["members"])  # opaque ids
-        analytics = client.get("/v1/stats/analytics").json()["account_coordination"]
+        analytics = client.get("/v1/stats/analytics", headers=HEADERS).json()["account_coordination"]
         assert analytics["flagged_accounts"] > 0 and analytics["simulated_only"] is True
 
     def test_simulate_replaces_previous_simulation_but_keeps_real_feeds(self, client):

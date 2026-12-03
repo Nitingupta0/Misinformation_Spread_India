@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from fastapi.testclient import TestClient
+
+import api.middleware.auth as auth_mw
 
 import api.routes.stats as stats_routes
 from api.analytics import SCORE_BINS, TIMELINE_HOURS, summarise
@@ -86,23 +89,34 @@ class _Store:
 
 
 class TestEndpoint:
+    HEADERS = {"X-API-Key": "test-master-key"}
+
+    @pytest.fixture(autouse=True)
+    def _auth(self, monkeypatch):
+        monkeypatch.setattr(auth_mw, "API_MASTER_KEY", "test-master-key")
+
+    def test_requires_an_api_key(self):
+        with TestClient(app) as client:
+            assert client.get("/v1/stats/analytics").status_code == 401
+            assert client.get("/v1/stats/analytics", headers={"X-API-Key": "wrong"}).status_code == 401
+
     def test_without_store_returns_empty_summary(self):
         stats_routes.set_store(None)
         with TestClient(app) as client:
             # lifespan re-binds the real store; point the router back at None afterwards
             stats_routes.set_store(None)
-            body = client.get("/v1/stats/analytics").json()
+            body = client.get("/v1/stats/analytics", headers=self.HEADERS).json()
         assert body["total"] == 0 and body["api_version"] == "v1"
 
     def test_with_store(self):
         with TestClient(app) as client:
             stats_routes.set_store(_Store([_r("FAKE"), _r("REAL")]))
-            body = client.get("/v1/stats/analytics?limit=10").json()
+            body = client.get("/v1/stats/analytics?limit=10", headers=self.HEADERS).json()
             stats_routes.set_store(None)
         assert body["total"] == 2
         assert body["by_label"]["FAKE"] == 1
 
     def test_limit_is_validated(self):
         with TestClient(app) as client:
-            assert client.get("/v1/stats/analytics?limit=0").status_code == 422
-            assert client.get("/v1/stats/analytics?limit=99999").status_code == 422
+            assert client.get("/v1/stats/analytics?limit=0", headers=self.HEADERS).status_code == 422
+            assert client.get("/v1/stats/analytics?limit=99999", headers=self.HEADERS).status_code == 422

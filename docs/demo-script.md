@@ -1,52 +1,64 @@
-# Viva demo script (≈ 8 minutes)
+# Evaluation demo script — NetSentry (fill after reliability verification)
 
-**Before you start** (do this once, 5 minutes ahead)
+> This file is the one-page script for the graded evaluation. Do not present any number
+> that has not been measured in `docs/consistency-baseline.md` and the final full-suite run.
 
-```bash
-python run.py --seed-demo        # or: docker compose up --build
+## 0. Setup (present this first)
+```powershell
+# from repo root, branch arpan
+$env:API_MASTER_KEY = "demo-key-2026"
+.\.venv311\Scripts\python.exe run.py --host 127.0.0.1 --port 8000 --seed-demo
+```
+Wait for ~120 s (50 demo stories seed, then MiniLM loads). Degraded mode is expected
+(Postgres/Redis/Qdrant absent) and does not block the demo.
+
+## 1. Pages and health
+```
+GET /                     -> 200
+GET /evaluator             -> 200
+GET /monitoring            -> 200
+GET /v1/health             -> 200 {"status":"ok","api_version":"v1",...}
+GET /v1/stories/top?n=3 -H "X-API-Key: demo-key-2026" -> 200, 50 seeded stories
 ```
 
-Open <http://localhost:8000>.
-Load the browser extension unpacked (`extension/README.md`). Keep a second tab on `/monitoring`.
+## 2. The original bug is fixed
+```
+POST /v1/check -H "X-API-Key: demo-key-2026" -d @negation.json
+```
+`negation.json` = `{"text":"Supreme Court did NOT uphold electoral bonds judgment"}`
+Expected: **HTTP 200, label FAKE**, explanation names the verified story.
 
-## 1. The problem (30 s)
-"Fact-checking in India is multilingual and mostly closed — WhatsApp forwards,
-regional media. Tools are English-first and don't tell you how sure they are."
+## 3. Consistency on minor deviations
+Use the verdict of the **exact user submission** as the oracle — an untrusted tier-3
+user copy is not expected to equal the trusted editorial seed verdict.
 
-## 2. Live claim check (90 s) — `/`
-1. Paste: `BREAKING!!! Free laptops for ALL students, share before they delete this!!!` → **Likely false**, with a plain-language reason.
-2. Paste a Hindi claim (e.g. `सरकार ने सभी छात्रों को मुफ्त लैपटॉप देने की घोषणा की है, तुरंत शेयर करें`) → language auto-detected.
-3. Paste a **Tamil** claim → point at the **coverage warning**: "we refuse to sound confident where fact-checker coverage is thin."
+- Cold-start (clusters cleared before every case): 236 labelled cases, 214 consistent,
+  **22 wording flips / 9.32%** — exact 0/50, synonym 1/4, typo 8/32, deletion 4/50,
+  reorder 2/50, number/date 7/50. Flips cluster at the 0.35 / 0.60 cutoffs
+  (`docs/consistency-baseline.md`).
+- Seeded-mode, matching the evaluation scenario (story pre-seeded, then user deviations
+  submitted without clearing clusters): pre-fix 3/186 wording flips (1.6%); after fixing
+  the truncation defect, **2/136 wording variants flipped (1.47%)** — `30-typo`
+  FAKE->UNVERIFIED (score 0.597924) and `31-reorder` UNVERIFIED->FAKE (score 0.600342).
+  The other seeded-oracle differences are source-tier asymmetry, not wording sensitivity.
 
-## 3. Why you can trust it (90 s) — `/evaluator`
-Show the score breakdown (content / temporal / source / cross-source) and the
-fusion weights 0.35 / 0.20 / 0.30 / 0.15. Flip the **heuristic** override to
-`STRICT_SOURCE` to show the what-if view. Mention Tier-0 overrides and the
-high-risk source gate (UNVERIFIED instead of guessing).
+Live examples to show: story 7 (ISRO Chandrayaan-4) seeded REAL; exact, typo, reorder and
+synonym user submissions now all UNVERIFIED ~0.394 and mutually consistent (the old FAKE
+0.85 override from a truncation-manufactured "no" is gone). Story 30 typo and story 31
+reorder show the two residual cutoff cases; state them honestly.
 
-## 4. Monitoring (60 s) — `/monitoring`
-*System overview → Live analytics*: stories scored, flagged fakes, coordinated
-clusters, tier mentions, 24 h timeline. "Everything here is computed from real
-scored stories — nothing hard-coded." Run one **Deep Scan** and watch the counters change.
+## 4. Test evidence
+```
+.\.venv311\Scripts\python.exe -m pytest tests/ -q
+```
+Expected: **481 passed / 0 failed** (post-fix full suite, 2026-11-30; 487.22 s).
 
-## 5. In the wild (45 s) — browser extension
-On any news page select a sentence → right-click → **Check with NetSentry** → overlay verdict.
+## 5. Honest limitations to state if asked
+- Trained Phase 6 layer failed its gate and is NOT in the product; the shipped detector is a
+  transparent heuristic + frozen MiniLM classifier, not a new trained veracity model.
+- Weak-language verdicts carry reduced confidence and a public coverage warning.
+- No automated verdict on a real court ruling should ship without human review.
 
-## 6. The honest evaluation (2 min) — `docs/benchmark.md`
-"Public datasets label *where text was published*, so models can learn the
-site's style. With a simple baseline we tested on **unseen sources**: Hindi macro-F1
-drops from 0.964 (random split) to 0.887; English 0.960 → 0.933; the worst Hindi
-fold is 59 %. Our production classifier's 0.940 is a random-split number, so we
-present it as an upper bound — and it is a style/source model, not a fact-checker.
-Running it under the held-out-source protocol is our next experiment."
-
-## 7. Limits and next steps (45 s)
-Temporal score is heuristic, not the trained TGN; classifier covers Hindi/English
-only; WhatsApp/X/Telegram not live. Next: claim-level labels, weak-language data,
-wiring the temporal model.
-
-## Likely questions
-- **Why not just fine-tune a big multilingual model?** No labelled claim-level Indian data at scale; we measured what cheap models actually learn first (the benchmark), and kept the system useful with graceful fallbacks.
-- **Is the temporal "TGNN score" real?** No — it is a deterministic graph heuristic and is labelled "Temporal Risk" in the UI. The TGN is research code.
-- **What if Qdrant/Postgres/the model is down?** Every dependency degrades to a safe path; there are tests for it.
-- **Can it be gamed?** Source tiers + cross-source disagreement + coordination detection raise the cost; it is an early-warning aid, not a final arbiter.
+## Do NOT present
+- Any claim of >=95% model accuracy; the >=95% rule is the agent's change-confidence gate.
+- Any number from the earlier inverted Phase 6 held-out set (superseded).
