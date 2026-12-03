@@ -24,6 +24,7 @@
 
 - Reported: card showed "Check failed — Not Found". Reproduced with another FastAPI app on :8000 and NetSentry on :8001 (default address). "Not Found" is the other app's 404, i.e. the extension reached a server that is not NetSentry.
 - Fix: 404 now says the address is probably not the NetSentry API; on a local address the extension probes `/v1/health` on common local ports and names a NetSentry server it finds (also in Test connection and the unreachable-server message). Never probes non-local hosts. 8 new Node tests (23 total); verified in real Chromium.
+- Follow-up: the card and Test connection now also say what the server at the address calls itself (`/openapi.json` title/version) and whether it has `/v1/check`; success names the server. 28 Node tests.
 - Note: an unpacked extension does not auto-update; reload it at `chrome://extensions` after pulling.
 
 ---

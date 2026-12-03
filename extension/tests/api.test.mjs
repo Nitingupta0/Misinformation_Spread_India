@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildCheckRequest, checkClaim, cleanClaim, describeFailure, findLocalServer, normaliseBaseUrl, testConnection, validateClaim, verdictView,
+  buildCheckRequest, checkClaim, cleanClaim, describeFailure, findLocalServer, identifyServer, normaliseBaseUrl, testConnection, validateClaim, verdictView,
 } from "../lib/api.js";
 
 const settings = { apiBase: "http://localhost:8000/", apiKey: "k" };
@@ -118,8 +118,13 @@ const network = (hosts) => async (url) => {
   return host(new URL(url).pathname);
 };
 const json = (status, body) => ({ ok: status < 300, status, json: async () => body });
-const netsentry = (path) => (path === "/v1/health" ? json(200, { status: "ok", api_version: "v1" }) : json(200, {}));
-const otherApp = () => json(404, { detail: "Not Found" });
+const openapi = (title, paths) => json(200, { info: { title, version: "1.0.0" }, paths });
+const netsentry = (path) => {
+  if (path === "/v1/health") return json(200, { status: "ok", api_version: "v1" });
+  if (path === "/openapi.json") return openapi("India Fake News Detection API", { "/v1/check": {}, "/v1/health": {} });
+  return json(200, {});
+};
+const otherApp = (path) => (path === "/openapi.json" ? openapi("some other project", { "/": {} }) : json(404, { detail: "Not Found" }));
 
 test("404 explains that the address is probably not NetSentry", () => {
   const message = describeFailure(404, "Not Found", "http://localhost:8000");
@@ -174,4 +179,39 @@ test("no hint is added when nothing else is running", async () => {
     checkClaim({ apiBase: "http://localhost:8000", apiKey: "k" }, "some claim text here", null, fetchImpl),
     (error) => !/running at/.test(error.message),
   );
+});
+
+test("identifyServer reads the title and whether /v1/check exists", async () => {
+  const ns = await identifyServer("http://localhost:8001", network({ "http://localhost:8001": netsentry }));
+  assert.deepEqual(ns, { title: "India Fake News Detection API", version: "1.0.0", hasCheck: true });
+  const other = await identifyServer("http://localhost:8000", network({ "http://localhost:8000": otherApp }));
+  assert.equal(other.title, "some other project");
+  assert.equal(other.hasCheck, false);
+});
+
+test("identifyServer returns null for non-FastAPI servers and failures", async () => {
+  assert.equal(await identifyServer("http://localhost:8000", network({})), null);
+  assert.equal(await identifyServer("http://localhost:8000", network({ "http://localhost:8000": () => json(404, {}) })), null);
+  assert.equal(await identifyServer("http://localhost:8000", network({ "http://localhost:8000": () => json(200, { not: "openapi" }) })), null);
+});
+
+test("the 404 card names the app that is squatting on the port", async () => {
+  const fetchImpl = network({ "http://localhost:8000": otherApp, "http://localhost:8001": netsentry });
+  await assert.rejects(
+    checkClaim({ apiBase: "http://localhost:8000", apiKey: "k" }, "some claim text here", null, fetchImpl),
+    (error) => /identifies itself as "some other project"/.test(error.message) && /running at http:\/\/localhost:8001/.test(error.message),
+  );
+});
+
+test("testConnection reports a server that is up but has no /v1/check", async () => {
+  const oldNetsentry = (path) => (path === "/openapi.json" ? openapi("India Fake News Detection API", { "/v1/health": {} }) : netsentry(path));
+  const result = await testConnection({ apiBase: "http://localhost:8001", apiKey: "k" }, network({ "http://localhost:8001": oldNetsentry }));
+  assert.equal(result.ok, false);
+  assert.match(result.message, /no \/v1\/check endpoint/);
+});
+
+test("testConnection success names the server it connected to", async () => {
+  const result = await testConnection({ apiBase: "http://localhost:8001", apiKey: "k" }, network({ "http://localhost:8001": netsentry }));
+  assert.equal(result.ok, true);
+  assert.match(result.message, /India Fake News Detection API/);
 });

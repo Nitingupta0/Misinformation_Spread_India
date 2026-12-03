@@ -27,7 +27,7 @@ Package a zip for the Chrome Web Store with `make extension`.
 
 | What the card says | Meaning |
 |---|---|
-| "Nothing at http://localhost:8000 answers /v1/check…" | Something is listening there, but it is not the NetSentry API (another app on that port?). If a NetSentry server is found on a nearby local port the message names it; set that address in Options. |
+| "Nothing at http://localhost:8000 answers /v1/check…" | Something is listening there, but it is not the NetSentry API. The message says what the server calls itself (read from its public `/openapi.json`, e.g. "some other project") and, if a NetSentry server is found on a nearby local port, where it is; set that address in Options. |
 | "Could not reach the NetSentry server at …" | Nothing is listening on that address. Start the API or fix the address/port. |
 | "The API key was rejected…" | The key in Options differs from the server's `API_MASTER_KEY`. |
 

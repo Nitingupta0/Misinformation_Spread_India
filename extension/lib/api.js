@@ -100,6 +100,33 @@ export async function findLocalServer(configuredBase, fetchImpl = fetch, ports =
   return null;
 }
 
+/**
+ * Ask a server what it is (FastAPI publishes /openapi.json). Returns
+ * { title, version, hasCheck } or null when it cannot say. Used only to make
+ * error messages specific ("that is 'some other project'") — never to decide
+ * anything on the user's behalf.
+ */
+export async function identifyServer(base, fetchImpl = fetch) {
+  try {
+    const response = await fetchImpl(`${base}/openapi.json`, { signal: AbortSignal.timeout(1500) });
+    if (!response.ok) return null;
+    const doc = await response.json();
+    if (!doc || typeof doc !== "object" || !doc.paths) return null;
+    return {
+      title: String(doc.info?.title ?? "unknown"),
+      version: String(doc.info?.version ?? ""),
+      hasCheck: Boolean(doc.paths["/v1/check"]),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function describeIdentity(identity) {
+  if (!identity) return "";
+  return ` The server at that address identifies itself as "${identity.title}"${identity.version ? ` ${identity.version}` : ""}.`;
+}
+
 async function localHint(base, fetchImpl) {
   const found = await findLocalServer(base, fetchImpl);
   return found ? ` A NetSentry server is running at ${found} — set that address in the extension options.` : "";
@@ -118,8 +145,11 @@ export async function checkClaim(settings, text, pageUrl, fetchImpl = fetch) {
   if (!response.ok) {
     let detail = null;
     try { detail = (await response.json()).detail; } catch { /* non-JSON error body */ }
-    const hint = response.status === 404 ? await localHint(origin, fetchImpl) : "";
-    throw new Error(describeFailure(response.status, detail, origin) + hint);
+    let extra = "";
+    if (response.status === 404) {
+      extra = describeIdentity(await identifyServer(origin, fetchImpl)) + (await localHint(origin, fetchImpl));
+    }
+    throw new Error(describeFailure(response.status, detail, origin) + extra);
   }
   return response.json();
 }
@@ -135,7 +165,8 @@ export async function testConnection(settings, fetchImpl = fetch) {
   try {
     const health = await fetchImpl(`${base}/v1/health`);
     if (!health.ok) {
-      return { ok: false, message: `Server answered ${health.status} on /v1/health. Is this a NetSentry server?${await localHint(base, fetchImpl)}` };
+      const identity = describeIdentity(await identifyServer(base, fetchImpl));
+      return { ok: false, message: `Server answered ${health.status} on /v1/health. Is this a NetSentry server?${identity}${await localHint(base, fetchImpl)}` };
     }
   } catch {
     return { ok: false, message: `Could not reach ${base}. Is the server running on that address and port?${await localHint(base, fetchImpl)}` };
@@ -150,7 +181,16 @@ export async function testConnection(settings, fetchImpl = fetch) {
   } catch {
     return { ok: false, message: `Lost the connection to ${base} while checking the key.` };
   }
-  return { ok: true, message: `Connected to ${base}. Server is up and the API key is accepted.` };
+
+  const identity = await identifyServer(base, fetchImpl);
+  if (identity && !identity.hasCheck) {
+    return {
+      ok: false,
+      message: `Server at ${base} is up but is "${identity.title}" ${identity.version}, and it has no /v1/check endpoint. Wrong server, or an older NetSentry version: update and restart it.`,
+    };
+  }
+  const label = identity ? ` ("${identity.title}" ${identity.version})` : "";
+  return { ok: true, message: `Connected to ${base}${label}. Server is up and the API key is accepted.` };
 }
 
 export function verdictView(verdict) {
