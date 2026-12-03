@@ -107,3 +107,6 @@ _recovered/
 mig_plan.md
 next1.md
 next_2.md
+
+# local model-evaluation output (scripts/eval_retrieval.py --output)
+eval_*.json
