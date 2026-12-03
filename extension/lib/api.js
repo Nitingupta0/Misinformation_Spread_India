@@ -193,6 +193,26 @@ export async function testConnection(settings, fetchImpl = fetch) {
   return { ok: true, message: `Connected to ${base}${label}. Server is up and the API key is accepted.` };
 }
 
+/**
+ * One line telling the reader how much weight the cited fact-check deserves: how close it is to the text,
+ * when it was published, and whether it is a ruling on this text or only on a similar story.
+ */
+export function evidenceNote(verdict) {
+  const parts = [];
+  if (typeof verdict.fact_check_similarity === "number") {
+    parts.push(`${Math.round(verdict.fact_check_similarity * 100)}% similar`);
+  }
+  const date = verdict.fact_check_date ? new Date(verdict.fact_check_date) : null;
+  if (date && !Number.isNaN(date.getTime())) {
+    const years = Math.floor((verdict.fact_check_age_days ?? 0) / 365);
+    parts.push(`published ${date.toLocaleDateString("en", { month: "short", year: "numeric", timeZone: "UTC" })}${years >= 1 ? ` (${years} year${years > 1 ? "s" : ""} ago)` : ""}`);
+  }
+  if (verdict.fact_check_relevance === "related") {
+    parts.push("about a similar story, not necessarily this one");
+  }
+  return parts.length ? parts.join(" · ") : null;
+}
+
 export function verdictView(verdict) {
   const meta = VERDICTS[verdict.label] ?? VERDICTS.UNVERIFIED;
   return {
@@ -203,7 +223,12 @@ export function verdictView(verdict) {
     warning: verdict.coverage_warning ?? null,
     coordinated: Boolean(verdict.cib_detected),
     factCheck: verdict.fact_check_url
-      ? { url: verdict.fact_check_url, title: verdict.fact_check_title || verdict.fact_check_source || "Fact-check" }
+      ? {
+        url: verdict.fact_check_url,
+        title: verdict.fact_check_title || verdict.fact_check_source || "Fact-check",
+        note: evidenceNote(verdict),
+        related: verdict.fact_check_relevance === "related",
+      }
       : null,
   };
 }

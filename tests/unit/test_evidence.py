@@ -1,0 +1,254 @@
+"""Old, merely related fact-checks must not be cited as evidence about a fresh article (rag.evidence)."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from api.serializers import to_public
+from config.settings import RAG_HIGH_SIM, RAG_STALE_AFTER_DAYS, RAG_STALE_MIN_SIM
+from models.detector import ContentScorer, DetectionResult
+from rag import diagnostics as diag
+from rag import evidence
+from rag.knowledge_base import KBMatch
+from rag.rag_scorer import RAGScorer, RAGVerdict
+
+NOW = datetime(2026, 12, 3, tzinfo=timezone.utc)
+
+
+def iso(days_ago: int) -> str:
+    return (NOW - timedelta(days=days_ago)).isoformat()
+
+
+def match(sim, verdict="fake", date="", title="A fact-check") -> KBMatch:
+    return KBMatch(title=title, content="body", source="Some Checker", verdict=verdict, url="https://x.test/a",
+                   language="en", rag_language_coverage="strong", similarity=sim, date=date)
+
+
+class TestAge:
+    def test_whole_days(self):
+        assert evidence.age_days(iso(400), NOW) == 400
+
+    @pytest.mark.parametrize("raw", ["", None, "not a date", "2018-13-45"])
+    def test_unknown_or_unreadable_is_none(self, raw):
+        assert evidence.age_days(raw, NOW) is None
+
+    def test_naive_and_z_dates_are_read_as_utc(self):
+        assert evidence.age_days("2026-11-23T00:00:00", NOW) == 10
+        assert evidence.age_days("2026-11-23T00:00:00Z", NOW) == 10
+
+    def test_future_dates_do_not_go_negative(self):
+        assert evidence.age_days(iso(-5), NOW) == 0
+
+
+class TestUnfit:
+    def test_a_2018_match_that_is_only_related_is_unfit(self):
+        """The reported case: a fresh article cited against an unrelated 2018 fact-check."""
+        assert evidence.is_unfit(match(0.62, date="2018-05-01T00:00:00+00:00"), NOW)
+
+    def test_an_old_near_identical_match_stays_usable(self):
+        """A hoax that keeps circulating looks the same years later, so the old debunk still applies."""
+        assert not evidence.is_unfit(match(RAG_STALE_MIN_SIM + 0.01, date="2018-05-01T00:00:00+00:00"), NOW)
+
+    def test_a_recent_related_match_stays_usable(self):
+        assert not evidence.is_unfit(match(0.55, date=iso(30)), NOW)
+
+    def test_unknown_date_is_not_held_against_a_match(self):
+        assert not evidence.is_unfit(match(0.55, date=""), NOW)
+
+    def test_boundary_is_strictly_older_than_the_limit(self):
+        assert not evidence.is_unfit(match(0.5, date=iso(RAG_STALE_AFTER_DAYS)), NOW)
+        assert evidence.is_unfit(match(0.5, date=iso(RAG_STALE_AFTER_DAYS + 1)), NOW)
+
+    def test_the_rule_can_be_switched_off(self):
+        old = match(0.5, date="2018-05-01T00:00:00+00:00")
+        assert not evidence.is_unfit(old, NOW, stale_after_days=0)
+
+    def test_usable_matches_filters_and_keeps_order(self):
+        keep_a, drop, keep_b = match(0.9, date=iso(2000)), match(0.5, date=iso(2000)), match(0.45, date=iso(10))
+        assert evidence.usable_matches([keep_a, drop, keep_b], NOW) == [keep_a, keep_b]
+
+
+class TestRelevanceAndDescription:
+    def test_only_near_exact_matches_are_direct(self):
+        assert evidence.relevance(RAG_HIGH_SIM + 0.01) == "direct"
+        assert evidence.relevance(RAG_HIGH_SIM) == "related"
+        assert evidence.relevance(0.6) == "related"
+
+    def test_describe_reports_what_a_client_needs_to_judge_the_evidence(self):
+        info = evidence.describe(match(0.7134, date=iso(800)), NOW)
+        assert info == {"similarity": 0.713, "date": iso(800), "age_days": 800, "relevance": "related"}
+
+
+# ------------------------------------------------------------------ scorer + mirror
+def _score(monkeypatch, matches, groq_key=None):
+    class StubKB:
+        async def search(self, _vector, top_k=5):
+            return matches
+
+    async def fake_embed(_title, _content=""):
+        return [0.0] * 384
+
+    monkeypatch.setattr("rag.rag_scorer.embed_claim", fake_embed)
+    monkeypatch.setattr("rag.rag_scorer.RAG_ENABLED", True)
+    monkeypatch.setattr("rag.rag_scorer.GROQ_API_KEY", groq_key, raising=False)
+    return asyncio.run(RAGScorer(kb=StubKB()).score("a fresh article about a new event", ""))
+
+
+OLD = "2018-05-01T00:00:00+00:00"
+
+
+class TestScorer:
+    def test_old_related_fact_check_gives_no_rag_signal(self, monkeypatch):
+        assert _score(monkeypatch, [match(0.62, date=OLD)]) is None
+
+    def test_old_related_fact_check_is_not_shown_to_the_llm_either(self, monkeypatch):
+        called = []
+
+        async def spy(self, *_a, **_k):
+            called.append(1)
+            return ("FAKE", 0.9)
+
+        monkeypatch.setattr(RAGScorer, "_ask_groq", spy)
+        assert _score(monkeypatch, [match(0.62, date=OLD)], groq_key="k") is None
+        assert called == []
+
+    def test_a_fresher_relevant_match_is_used_when_an_old_one_is_dropped(self, monkeypatch):
+        result = _score(monkeypatch, [match(0.62, date=OLD, title="old"), match(0.55, date="2026-11-01T00:00:00+00:00", title="new")])
+        assert result is not None and result.matched_title == "new"
+        assert result.matched_date == "2026-11-01T00:00:00+00:00"
+
+    def test_old_near_identical_match_still_counts(self, monkeypatch):
+        result = _score(monkeypatch, [match(0.86, date=OLD)])
+        assert result is not None and result.verdict == "FAKE" and result.matched_date == OLD
+
+    def test_undated_matches_behave_as_before(self, monkeypatch):
+        result = _score(monkeypatch, [match(0.62)])
+        assert result is not None and result.verdict == "FAKE" and result.matched_date is None
+
+    @pytest.mark.parametrize("sim", [0.45, 0.62, 0.79, 0.81, 0.9, 0.95])
+    @pytest.mark.parametrize("date", [OLD, "2026-11-20T00:00:00+00:00", ""])
+    def test_diagnostics_mirror_agrees_with_the_scorer(self, monkeypatch, sim, date):
+        real = _score(monkeypatch, [match(sim, date=date)])
+        mirror = diag.decide([match(sim, date=date)], llm_available=False)
+        assert (mirror.verdict is None) == (real is None)
+        if real is not None:
+            assert mirror.verdict == real.verdict
+
+
+class TestPrompt:
+    def test_llm_is_told_the_dates_and_that_related_is_not_the_same_claim(self, monkeypatch):
+        sent = []
+
+        class Resp:
+            status = 200
+            headers: dict = {}
+
+            async def json(self):
+                return {"choices": [{"message": {"content": '{"verdict": "UNVERIFIED", "confidence": 0.2}'},
+                                     "finish_reason": "stop"}]}
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_):
+                return False
+
+        class Session:
+            def __init__(self, *_a, **_k):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_):
+                return False
+
+            def post(self, _url, json=None, **_k):
+                sent.append(json)
+                return Resp()
+
+        monkeypatch.setattr("rag.rag_scorer.aiohttp.ClientSession", Session)
+        monkeypatch.setattr("rag.rag_scorer.GROQ_API_KEY", "k")
+        from rag.groq_throttle import throttle
+
+        throttle.reset()
+        result = _score(monkeypatch, [match(0.6, date="2026-10-01T00:00:00+00:00")], groq_key="k")
+        prompt = sent[0]["messages"][0]["content"]
+        assert "published=2026-10-01" in prompt
+        assert "SAME specific claim" in prompt and "Today's date is" in prompt
+        assert result is not None and result.verdict == "UNVERIFIED"
+
+
+# ------------------------------------------------------------ evidence reaches the API
+class TestApiEvidence:
+    def test_content_scorer_reports_evidence_for_the_cited_match(self):
+        from core.deduplicator import StoryCluster
+        from tests.conftest import make_item
+
+        item = make_item(title="Some new claim")
+        cluster = StoryCluster(cluster_id=item.id, items=[item])
+        scorer = ContentScorer()
+
+        async def fake_score(_title, _content=""):
+            return RAGVerdict(verdict="FAKE", confidence=0.7, fake_score=0.8, max_similarity=0.713,
+                              rag_language_coverage="strong", matched_source="Checker",
+                              matched_url="https://x.test/a", matched_title="T", matched_date=iso(900))
+
+        scorer._rag = type("R", (), {"score": staticmethod(fake_score)})()
+        scores, info = asyncio.run(scorer.score_with_evidence(cluster))
+        assert scores[1] == "FAKE" and scores[4] == "https://x.test/a"
+        assert info["relevance"] == "related" and info["similarity"] == 0.713 and info["age_days"] >= 900
+
+    def test_no_evidence_when_rag_has_no_signal(self):
+        from core.deduplicator import StoryCluster
+        from tests.conftest import make_item
+
+        item = make_item(title="Some new claim")
+        scorer = ContentScorer()
+        scorer._rag = type("R", (), {"score": staticmethod(lambda *_a: asyncio.sleep(0, None))})()
+        _scores, info = asyncio.run(scorer.score_with_evidence(StoryCluster(cluster_id=item.id, items=[item])))
+        assert info is None
+
+    def _result(self, info):
+        return DetectionResult(
+            cluster_id="c", headline="h", content_score=0.8, temporal_score=0.0, source_score=0.5,
+            cross_source_score=0.0, final_score=0.7, label="FAKE", confidence=0.6, explanation="e",
+            source_breakdown=[], matched_source="Checker", matched_url="https://x.test/a", matched_title="T",
+            evidence=info,
+        )
+
+    def test_public_verdict_exposes_similarity_date_age_and_relevance(self):
+        public = to_public(self._result({"similarity": 0.7, "date": OLD, "age_days": 3000, "relevance": "related"}))
+        assert (public.fact_check_similarity, public.fact_check_date, public.fact_check_age_days,
+                public.fact_check_relevance) == (0.7, OLD, 3000, "related")
+
+    def test_public_verdict_without_evidence_has_nulls(self):
+        public = to_public(self._result(None))
+        assert public.fact_check_similarity is None and public.fact_check_relevance is None
+
+
+def test_the_detector_explanation_does_not_call_a_related_match_closely_matching():
+    from core.deduplicator import StoryCluster
+    from models.detector import FakeNewsDetector
+    from tests.conftest import make_item
+
+    async def run(relevance_label):
+        item = make_item(title="Fresh article")
+        detector = FakeNewsDetector()
+
+        async def fake(_cluster):
+            return ((0.9, "FAKE", 0.9, "Checker", "https://x.test/a", "Old debunk"),
+                    {"similarity": 0.6, "date": OLD, "age_days": 3000, "relevance": relevance_label})
+
+        detector._content.score_with_evidence = fake
+        return await detector.detect(StoryCluster(cluster_id=item.id, items=[item]))
+
+    related = asyncio.run(run("related"))
+    direct = asyncio.run(run("direct"))
+    assert related.label == "FAKE" and direct.label == "FAKE"
+    assert "closely matching" not in related.explanation and "related fact-check" in related.explanation
+    assert "years ago" in related.explanation
+    assert "closely matching fact-check" in direct.explanation

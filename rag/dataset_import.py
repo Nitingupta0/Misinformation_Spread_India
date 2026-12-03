@@ -147,11 +147,12 @@ def _item_id(source_key: str, url: str) -> str:
 
 
 def _iso_date(value: str) -> str:
+    """ISO date, or ``""`` when unknown. Never "now": a missing date must not make an old fact-check look fresh."""
     text = (value or "").strip().replace("/", "-")
     try:
         return datetime.fromisoformat(text).replace(tzinfo=timezone.utc).isoformat()
     except ValueError:
-        return datetime.now(timezone.utc).isoformat()
+        return ""
 
 
 def _clean(text: Optional[str], limit: int) -> str:

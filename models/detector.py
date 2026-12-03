@@ -48,6 +48,7 @@ from config.settings import (
 )
 from config.sources import is_tier0_override_eligible
 from core.deduplicator import StoryCluster
+from rag.evidence import age_days, relevance
 from sources.fetcher import NewsItem
 
 logger = logging.getLogger(__name__)
@@ -86,6 +87,7 @@ class DetectionResult:
     matched_source: Optional[str] = None
     matched_url: Optional[str] = None
     matched_title: Optional[str] = None
+    evidence: Optional[dict] = None   # similarity / date / age_days / relevance of the matched fact-check
     tgnn_score: Optional[float] = None
     virality_score: Optional[float] = None
     cib_detected: bool = False
@@ -140,6 +142,12 @@ class ContentScorer:
         rag_verdict/rag_confidence/matched_source/matched_url/matched_title are
         None when RAG produced no signal.
         """
+        return (await self.score_with_evidence(cluster))[0]
+
+    async def score_with_evidence(
+        self, cluster: StoryCluster
+    ) -> tuple[tuple[float, Optional[str], Optional[float], Optional[str], Optional[str], Optional[str]], Optional[dict]]:
+        """``score()`` plus how strong the cited fact-check is (similarity, date, age, direct/related)."""
         rep = cluster.representative
         text = rep.title + " " + rep.content
 
@@ -149,13 +157,24 @@ class ContentScorer:
             try:
                 rag_result = await rag.score(rep.title, rep.content)
                 if rag_result is not None:
+                    evidence = None
+                    if rag_result.matched_url:
+                        evidence = {
+                            "similarity": round(rag_result.max_similarity, 3),
+                            "date": rag_result.matched_date,
+                            "age_days": age_days(rag_result.matched_date),
+                            "relevance": relevance(rag_result.max_similarity),
+                        }
                     return (
-                        rag_result.fake_score,
-                        rag_result.verdict,
-                        rag_result.confidence,
-                        rag_result.matched_source,
-                        rag_result.matched_url,
-                        rag_result.matched_title,
+                        (
+                            rag_result.fake_score,
+                            rag_result.verdict,
+                            rag_result.confidence,
+                            rag_result.matched_source,
+                            rag_result.matched_url,
+                            rag_result.matched_title,
+                        ),
+                        evidence,
                     )
             except Exception as exc:
                 logger.warning("RAG scoring failed (%s); using heuristic", exc)
@@ -169,7 +188,7 @@ class ContentScorer:
             # Use lowest source credibility among Tier 0 (worst-case for fake signal)
             avg_cred = sum(it.source_credibility for it in tier0_items) / len(tier0_items)
             fake_sig = 1.0 - avg_cred    # high credibility → low fake signal
-            return fake_sig, None, None, None, None, None
+            return (fake_sig, None, None, None, None, None), None
 
         classifier = self._get_classifier()
         if classifier is not None:
@@ -177,7 +196,7 @@ class ContentScorer:
                 classifier_score = classifier.score(text)
                 if classifier_score is not None:
                     score = max(0.0, min(float(classifier_score), 1.0))
-                    return score, None, None, None, None, None
+                    return (score, None, None, None, None, None), None
             except Exception as exc:
                 logger.warning("ContentClassifier scoring failed (%s); using heuristic", exc)
 
@@ -185,7 +204,7 @@ class ContentScorer:
         caps_ratio = sum(1 for c in text if c.isupper()) / max(len(text), 1)
         exclamation_count = text.count("!") + text.count("?")
         score = min(caps_ratio * 2 + exclamation_count * 0.05, 1.0)
-        return score, None, None, None, None, None
+        return (score, None, None, None, None, None), None
 
 
 class TemporalScorer:
@@ -399,12 +418,13 @@ class FakeNewsDetector:
 
         # --- Compute sub-scores (graceful fallback on any failure) ---
         try:
-            (content_score, rag_verdict, rag_confidence,
-             matched_source, matched_url, matched_title) = await self._content.score(cluster)
+            ((content_score, rag_verdict, rag_confidence,
+              matched_source, matched_url, matched_title), evidence) = await self._content.score_with_evidence(cluster)
         except Exception as exc:
             logger.warning("ContentScorer failed (%s); using 0.0", exc)
             content_score, rag_verdict, rag_confidence = 0.0, None, None
             matched_source, matched_url, matched_title = None, None, None
+            evidence = None
 
         try:
             temporal_score, tgnn_score, virality_score = await self._temporal.score_with_signals(cluster)
@@ -525,6 +545,16 @@ class FakeNewsDetector:
         # abstract phrases like "signals are mixed" that a reader can't act on.
         human_parts: list[str] = []
 
+        def _when(info: Optional[dict]) -> str:
+            days = (info or {}).get("age_days")
+            if days is None:
+                return ""
+            if days >= 730:
+                return f" ({days // 365} years ago)"
+            if days >= 60:
+                return f" ({days // 30} months ago)"
+            return ""
+
         def _quote(title: Optional[str]) -> str:
             if not title:
                 return ""
@@ -539,8 +569,15 @@ class FakeNewsDetector:
                 human_parts.append(f"{checker_str} investigated this claim directly and confirmed it is accurate.")
         elif matched_source and matched_title:
             quoted = _quote(matched_title)
-            if label == "FAKE":
-                human_parts.append(f'{matched_source} published a closely matching fact-check: "{quoted}"')
+            direct = bool(evidence) and evidence.get("relevance") == "direct"
+            when = _when(evidence)
+            if label == "FAKE" and direct:
+                human_parts.append(f'{matched_source} published a closely matching fact-check{when}: "{quoted}"')
+            elif label == "FAKE":
+                human_parts.append(
+                    f'{matched_source} published a related fact-check{when}: "{quoted}". It is about a similar '
+                    "story, not necessarily this one, so treat it as context rather than proof."
+                )
             elif label == "REAL":
                 human_parts.append(f'This matches credible reporting from {matched_source}: "{quoted}"')
             else:
@@ -624,6 +661,7 @@ class FakeNewsDetector:
             matched_source=matched_source,
             matched_url=matched_url,
             matched_title=matched_title,
+            evidence=evidence,
             tgnn_score=tgnn_score,
             virality_score=virality_score,
             debug_explanation=debug_explanation,

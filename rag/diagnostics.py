@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from config.settings import RAG_FALLBACK_MIN_SIM, RAG_HIGH_SIM, RAG_LOW_SIM, language_floor
+from rag.evidence import usable_matches
 from rag.knowledge_base import KBMatch
 from rag.rag_scorer import _verdict_to_fake_score
 
@@ -38,6 +39,13 @@ def decide(
         return Decision("none", None, None, None, f"retrieval is switched off for language '{language}' (RAG_LANGUAGE_MIN_SIM)")
     if not matches:
         return Decision("no-match", None, None, None, "no KB matches: the heuristic takes over")
+    kept = usable_matches(matches)
+    if not kept:
+        oldest = max(matches, key=lambda m: m.similarity)
+        return Decision("none", None, None, oldest,
+                        "every retrieved fact-check is old and not near-identical to the claim, so none counts as evidence "
+                        f"(best: similarity {oldest.similarity:.2f}, published {oldest.date[:10] or 'unknown'})")
+    matches = kept
     top = max(matches, key=lambda m: m.similarity)
     if top.similarity < RAG_LOW_SIM or (lang_floor is not None and top.similarity < lang_floor):
         limit = RAG_LOW_SIM if lang_floor is None else max(RAG_LOW_SIM, lang_floor)

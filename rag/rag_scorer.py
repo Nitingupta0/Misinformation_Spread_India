@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Optional
 
 import aiohttp
@@ -35,10 +36,12 @@ from config.settings import (
     RAG_FALLBACK_MIN_SIM,
     RAG_HIGH_SIM,
     RAG_LOW_SIM,
+    RAG_STALE_AFTER_DAYS,
     language_floor,
 )
 from nlp.language_detector import annotate_language
 from rag.embedder import embed_claim
+from rag.evidence import usable_matches
 from rag.groq_options import request_options
 from rag.groq_throttle import parse_retry_after, throttle
 from rag.knowledge_base import KBMatch, KnowledgeBase
@@ -59,6 +62,7 @@ class RAGVerdict:
     matched_source: Optional[str] = None
     matched_url: Optional[str] = None
     matched_title: Optional[str] = None
+    matched_date: Optional[str] = None
     used_llm: bool = False
 
 
@@ -107,6 +111,13 @@ class RAGScorer:
         if not matches:
             return None
 
+        # Old fact-checks that are only topically related are not evidence about this claim (see rag.evidence).
+        matches = usable_matches(matches)
+        if not matches:
+            logger.debug("All retrieved fact-checks are older than %d days and not near-identical: no RAG signal",
+                         RAG_STALE_AFTER_DAYS)
+            return None
+
         top = max(matches, key=lambda m: m.similarity)
         max_sim = top.similarity
 
@@ -127,6 +138,7 @@ class RAGScorer:
                 matched_source=top.source,
                 matched_url=top.url,
                 matched_title=top.title,
+                matched_date=top.date or None,
                 used_llm=False,
             )
 
@@ -145,6 +157,7 @@ class RAGScorer:
                 matched_source=top.source,
                 matched_url=top.url,
                 matched_title=top.title,
+                matched_date=top.date or None,
                 used_llm=True,
             )
 
@@ -167,6 +180,7 @@ class RAGScorer:
             matched_source=top.source,
             matched_url=top.url,
             matched_title=top.title,
+            matched_date=top.date or None,
             used_llm=False,
         )
 
@@ -191,13 +205,19 @@ class RAGScorer:
             return None
 
         context_block = "\n\n".join(
-            f"[{m.source}] ({m.verdict}, sim={m.similarity:.2f}): {m.title}\n{m.content[:300]}"
+            f"[{m.source}] (verdict={m.verdict}, similarity={m.similarity:.2f}, published={m.date[:10] or 'unknown'}): "
+            f"{m.title}\n{m.content[:300]}"
             for m in context
         )
         prompt = (
-            "You are a fact-check assistant for Indian news. Compare the CLAIM "
-            "against the FACT-CHECKER CONTEXT below and answer with strict JSON: "
+            "You are a fact-check assistant for Indian news. Decide whether the FACT-CHECKER CONTEXT below "
+            "settles the CLAIM, and answer with strict JSON: "
             '{"verdict": "FAKE"|"REAL"|"UNVERIFIED", "confidence": 0.0-1.0}\n\n'
+            f"Today's date is {datetime.now(timezone.utc).date().isoformat()}. "
+            "A fact-check only counts if it is about the SAME specific claim or event as the CLAIM. "
+            "A fact-check on the same general topic, about a different incident, or published long before the "
+            "CLAIM's events is NOT evidence about it. If no fact-check addresses this exact claim, answer "
+            '"UNVERIFIED" with low confidence. Never answer FAKE or REAL from a related-but-different fact-check.\n\n'
             f"CLAIM: {title}\n{content[:500]}\n\n"
             f"FACT-CHECKER CONTEXT:\n{context_block}"
         )

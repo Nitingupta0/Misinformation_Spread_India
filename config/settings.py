@@ -87,6 +87,15 @@ RAG_LOW_SIM: Final[float] = 0.40    # below this → return None (heuristic take
 # scripts/sweep_fallback.py. Never below RAG_LOW_SIM.
 RAG_FALLBACK_MIN_SIM: Final[float] = max(RAG_LOW_SIM, float(os.getenv("RAG_FALLBACK_MIN_SIM", str(RAG_LOW_SIM))))
 
+# A fact-check is evidence about a *specific* claim at a *specific* time. An old fact-check that is only
+# topically similar to a fresh article says nothing about it (a 2018 debunk was cited against a new story).
+# Matches older than RAG_STALE_AFTER_DAYS are therefore ignored unless they are near-identical
+# (similarity >= RAG_STALE_MIN_SIM), which is what a recirculating hoax looks like. Set
+# RAG_STALE_AFTER_DAYS=0 to switch the rule off. Defaults are judgement calls: calibrate with
+# scripts/explain_match.py on real articles.
+RAG_STALE_AFTER_DAYS: Final[int] = max(0, int(os.getenv("RAG_STALE_AFTER_DAYS", "365")))
+RAG_STALE_MIN_SIM: Final[float] = max(RAG_LOW_SIM, float(os.getenv("RAG_STALE_MIN_SIM", "0.80")))
+
 def parse_language_floors(raw: str) -> dict[str, float]:
     """Parse ``"ta=off,te=off,hi=0.7"`` into ``{"ta": inf, "te": inf, "hi": 0.7}``.
 
