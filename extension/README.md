@@ -31,6 +31,8 @@ Package a zip for the Chrome Web Store with `make extension`.
 | "Could not reach the NetSentry server at …" | Nothing is listening on that address. Start the API or fix the address/port. |
 | "The API key was rejected…" | The key in Options differs from the server's `API_MASTER_KEY`. |
 
+Run `python scripts/doctor.py` first: it finds which port NetSentry is really on, tells you if another app is using the port, and checks the API key.
+
 The extension does not update itself when you pull new code: after updating the repo, press the reload icon on its card at `chrome://extensions`.
 
 ## Develop
