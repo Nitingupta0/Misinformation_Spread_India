@@ -12,9 +12,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from config.settings import RAG_FALLBACK_MIN_SIM, RAG_HIGH_SIM, RAG_LOW_SIM, language_floor
-from rag.evidence import usable_matches
+from rag.evidence import trusted_date, usable_matches
 from rag.knowledge_base import KBMatch
-from rag.rag_scorer import _verdict_to_fake_score
+from rag.rag_scorer import SEARCH_TOP_K, _verdict_to_fake_score
 
 
 @dataclass(frozen=True)
@@ -44,7 +44,7 @@ def decide(
         oldest = max(matches, key=lambda m: m.similarity)
         return Decision("none", None, None, oldest,
                         "every retrieved fact-check is old and not near-identical to the claim, so none counts as evidence "
-                        f"(best: similarity {oldest.similarity:.2f}, published {oldest.date[:10] or 'unknown'})")
+                        f"(best: similarity {oldest.similarity:.2f}, published {trusted_date(oldest)[:10] or 'unknown'})")
     matches = kept
     top = max(matches, key=lambda m: m.similarity)
     if top.similarity < RAG_LOW_SIM or (lang_floor is not None and top.similarity < lang_floor):
@@ -80,9 +80,15 @@ def without_imported(matches: list[KBMatch]) -> list[KBMatch]:
 
 
 def explain(matches: list[KBMatch], *, llm_available: bool, fallback_min_sim: float | None = None) -> dict:
-    """Decision with all points vs. with imported points ignored, plus whether they differ."""
-    with_all = decide(matches, llm_available=llm_available, fallback_min_sim=fallback_min_sim)
-    without = decide(without_imported(matches), llm_available=llm_available, fallback_min_sim=fallback_min_sim)
+    """Decision with all points vs. with imported points ignored, plus whether they differ.
+
+    The real scorer only ever sees the ``SEARCH_TOP_K`` nearest points, so that is all "with all points" uses;
+    "ignoring imported" asks what the nearest ``SEARCH_TOP_K`` *live* points would have said."""
+    def nearest(items: list[KBMatch]) -> list[KBMatch]:
+        return sorted(items, key=lambda m: -m.similarity)[:SEARCH_TOP_K]
+
+    with_all = decide(nearest(matches), llm_available=llm_available, fallback_min_sim=fallback_min_sim)
+    without = decide(nearest(without_imported(matches)), llm_available=llm_available, fallback_min_sim=fallback_min_sim)
     return {
         "with_all_points": with_all,
         "ignoring_imported": without,

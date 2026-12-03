@@ -28,6 +28,7 @@ import aiohttp
 import feedparser
 
 from config.settings import GROQ_API_KEY, GROQ_MODEL
+from rag.evidence import to_iso
 from rag.groq_options import request_options
 from rag.groq_throttle import parse_retry_after, throttle
 
@@ -250,7 +251,7 @@ async def fetch_feed(session: aiohttp.ClientSession, feed: FeedSource) -> list[F
         title = getattr(entry, "title", "").strip()
         summary = getattr(entry, "summary", "").strip()
         url = getattr(entry, "link", "").strip()
-        pub_date = getattr(entry, "published", datetime.now(timezone.utc).isoformat())
+        pub_date = to_iso(getattr(entry, "published", ""), default=datetime.now(timezone.utc).isoformat())
 
         if not title or not url:
             continue

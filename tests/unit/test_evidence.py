@@ -22,9 +22,10 @@ def iso(days_ago: int) -> str:
     return (NOW - timedelta(days=days_ago)).isoformat()
 
 
-def match(sim, verdict="fake", date="", title="A fact-check") -> KBMatch:
+def match(sim, verdict="fake", date="", title="A fact-check", dataset="", ingested_at="") -> KBMatch:
     return KBMatch(title=title, content="body", source="Some Checker", verdict=verdict, url="https://x.test/a",
-                   language="en", rag_language_coverage="strong", similarity=sim, date=date)
+                   language="en", rag_language_coverage="strong", similarity=sim, date=date, dataset=dataset,
+                   ingested_at=ingested_at)
 
 
 class TestAge:
@@ -38,6 +39,16 @@ class TestAge:
     def test_naive_and_z_dates_are_read_as_utc(self):
         assert evidence.age_days("2026-11-23T00:00:00", NOW) == 10
         assert evidence.age_days("2026-11-23T00:00:00Z", NOW) == 10
+
+    def test_rfc2822_dates_are_read(self):
+        assert evidence.age_days("Sat, 06 Jan 2018 09:40:14 +0000", NOW) == (NOW - datetime(2018, 1, 6, 9, 40, 14, tzinfo=timezone.utc)).days
+        assert evidence.age_days("Wed, 10 Apr 2019 16:33:09 GMT", NOW) > 2700
+
+    def test_to_iso_normalises_or_falls_back(self):
+        assert evidence.to_iso("Sat, 06 Jan 2018 09:40:14 +0000") == "2018-01-06T09:40:14+00:00"
+        assert evidence.to_iso("2021-02-15 17:04:33+05:30") == "2021-02-15T11:34:33+00:00"
+        assert evidence.to_iso("garbage", default="fallback") == "fallback"
+        assert evidence.to_iso(None) == ""
 
     def test_future_dates_do_not_go_negative(self):
         assert evidence.age_days(iso(-5), NOW) == 0
@@ -55,8 +66,30 @@ class TestUnfit:
     def test_a_recent_related_match_stays_usable(self):
         assert not evidence.is_unfit(match(0.55, date=iso(30)), NOW)
 
-    def test_unknown_date_is_not_held_against_a_match(self):
+    def test_undated_live_item_is_not_held_against_a_match(self):
         assert not evidence.is_unfit(match(0.55, date=""), NOW)
+
+    def test_undated_bulk_imported_item_is_treated_as_old(self):
+        """Imported datasets are historical; an item without a date must not be assumed fresh."""
+        assert evidence.is_unfit(match(0.55, date="", dataset="hindi-fake-news"), NOW)
+        assert not evidence.is_unfit(match(0.85, date="", dataset="hindi-fake-news"), NOW)
+
+    def test_import_day_stamp_on_an_imported_item_counts_as_undated(self):
+        """The old importer wrote 'now' for missing dates; the dashboard then showed 2026-12-03 for old items."""
+        stamped = match(0.55, date="2026-12-03T10:00:00+00:00", dataset="hindi-fake-news",
+                        ingested_at="2026-12-03T10:00:05+00:00")
+        assert evidence.trusted_date(stamped) == "" and evidence.is_unfit(stamped, NOW)
+        assert evidence.describe(stamped, NOW)["date"] is None
+
+    def test_a_live_item_published_the_day_it_was_ingested_is_genuinely_fresh(self):
+        live = match(0.55, date="2026-12-03T10:00:00+00:00", ingested_at="2026-12-03T10:05:00+00:00")
+        assert evidence.trusted_date(live) != "" and not evidence.is_unfit(live, NOW)
+
+    def test_rss_style_dates_are_read(self):
+        """Live feeds store 'Sat, 06 Jan 2018 09:40:14 +0000'; this used to parse as unknown and bypass the rule."""
+        rss = match(0.69, date="Sat, 06 Jan 2018 09:40:14 +0000")
+        assert evidence.age_days(rss.date, NOW) > 3000
+        assert evidence.is_unfit(rss, NOW)
 
     def test_boundary_is_strictly_older_than_the_limit(self):
         assert not evidence.is_unfit(match(0.5, date=iso(RAG_STALE_AFTER_DAYS)), NOW)
@@ -100,6 +133,11 @@ def _score(monkeypatch, matches, groq_key=None):
 OLD = "2018-05-01T00:00:00+00:00"
 
 
+def recent(days: int = 30) -> str:
+    """A date relative to the real clock: RAGScorer uses today's date, so fixed 'recent' dates would age out."""
+    return (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+
+
 class TestScorer:
     def test_old_related_fact_check_gives_no_rag_signal(self, monkeypatch):
         assert _score(monkeypatch, [match(0.62, date=OLD)]) is None
@@ -116,9 +154,10 @@ class TestScorer:
         assert called == []
 
     def test_a_fresher_relevant_match_is_used_when_an_old_one_is_dropped(self, monkeypatch):
-        result = _score(monkeypatch, [match(0.62, date=OLD, title="old"), match(0.55, date="2026-11-01T00:00:00+00:00", title="new")])
+        recent_new = recent(30)
+        result = _score(monkeypatch, [match(0.62, date=OLD, title="old"), match(0.55, date=recent_new, title="new")])
         assert result is not None and result.matched_title == "new"
-        assert result.matched_date == "2026-11-01T00:00:00+00:00"
+        assert result.matched_date == recent_new
 
     def test_old_near_identical_match_still_counts(self, monkeypatch):
         result = _score(monkeypatch, [match(0.86, date=OLD)])
@@ -129,8 +168,9 @@ class TestScorer:
         assert result is not None and result.verdict == "FAKE" and result.matched_date is None
 
     @pytest.mark.parametrize("sim", [0.45, 0.62, 0.79, 0.81, 0.9, 0.95])
-    @pytest.mark.parametrize("date", [OLD, "2026-11-20T00:00:00+00:00", ""])
+    @pytest.mark.parametrize("date", [OLD, "RECENT", ""])
     def test_diagnostics_mirror_agrees_with_the_scorer(self, monkeypatch, sim, date):
+        date = recent(14) if date == "RECENT" else date
         real = _score(monkeypatch, [match(sim, date=date)])
         mirror = diag.decide([match(sim, date=date)], llm_available=False)
         assert (mirror.verdict is None) == (real is None)
@@ -175,9 +215,10 @@ class TestPrompt:
         from rag.groq_throttle import throttle
 
         throttle.reset()
-        result = _score(monkeypatch, [match(0.6, date="2026-10-01T00:00:00+00:00")], groq_key="k")
+        published = recent(60)
+        result = _score(monkeypatch, [match(0.6, date=published)], groq_key="k")
         prompt = sent[0]["messages"][0]["content"]
-        assert "published=2026-10-01" in prompt
+        assert f"published={published[:10]}" in prompt
         assert "SAME specific claim" in prompt and "Today's date is" in prompt
         assert result is not None and result.verdict == "UNVERIFIED"
 
@@ -252,3 +293,16 @@ def test_the_detector_explanation_does_not_call_a_related_match_closely_matching
     assert "closely matching" not in related.explanation and "related fact-check" in related.explanation
     assert "years ago" in related.explanation
     assert "closely matching fact-check" in direct.explanation
+
+
+# ------------------------------------------------ diagnostics sees what the scorer sees
+class TestDiagnosticsUseTheScorersCandidates:
+    def test_explain_only_considers_the_nearest_few_like_the_real_scorer(self):
+        """The scorer retrieves SEARCH_TOP_K points. A fresher but far weaker 6th match must not decide."""
+        from rag.rag_scorer import SEARCH_TOP_K
+
+        stale = [match(0.60 - i * 0.01, date=OLD, title=f"old {i}") for i in range(SEARCH_TOP_K)]
+        far = match(0.45, date=recent(14), title="fresh but unrelated")
+        result = diag.explain(stale + [far], llm_available=False)
+        assert result["with_all_points"].verdict is None          # all five candidates are old and related
+        assert "old" in result["with_all_points"].note

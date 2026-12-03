@@ -41,7 +41,7 @@ from config.settings import (
 )
 from nlp.language_detector import annotate_language
 from rag.embedder import embed_claim
-from rag.evidence import usable_matches
+from rag.evidence import trusted_date, usable_matches
 from rag.groq_options import request_options
 from rag.groq_throttle import parse_retry_after, throttle
 from rag.knowledge_base import KBMatch, KnowledgeBase
@@ -64,6 +64,9 @@ class RAGVerdict:
     matched_title: Optional[str] = None
     matched_date: Optional[str] = None
     used_llm: bool = False
+
+
+SEARCH_TOP_K = 5   # candidates the scorer sees; rag.diagnostics mirrors this so explanations match reality
 
 
 def _verdict_to_fake_score(verdict: str) -> float:
@@ -107,7 +110,7 @@ class RAGScorer:
             return None
 
         # 3. Search
-        matches = await self._kb.search(vector, top_k=5)
+        matches = await self._kb.search(vector, top_k=SEARCH_TOP_K)
         if not matches:
             return None
 
@@ -138,7 +141,7 @@ class RAGScorer:
                 matched_source=top.source,
                 matched_url=top.url,
                 matched_title=top.title,
-                matched_date=top.date or None,
+                matched_date=trusted_date(top) or None,
                 used_llm=False,
             )
 
@@ -157,7 +160,7 @@ class RAGScorer:
                 matched_source=top.source,
                 matched_url=top.url,
                 matched_title=top.title,
-                matched_date=top.date or None,
+                matched_date=trusted_date(top) or None,
                 used_llm=True,
             )
 
@@ -180,7 +183,7 @@ class RAGScorer:
             matched_source=top.source,
             matched_url=top.url,
             matched_title=top.title,
-            matched_date=top.date or None,
+            matched_date=trusted_date(top) or None,
             used_llm=False,
         )
 
@@ -205,7 +208,7 @@ class RAGScorer:
             return None
 
         context_block = "\n\n".join(
-            f"[{m.source}] (verdict={m.verdict}, similarity={m.similarity:.2f}, published={m.date[:10] or 'unknown'}): "
+            f"[{m.source}] (verdict={m.verdict}, similarity={m.similarity:.2f}, published={trusted_date(m)[:10] or 'unknown'}): "
             f"{m.title}\n{m.content[:300]}"
             for m in context
         )

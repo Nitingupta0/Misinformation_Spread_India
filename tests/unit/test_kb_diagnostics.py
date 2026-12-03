@@ -7,6 +7,7 @@ import importlib.util
 import os
 import stat
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -21,9 +22,11 @@ from rag.rag_scorer import RAGScorer
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def match(sim, verdict="fake", dataset="", title="t") -> KBMatch:
+def match(sim, verdict="fake", dataset="", title="t", date=None) -> KBMatch:
+    """Dated recently by default: an undated bulk-imported point counts as old (rag.evidence)."""
     return KBMatch(title=title, content="", source="s", verdict=verdict, url="u", language="en",
-                   rag_language_coverage="strong", similarity=sim, dataset=dataset)
+                   rag_language_coverage="strong", similarity=sim, dataset=dataset,
+                   date=date if date is not None else (datetime.now(timezone.utc) - timedelta(days=30)).isoformat())
 
 
 # ------------------------------------------------------------------------------ decide()

@@ -9,6 +9,7 @@ scorer, the diagnostics and the API all agree.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Optional
 
 from config.settings import RAG_HIGH_SIM, RAG_STALE_AFTER_DAYS, RAG_STALE_MIN_SIM
@@ -16,14 +17,40 @@ from rag.knowledge_base import KBMatch
 
 
 def _parse(value: str | None) -> Optional[datetime]:
+    """ISO 8601 first, then RFC 2822 ("Sat, 06 Jan 2018 09:40:14 +0000", what RSS feeds publish)."""
     text = (value or "").strip()
     if not text:
         return None
     try:
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
-        return None
+        try:
+            parsed = parsedate_to_datetime(text)
+        except (TypeError, ValueError, IndexError):
+            return None
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def to_iso(value: str | None, default: str = "") -> str:
+    """Normalise any readable date to ISO 8601 UTC; ``default`` when it cannot be read."""
+    parsed = _parse(value)
+    return parsed.astimezone(timezone.utc).isoformat() if parsed else default
+
+
+def trusted_date(match: KBMatch) -> str:
+    """The match's publication date, or ``""`` when it cannot be trusted.
+
+    Bulk imports used to stamp the import day on items whose source had no date, which makes a years-old
+    fact-check look brand new. For imported points, a date on the same day they were ingested is therefore
+    treated as unknown (nothing historical is published the day it is imported)."""
+    published = _parse(match.date)
+    if published is None:
+        return ""
+    if match.dataset:
+        ingested = _parse(match.ingested_at)
+        if ingested is not None and abs((ingested - published).total_seconds()) < 86400 * 2:
+            return ""
+    return match.date
 
 
 def age_days(date: str | None, now: datetime | None = None) -> Optional[int]:
@@ -36,15 +63,17 @@ def age_days(date: str | None, now: datetime | None = None) -> Optional[int]:
 
 def is_unfit(match: KBMatch, now: datetime | None = None, *, stale_after_days: int | None = None,
              stale_min_sim: float | None = None) -> bool:
-    """True when ``match`` is old and not near-identical to the claim, so it must not influence a verdict.
-
-    An unknown date is not held against a match (it cannot be judged), but it is reported as unknown."""
+    """True when ``match`` is old and not near-identical to the claim, so it must not influence a verdict."""
     limit = RAG_STALE_AFTER_DAYS if stale_after_days is None else stale_after_days
     minimum = RAG_STALE_MIN_SIM if stale_min_sim is None else stale_min_sim
-    if limit <= 0:
+    if limit <= 0 or match.similarity >= minimum:
         return False
-    age = age_days(match.date, now)
-    return age is not None and age > limit and match.similarity < minimum
+    age = age_days(trusted_date(match), now)
+    if age is None:
+        # No usable date. Live-ingested items always have one; an undated bulk-imported item comes from a
+        # historical dataset, so it is treated as old rather than assumed fresh.
+        return bool(match.dataset)
+    return age > limit
 
 
 def usable_matches(matches: list[KBMatch], now: datetime | None = None) -> list[KBMatch]:
@@ -61,7 +90,7 @@ def describe(match: KBMatch, now: datetime | None = None) -> dict:
     """What the API tells a client about the evidence behind a verdict."""
     return {
         "similarity": round(match.similarity, 3),
-        "date": match.date or None,
-        "age_days": age_days(match.date, now),
+        "date": trusted_date(match) or None,
+        "age_days": age_days(trusted_date(match), now),
         "relevance": relevance(match.similarity),
     }

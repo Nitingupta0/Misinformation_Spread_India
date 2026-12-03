@@ -18,7 +18,8 @@ from _bootstrap import bootstrap_src
 bootstrap_src()
 
 from rag.diagnostics import explain
-from rag.evidence import is_unfit
+from rag.rag_scorer import SEARCH_TOP_K
+from rag.evidence import is_unfit, trusted_date
 
 
 async def run(text: str, top: int, qdrant_url: str | None) -> int:
@@ -44,11 +45,13 @@ async def run(text: str, top: int, qdrant_url: str | None) -> int:
         return 1
 
     print(f"Claim: {text}\nKB size: {total} points; showing top {top} of {len(matches)} nearest\n")
-    print(f"{'#':>2} {'sim':>5}  {'verdict':<10} {'published':<10} {'origin':<22} {'lang':<5} claim")
+    print(f"(rows marked * are the {SEARCH_TOP_K} nearest: the only ones the scorer looks at)")
+    print(f"{'#':>2}  {'sim':>5}  {'verdict':<10} {'published':<10} {'origin':<22} {'lang':<5} claim")
     for rank, m in enumerate(sorted(matches, key=lambda x: -x.similarity)[:top], 1):
         origin = m.dataset or "live feed"
-        flag = "  [ignored: old and only related]" if is_unfit(m) else ""
-        print(f"{rank:>2} {m.similarity:>5.2f}  {m.verdict:<10} {(m.date[:10] or 'unknown'):<10} {origin[:22]:<22} "
+        flag = "  [ignored: old or undated, and only related]" if is_unfit(m) else ""
+        print(f"{rank:>2}{'*' if rank <= SEARCH_TOP_K else ' '} {m.similarity:>5.2f}  {m.verdict:<10} "
+              f"{(trusted_date(m)[:10] or 'unknown'):<10} {origin[:22]:<22} "
               f"{m.language:<5} {m.title[:70]}{flag}")
 
     llm = bool(GROQ_API_KEY)
@@ -60,7 +63,7 @@ async def run(text: str, top: int, qdrant_url: str | None) -> int:
         print(f"\n{label}: band={d.band}  verdict={shown}")
         print(f"  {d.note}")
         if d.top:
-            print(f"  decided by: [{d.top.verdict}] {d.top.title[:80]}  (sim {d.top.similarity:.2f}, published {d.top.date[:10] or 'unknown'}, {d.top.dataset or 'live feed'})")
+            print(f"  decided by: [{d.top.verdict}] {d.top.title[:80]}  (sim {d.top.similarity:.2f}, published {trusted_date(d.top)[:10] or 'unknown'}, {d.top.dataset or 'live feed'})")
     if result["imported_changes_verdict"]:
         print("\n>>> The imported data changes the RAG verdict for this claim.")
     else:
