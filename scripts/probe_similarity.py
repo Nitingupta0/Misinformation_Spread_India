@@ -63,6 +63,31 @@ def verdict_for(stats: dict, baseline: dict | None) -> str:
     return "ok"
 
 
+MIN_ENTRIES_TO_DECIDE = 100
+
+
+def suggest_floors(rows: dict[str, dict | None]) -> dict:
+    """Turn the probe table into ``RAG_LANGUAGE_MIN_SIM`` advice.
+
+    Only languages with a *measured collapse* (>=1 % of unrelated pairs at >= 0.90) and enough entries
+    (>= 100) are switched off; thin samples are reported as undecided rather than guessed, and
+    merely "inflated" languages are left alone (their effect needs the sweep, not the probe)."""
+    off, undecided, watch = [], [], []
+    for language, stats in rows.items():
+        if stats is None or stats["entries"] < MIN_ENTRIES_TO_DECIDE:
+            undecided.append(language)
+        elif stats["share_ge_90"] >= 0.01:
+            off.append(language)
+        elif stats["p95"] >= 0.60:
+            watch.append(language)
+    return {
+        "off": off,
+        "undecided_too_few_entries": undecided,
+        "watch": watch,
+        "env": "RAG_LANGUAGE_MIN_SIM=" + ",".join(f"{lang}=off" for lang in off) if off else "",
+    }
+
+
 async def fetch_vectors(url: str, collection: str, language: str, limit: int) -> list[list[float]]:
     from qdrant_client import AsyncQdrantClient
     from qdrant_client.http import models as qm
@@ -103,9 +128,20 @@ async def main_async(args) -> int:
             continue
         print(f"{language:<5}{s['entries']:>8}{s['mean']:>7.2f}{s['p95']:>7.2f}{s['p99']:>7.2f}"
               f"{s['share_ge_80']:>9.1%}{s['share_ge_90']:>9.1%}{s['share_ge_95']:>9.1%}   {verdict_for(s, baseline)}")
+    advice = suggest_floors(rows)
+    print("\nSuggestion (languages where retrieval is measurably unreliable):")
+    if advice["env"]:
+        print(f"  add to .env:  {advice['env']}")
+        print("  (retrieval is then skipped for those languages; the app says so via the weak-coverage warning)")
+    else:
+        print("  none: no language with enough entries shows a collapse")
+    if advice["watch"]:
+        print(f"  watch (p95 >= 0.60, not collapsed): {', '.join(advice['watch'])}")
+    if advice["undecided_too_few_entries"]:
+        print(f"  undecided (< {MIN_ENTRIES_TO_DECIDE} entries, readings are weak): {', '.join(advice['undecided_too_few_entries'])}")
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(rows, indent=2), encoding="utf-8")
+        args.output.write_text(json.dumps({"languages": rows, "suggestion": advice}, indent=2), encoding="utf-8")
         print(f"\nwrote {args.output}")
     return 0
 

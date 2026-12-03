@@ -87,6 +87,42 @@ RAG_LOW_SIM: Final[float] = 0.40    # below this → return None (heuristic take
 # scripts/sweep_fallback.py. Never below RAG_LOW_SIM.
 RAG_FALLBACK_MIN_SIM: Final[float] = max(RAG_LOW_SIM, float(os.getenv("RAG_FALLBACK_MIN_SIM", str(RAG_LOW_SIM))))
 
+def parse_language_floors(raw: str) -> dict[str, float]:
+    """Parse ``"ta=off,te=off,hi=0.7"`` into ``{"ta": inf, "te": inf, "hi": 0.7}``.
+
+    ``off`` (also ``none``/``disable``) turns knowledge-base retrieval off for that language
+    (the floor becomes unreachable); a number is the minimum similarity a match needs there.
+    Unparseable entries are ignored."""
+    floors: dict[str, float] = {}
+    for part in (raw or "").split(","):
+        code, sep, value = part.strip().partition("=")
+        code, value = code.strip().lower(), value.strip().lower()
+        if not sep or not code:
+            continue
+        if value in {"off", "none", "disable", "disabled"}:
+            floors[code] = float("inf")
+            continue
+        try:
+            floors[code] = min(max(float(value), 0.0), 1.0)
+        except ValueError:
+            continue
+    return floors
+
+
+# Per-language retrieval floors. The embedding model (paraphrase-multilingual-MiniLM-L12-v2) was not
+# trained on Tamil, Telugu, Bengali, Malayalam, Punjabi or Kannada; measured on the KB, unrelated Tamil/
+# Telugu entries score 0.79/0.68 on average, so a high similarity there is not evidence. Where the probe
+# (scripts/probe_similarity.py --suggest) shows this, set e.g. RAG_LANGUAGE_MIN_SIM=ta=off,te=off.
+# Default: empty = no per-language floors (behaviour unchanged).
+RAG_LANGUAGE_MIN_SIM: Final[dict[str, float]] = parse_language_floors(os.getenv("RAG_LANGUAGE_MIN_SIM", ""))
+
+
+def language_floor(language: str) -> float | None:
+    """Configured floor for ``language`` (exact code first, then its base, e.g. hi-Latn -> hi)."""
+    code = (language or "").lower()
+    return RAG_LANGUAGE_MIN_SIM.get(code, RAG_LANGUAGE_MIN_SIM.get(code.split("-")[0]))
+
+
 # Source-gate recheck cadence (seconds) and max wait before archiving as UNVERIFIED
 SOURCE_GATE_RECHECK_SECONDS: Final[int] = 30 * 60    # 30 minutes
 SOURCE_GATE_MAX_WAIT_SECONDS: Final[int] = 2 * 60 * 60  # 2 hours

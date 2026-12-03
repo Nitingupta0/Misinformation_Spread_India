@@ -506,4 +506,119 @@ class TestProbeSimilarity:
         assert next(line for line in text.splitlines() if line.startswith("en")).rstrip().endswith("ok")
         assert "not enough entries" in text
         saved = json.loads(out.read_text())
-        assert saved["ta"] is None and saved["te"]["share_ge_90"] > 0.5
+        assert saved["languages"]["ta"] is None and saved["languages"]["te"]["share_ge_90"] > 0.5
+        assert saved["suggestion"]["off"] == ["te"] and saved["suggestion"]["env"] == "RAG_LANGUAGE_MIN_SIM=te=off"
+        assert "add to .env:  RAG_LANGUAGE_MIN_SIM=te=off" in text
+
+
+# ------------------------------------------------------- per-language floors + suggestions
+class TestLanguageFloors:
+    def test_parser(self):
+        from config.settings import parse_language_floors
+
+        floors = parse_language_floors("ta=off, TE=none ,hi=0.7,bn = 2 ,xx=abc,=0.5,junk")
+        assert floors == {"ta": float("inf"), "te": float("inf"), "hi": 0.7, "bn": 1.0}
+        assert parse_language_floors("") == {} and parse_language_floors(None) == {}
+
+    def test_floor_lookup_falls_back_to_the_base_code(self, monkeypatch):
+        import config.settings as cfg
+
+        monkeypatch.setattr(cfg, "RAG_LANGUAGE_MIN_SIM", {"hi": 0.7, "ta": float("inf")})
+        assert cfg.language_floor("hi") == 0.7 and cfg.language_floor("hi-Latn") == 0.7
+        assert cfg.language_floor("en") is None and cfg.language_floor("") is None
+        assert cfg.language_floor("TA") == float("inf")
+
+    def run(self, monkeypatch, text, sim, floors, verdict="fake"):
+        import config.settings as cfg
+
+        monkeypatch.setattr(cfg, "RAG_LANGUAGE_MIN_SIM", floors)
+        calls = {"embed": 0, "search": 0}
+
+        class StubKB:
+            async def search(self, _vector, top_k=5):
+                calls["search"] += 1
+                return [match(sim, verdict)]
+
+        async def fake_embed(_title, _content=""):
+            calls["embed"] += 1
+            return [0.0] * 384
+
+        monkeypatch.setattr("rag.rag_scorer.embed_claim", fake_embed)
+        monkeypatch.setattr("rag.rag_scorer.RAG_ENABLED", True)
+        monkeypatch.setattr("rag.rag_scorer.GROQ_API_KEY", None)
+        monkeypatch.setattr("rag.rag_scorer.language_floor", cfg.language_floor)
+        result = asyncio.run(RAGScorer(kb=StubKB()).score(text, ""))
+        return result, calls
+
+    TAMIL = "சென்னையில் புதிய மெட்ரோ பாதை திறக்கப்பட்டது"
+    TELUGU = "హైదరాబాద్ మెట్రో కొత్త మార్గంలో ట్రయల్ రన్"
+
+    def test_off_skips_the_lookup_entirely(self, monkeypatch):
+        result, calls = self.run(monkeypatch, self.TAMIL, 0.97, {"ta": float("inf")})
+        assert result is None and calls == {"embed": 0, "search": 0}             # not even embedded or searched
+
+    def test_off_for_one_language_leaves_the_others_alone(self, monkeypatch):
+        result, calls = self.run(monkeypatch, "Hot water cures coronavirus, share now", 0.97, {"ta": float("inf")})
+        assert result is not None and result.verdict == "FAKE" and calls["search"] == 1
+
+    def test_numeric_floor_rejects_weak_matches_in_that_language_only(self, monkeypatch):
+        # Telugu text is detected as te; a 0.80 floor rejects a 0.70 match but accepts a 0.95 one.
+        assert self.run(monkeypatch, self.TELUGU, 0.70, {"te": 0.80})[0] is None
+        assert self.run(monkeypatch, self.TELUGU, 0.95, {"te": 0.80})[0].verdict == "FAKE"
+        assert self.run(monkeypatch, "Hot water cures coronavirus, share now", 0.70, {"te": 0.80})[0] is not None
+
+    def test_default_is_no_floors(self):
+        from config.settings import RAG_LANGUAGE_MIN_SIM
+
+        assert RAG_LANGUAGE_MIN_SIM == {}                                         # behaviour unchanged unless configured
+
+    def test_diagnostics_mirror_respects_floors(self):
+        assert diag.decide([match(0.97)], llm_available=False, language="ta", floor=float("inf")).verdict is None
+        assert diag.decide([match(0.70)], llm_available=False, floor=0.80).verdict is None
+        assert diag.decide([match(0.95)], llm_available=False, floor=0.80).verdict == "FAKE"
+
+
+class TestSuggestions:
+    def stats(self, entries, p95, ge90):
+        return {"entries": entries, "p95": p95, "share_ge_90": ge90}
+
+    def test_only_measured_collapses_with_enough_entries_are_switched_off(self):
+        probe = _probe_module()
+        rows = {
+            "en": self.stats(400, 0.45, 0.003), "hi": self.stats(400, 0.61, 0.0),
+            "te": self.stats(400, 0.94, 0.134), "ta": self.stats(400, 0.95, 0.241),
+            "ml": self.stats(66, 0.51, 0.0), "ur": None,
+            "bn": self.stats(60, 0.99, 0.5),                       # looks collapsed but only 60 entries: undecided
+        }
+        advice = probe.suggest_floors(rows)
+        assert advice["off"] == ["te", "ta"]
+        assert advice["env"] == "RAG_LANGUAGE_MIN_SIM=te=off,ta=off"
+        assert advice["watch"] == ["hi"] and set(advice["undecided_too_few_entries"]) == {"ml", "ur", "bn"}
+
+    def test_nothing_to_suggest(self):
+        probe = _probe_module()
+        advice = probe.suggest_floors({"en": self.stats(400, 0.4, 0.0)})
+        assert advice["off"] == [] and advice["env"] == ""
+
+    def test_the_suggested_env_line_round_trips_through_the_parser(self):
+        from config.settings import parse_language_floors
+
+        probe = _probe_module()
+        line = probe.suggest_floors({"te": self.stats(400, 0.94, 0.1), "ta": self.stats(400, 0.95, 0.2)})["env"]
+        assert parse_language_floors(line.split("=", 1)[1]) == {"te": float("inf"), "ta": float("inf")}
+
+
+def test_probe_model_comparison_wording():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        spec = importlib.util.spec_from_file_location("probe_model_cli", ROOT / "scripts" / "probe_model.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(ROOT / "scripts"))
+    now = {"mean": 0.79, "share_ge_90": 0.24}
+    assert module.compare(now, {"mean": 0.25, "share_ge_90": 0.0}).startswith("FIXES the collapse")
+    assert module.compare({"mean": 0.5, "share_ge_90": 0.0}, {"mean": 0.3, "share_ge_90": 0.0}).startswith("better")
+    assert module.compare({"mean": 0.3, "share_ge_90": 0.0}, {"mean": 0.6, "share_ge_90": 0.0}).startswith("WORSE")
+    assert module.compare(now, {"mean": 0.78, "share_ge_90": 0.2}) == "about the same"
+    assert module.compare(None, now).startswith("n/a")

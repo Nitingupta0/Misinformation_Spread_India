@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from config.settings import RAG_FALLBACK_MIN_SIM, RAG_HIGH_SIM, RAG_LOW_SIM
+from config.settings import RAG_FALLBACK_MIN_SIM, RAG_HIGH_SIM, RAG_LOW_SIM, language_floor
 from rag.knowledge_base import KBMatch
 from rag.rag_scorer import _verdict_to_fake_score
 
@@ -25,16 +25,23 @@ class Decision:
     note: str
 
 
-def decide(matches: list[KBMatch], *, llm_available: bool, fallback_min_sim: float | None = None) -> Decision:
+def decide(
+    matches: list[KBMatch], *, llm_available: bool, fallback_min_sim: float | None = None,
+    language: str | None = None, floor: float | None = None,
+) -> Decision:
     """What the RAG scorer concludes from ``matches`` (best match decides the band).
 
     ``fallback_min_sim`` is the no-LLM gate (default: the configured ``RAG_FALLBACK_MIN_SIM``)."""
     gate = RAG_FALLBACK_MIN_SIM if fallback_min_sim is None else max(RAG_LOW_SIM, fallback_min_sim)
+    lang_floor = floor if floor is not None else (language_floor(language) if language else None)
+    if lang_floor == float("inf"):
+        return Decision("none", None, None, None, f"retrieval is switched off for language '{language}' (RAG_LANGUAGE_MIN_SIM)")
     if not matches:
         return Decision("no-match", None, None, None, "no KB matches: the heuristic takes over")
     top = max(matches, key=lambda m: m.similarity)
-    if top.similarity < RAG_LOW_SIM:
-        return Decision("none", None, None, top, f"best similarity {top.similarity:.2f} < {RAG_LOW_SIM}: no RAG signal")
+    if top.similarity < RAG_LOW_SIM or (lang_floor is not None and top.similarity < lang_floor):
+        limit = RAG_LOW_SIM if lang_floor is None else max(RAG_LOW_SIM, lang_floor)
+        return Decision("none", None, None, top, f"best similarity {top.similarity:.2f} < {limit}: no RAG signal")
 
     if top.similarity > RAG_HIGH_SIM:
         score = _verdict_to_fake_score(top.verdict)

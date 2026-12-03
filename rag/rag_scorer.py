@@ -35,6 +35,7 @@ from config.settings import (
     RAG_FALLBACK_MIN_SIM,
     RAG_HIGH_SIM,
     RAG_LOW_SIM,
+    language_floor,
 )
 from nlp.language_detector import annotate_language
 from rag.embedder import embed_claim
@@ -88,6 +89,13 @@ class RAGScorer:
         language, coverage = annotate_language(f"{title} {content[:200]}")
         coverage_mult = COVERAGE_MULTIPLIER.get(coverage, 0.60)
 
+        # Per-language retrieval floor (RAG_LANGUAGE_MIN_SIM). "off" means retrieval is not trustworthy in
+        # this language (the embedding model was not trained on it), so skip the lookup entirely.
+        floor = language_floor(language)
+        if floor is not None and floor == float("inf"):
+            logger.debug("RAG retrieval is switched off for language %r; no RAG signal", language)
+            return None
+
         # 2. Embed
         vector = await embed_claim(title, content)
         if vector is None:
@@ -102,8 +110,8 @@ class RAGScorer:
         top = max(matches, key=lambda m: m.similarity)
         max_sim = top.similarity
 
-        # Band 3: too dissimilar → no signal
-        if max_sim < RAG_LOW_SIM:
+        # Band 3: too dissimilar → no signal (and below this language's configured floor, if any)
+        if max_sim < RAG_LOW_SIM or (floor is not None and max_sim < floor):
             return None
 
         # Band 1: high similarity → direct verdict, no LLM

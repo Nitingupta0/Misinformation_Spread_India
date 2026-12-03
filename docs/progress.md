@@ -55,6 +55,16 @@ Merged `main` into `Nitin` (main kept as the base; its Docker, CI gates, lint co
 - Validation: `pytest tests/` -> 508 passed; `ruff check .` (main's config) clean; bandit, compileall, frontend contract job and Node tests pass.
 
 ---
+## Embedding collapse in Tamil/Telugu: measured, explained, mitigated (2026-12-03)
+
+- **Local probe (commit b105895, 73,424-point KB):** random pairs of *different* entries: English mean 0.20 / p95 0.45 / 0.3 % >= 0.90; Hindi 0.38 / 0.61 / 0 %; Marathi 0.29 / 0.52 / 0 %; Gujarati 0.40 / 0.64 / 0 %; **Telugu 0.68 / 0.94 / 13.4 %; Tamil 0.79 / 0.95 / 24.1 %**; Malayalam 0.30 / 0.51 / 0 % on only 66 entries; Bengali/Punjabi/Urdu 68/16/16 entries (too few). So a 0.95 match in Tamil/Telugu is close to meaningless, which is why real Tamil/Telugu stories were matched to unrelated Telugu fact-checks at 0.946/0.969.
+- **Cause (confirmed from the model's documentation):** `paraphrase-multilingual-MiniLM-L12-v2` was trained on 50+ languages that include gu, hi, mr, ur but **not** bn, ta, te, ml, pa, kn. Four of the project's eight target languages (bn, ta, te, pa) are outside the model's training set. Malayalam/Bengali probably look fine only because imported items carry an English claim as title and the samples are small (hypothesis).
+- **Groq inside the app:** 20 "Groq arbitrated" INFO lines (18 from seeding) and 2 rate-limit warnings; for the two checked claims the LLM decided (electoral bonds -> UNVERIFIED 0.65, final label REAL 0.4 after fusion with source credibility; RBI -> FAKE 0.96, final FAKE 0.7). So the earlier "REAL 0.4" for electoral bonds was not the LLM's opinion; Groq itself is unsure.
+- **Added:** `RAG_LANGUAGE_MIN_SIM` per-language retrieval floors (`ta=off,te=off`; default empty = unchanged) applied in the scorer before embedding/search, mirrored in `rag/diagnostics.py`; `scripts/probe_similarity.py --suggest` prints the exact `.env` line (only collapses with >= 100 entries); `scripts/probe_model.py` re-embeds a KB sample with a candidate model (e5-small, LaBSE, bge-m3) and compares with the stored vectors, writing nothing; `docs/language-coverage.md`. 25 new tests.
+- **Not done:** switching the default floors on for the repo (needs agreement with Arpan); testing candidate models (needs network access to download them); migrating the KB to a model that covers the languages.
+
+---
+
 ## Local final report on the Groq/gate fixes (2026-12-03)
 
 - **Verified locally (commit 9365f80):** `check_groq.py` -> Groq answered FAKE (0.9) in 0.67 s with `openai/gpt-oss-120b`, `max_tokens=1000`, `reasoning_effort=low`, `finish_reason=stop`; plan limits 1,000 requests and 8,000 tokens per minute (the token limit is what demo seeding trips). With the pause logic, seeding produced 2 "rate limited" warnings (2 s, 4 s) instead of 26 HTTP 429 lines. `RAG_FALLBACK_MIN_SIM=0.65` set in the git-ignored `.env`; the three test claims keep their labels (REAL 0.4, FAKE 0.7, REAL 0.4); doctor 9 ok / 1 warning (port 8000 held by another project's container) / 0 failed; full suite 778 passed; temporary clones deleted.
