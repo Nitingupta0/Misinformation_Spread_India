@@ -121,6 +121,12 @@ class TestAskGroq:
         assert ask() == ("REAL", 0.86)
         assert groq.sent[-1]["max_tokens"] == 100 and "reasoning_effort" not in groq.sent[-1]
 
+    def test_a_successful_answer_is_logged_as_proof_the_llm_decided(self, groq, caplog):
+        groq.reply = groq_reply('{"verdict": "FAKE", "confidence": 0.9}')
+        with caplog.at_level(logging.INFO, logger="rag.rag_scorer"):
+            assert ask() == ("FAKE", 0.9)
+        assert "Groq arbitrated: verdict=FAKE confidence=0.90" in caplog.text
+
     def test_reasoning_model_payload_has_room_and_low_effort(self, groq, monkeypatch):
         monkeypatch.setattr("rag.rag_scorer.GROQ_MODEL", "openai/gpt-oss-120b")
         groq.reply = groq_reply('{"verdict": "FAKE", "confidence": 0.7}')
@@ -414,3 +420,90 @@ class TestCheckGroq:
 
         net = asyncio.run(mod.check(Boom(), "k", "m", "u", {}))
         assert net["stage"] == "network" and "connection refused" in net["error"]
+
+
+# ------------------------------------------------------------------------- probe_similarity
+def _probe_module():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        spec = importlib.util.spec_from_file_location("probe_similarity_cli", ROOT / "scripts" / "probe_similarity.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        sys.path.remove(str(ROOT / "scripts"))
+
+
+class TestProbeSimilarity:
+    def test_independent_vectors_look_unrelated(self):
+        import numpy as np
+
+        probe = _probe_module()
+        vectors = np.random.default_rng(1).normal(size=(200, 384))
+        stats = probe.pair_stats(vectors, n_pairs=5000)
+        assert abs(stats["mean"]) < 0.05 and stats["share_ge_80"] == 0.0 and stats["entries"] == 200
+
+    def test_collapsed_vectors_are_flagged(self):
+        """Vectors dominated by one shared direction (what a weak embedding does to short low-resource text)."""
+        import numpy as np
+
+        probe = _probe_module()
+        rng = np.random.default_rng(2)
+        shared = rng.normal(size=384)
+        collapsed = [shared * 10 + rng.normal(size=384) for _ in range(200)]
+        stats = probe.pair_stats(collapsed, n_pairs=5000)
+        assert stats["mean"] > 0.9 and stats["share_ge_90"] > 0.5
+        assert probe.verdict_for(stats, None).startswith("COLLAPSE RISK")
+
+    def test_relative_inflation_versus_english(self):
+        probe = _probe_module()
+        base = {"p95": 0.40, "share_ge_90": 0.0}
+        assert probe.verdict_for({"p95": 0.55, "share_ge_90": 0.0}, base).startswith("inflated")
+        assert probe.verdict_for({"p95": 0.45, "share_ge_90": 0.0}, base) == "ok"
+
+    def test_pairs_are_always_distinct_entries_and_edge_cases(self):
+        import numpy as np
+
+        probe = _probe_module()
+        two = [[1.0, 0.0], [1.0, 0.0]]                       # identical but distinct entries -> similarity 1
+        assert probe.pair_stats(two, n_pairs=100)["mean"] == 1.0
+        assert probe.pair_stats([[1.0, 0.0]]) is None and probe.pair_stats([]) is None
+        assert probe.pair_stats(np.zeros((5, 4)), n_pairs=50)["mean"] == 0.0     # zero vectors do not crash
+
+    def test_deterministic_for_a_seed(self):
+        import numpy as np
+
+        probe = _probe_module()
+        vectors = np.random.default_rng(3).normal(size=(50, 16))
+        assert probe.pair_stats(vectors, n_pairs=500, seed=7) == probe.pair_stats(vectors, n_pairs=500, seed=7)
+
+    def test_report_flags_the_collapsed_language_and_writes_json(self, tmp_path, capsys):
+        import json
+        from types import SimpleNamespace
+
+        import numpy as np
+
+        probe = _probe_module()
+        rng = np.random.default_rng(4)
+        shared = rng.normal(size=64)
+        data = {
+            "en": rng.normal(size=(120, 64)).tolist(),
+            "te": [(shared * 10 + rng.normal(size=64)).tolist() for _ in range(120)],   # collapsed
+            "ta": [[1.0] * 64],                                                         # too few entries
+        }
+
+        async def fake_fetch(_url, _collection, language, _limit):
+            return data[language]
+
+        probe.fetch_vectors = fake_fetch
+        out = tmp_path / "probe.json"
+        args = SimpleNamespace(languages=["en", "te", "ta"], per_language=120, pairs=3000, seed=0,
+                               qdrant_url="http://q", output=out)
+        assert asyncio.run(probe.main_async(args)) == 0
+        text = capsys.readouterr().out
+        te_line = next(line for line in text.splitlines() if line.startswith("te"))
+        assert "COLLAPSE RISK" in te_line
+        assert next(line for line in text.splitlines() if line.startswith("en")).rstrip().endswith("ok")
+        assert "not enough entries" in text
+        saved = json.loads(out.read_text())
+        assert saved["ta"] is None and saved["te"]["share_ge_90"] > 0.5

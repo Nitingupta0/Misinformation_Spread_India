@@ -64,6 +64,10 @@ Prefer a non-reasoning model. **Reasoning models** (for example `openai/gpt-oss-
 
 **Prove Groq works, and what happens at the rate limit.** `python scripts/check_groq.py` sends one request with exactly the app's settings and reports the HTTP status, latency, `finish_reason`, token usage, the parsed verdict and your remaining rate-limit headroom (never the key); on failure it names the fix. Seeding the demo asks the LLM about many claims at once, which a free or low tier key answers with HTTP 429. The app now **pauses** LLM calls for `Retry-After` seconds after a 429 (one warning, not one per call; callers use the fallback meanwhile), and `GROQ_MAX_RPM` spaces calls out so the limit is not reached at all. A successful LLM answer is not logged by the scorer, so use `check_groq.py` rather than the server log to confirm it works.
 
+**Is high similarity trustworthy in your language?** `python scripts/probe_similarity.py` reads the vectors already stored in Qdrant (no model needed), samples random pairs of *different* entries per language and reports how similar they look (mean, p95, p99, and the share of pairs at or above 0.80 / 0.90 / 0.95). If unrelated Telugu or Tamil entries often score above 0.90, the embedding cannot tell short texts in that language apart and a 0.95 match there proves nothing; the tool flags such languages (`COLLAPSE RISK`) or ones noticeably above English (`inflated`). Entries are all fact-checks, so the numbers are an upper bound on "unrelated". Use them to decide whether low-resource languages need their own similarity floor.
+
+**Is the LLM actually deciding?** A successful Groq answer is logged as `Groq arbitrated: verdict=... confidence=... model=...` at INFO level; failures and pauses are logged as warnings. Absence of the INFO line during a check means the verdict came from the fallback.
+
 **Choose the no-LLM fallback gate from data.** `RAG_FALLBACK_MIN_SIM` (default 0.40 = unchanged behaviour) makes the no-LLM fallback ignore matches below that similarity instead of copying their verdict. Measure instead of guessing:
 
 ```bash

@@ -55,6 +55,16 @@ Merged `main` into `Nitin` (main kept as the base; its Docker, CI gates, lint co
 - Validation: `pytest tests/` -> 508 passed; `ruff check .` (main's config) clean; bandit, compileall, frontend contract job and Node tests pass.
 
 ---
+## Local final report on the Groq/gate fixes (2026-12-03)
+
+- **Verified locally (commit 9365f80):** `check_groq.py` -> Groq answered FAKE (0.9) in 0.67 s with `openai/gpt-oss-120b`, `max_tokens=1000`, `reasoning_effort=low`, `finish_reason=stop`; plan limits 1,000 requests and 8,000 tokens per minute (the token limit is what demo seeding trips). With the pause logic, seeding produced 2 "rate limited" warnings (2 s, 4 s) instead of 26 HTTP 429 lines. `RAG_FALLBACK_MIN_SIM=0.65` set in the git-ignored `.env`; the three test claims keep their labels (REAL 0.4, FAKE 0.7, REAL 0.4); doctor 9 ok / 1 warning (port 8000 held by another project's container) / 0 failed; full suite 778 passed; temporary clones deleted.
+- **Persistent errors (wrong at every gate):** two real Tamil/Telugu demo stories are called FAKE by close matches (similarity 0.946 and 0.969) to unrelated Telugu fact-checks (Factly, live feed) whose stored verdicts look correct. Reading was done from titles/URL slugs by someone who cannot fully read Telugu, so it is a hypothesis: the embedding scores short low-resource-language text as near-identical.
+- **Still unproven:** that Groq decided any of the three claim verdicts inside the app (no success log existed). Added an INFO line `Groq arbitrated: ...`.
+- **Added:** `scripts/probe_similarity.py` (read-only, stored vectors only): similarity distribution of random pairs of different entries per language, flags `COLLAPSE RISK` / `inflated`. 6 new tests.
+- **Open:** run the probe; if low-resource languages are inflated, propose a per-language similarity floor (a scoring change, to agree with Arpan); set `GROQ_MAX_RPM` from tokens per call (8,000 / total tokens in `check_groq.py`'s `usage`); the default `demo-key-2026` must be replaced before any real deployment.
+
+---
+
 ## Local verification of the Groq/gate fixes (2026-12-03)
 
 - **Local run (commit 3092159):** the 16 regression tests pass (they no longer depend on the local KB or `.env`). Live server: electoral bonds REAL 0.40, RBI FAKE 0.70, ISRO REAL 0.40; no "no content"/"parse" warnings, but 26 HTTP 429 during demo seeding (a burst of LLM calls) and no log line proving Groq answered, so "Groq decides these verdicts" is unproven.

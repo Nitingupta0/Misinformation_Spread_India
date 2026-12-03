@@ -249,6 +249,8 @@ class RAGScorer:
             confidence = float(parsed["confidence"])
             if verdict not in ("FAKE", "REAL", "UNVERIFIED"):
                 return None
+            # The only log line that proves the LLM actually decided something (failures are logged above).
+            logger.info("Groq arbitrated: verdict=%s confidence=%.2f model=%s", verdict, confidence, GROQ_MODEL)
             return verdict, max(0.0, min(confidence, 1.0))
         except Exception as exc:
             logger.warning("Could not parse Groq response (%s); falling back", exc)
