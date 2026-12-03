@@ -73,6 +73,26 @@ def recommend(rows: list[dict], max_false_alarm: float = 0.05) -> dict:
             "note": f"Highest catch rate with false alarms <= {max_false_alarm:.0%}."}
 
 
+def persistent_errors(titled: list[tuple[str, str, list]], thresholds=THRESHOLDS) -> list[dict]:
+    """Stories the fallback gets wrong at EVERY gate: ``(label, title, matches)`` in, details out.
+
+    A real story called FAKE (or a fake called REAL) no matter how high the gate is decided by a close
+    match, so the gate cannot fix it: the cause is the KB entry itself (a wrong stored verdict, or a
+    genuinely related fact-check). These rows say which entry to look at."""
+    wrong_label = {"real": "FAKE", "fake": "REAL"}
+    out = []
+    for label, title, matches in titled:
+        decisions = [decide(matches, llm_available=False, fallback_min_sim=g) for g in thresholds]
+        if all(d.verdict == wrong_label[label] for d in decisions):
+            top = decisions[-1].top
+            out.append({
+                "label": label, "title": title, "rag_verdict": decisions[-1].verdict,
+                "decided_by": {"title": top.title, "verdict": top.verdict, "similarity": round(top.similarity, 3),
+                               "source": top.source, "origin": top.dataset or "live feed", "url": top.url},
+            })
+    return out
+
+
 def load_labelled_stories() -> list[tuple[str, str, str]]:
     """(label, title, content) from run.py's DEMO_STORIES (labelled ones) plus the regression-test claims."""
     spec = importlib.util.spec_from_file_location("netsentry_run", Path(__file__).resolve().parents[1] / "run.py")
@@ -84,7 +104,7 @@ def load_labelled_stories() -> list[tuple[str, str, str]]:
     return stories
 
 
-async def collect(stories, qdrant_url: str | None) -> list[tuple[str, list]]:
+async def collect(stories, qdrant_url: str | None) -> list[tuple[str, str, list]]:
     from sentence_transformers import SentenceTransformer
 
     from config.settings import EMBEDDING_MODEL, QDRANT_URL
@@ -96,7 +116,7 @@ async def collect(stories, qdrant_url: str | None) -> list[tuple[str, list]]:
     labelled = []
     for label, title, content in stories:
         vector = model.encode([build_rag_text(title, content)], show_progress_bar=False)[0].tolist()
-        labelled.append((label, await kb.search(vector, top_k=5)))
+        labelled.append((label, title, await kb.search(vector, top_k=5)))
     await kb.close()
     return labelled
 
@@ -121,13 +141,21 @@ def main() -> None:
     stories = load_labelled_stories()
     print(f"{len(stories)} labelled stories ({sum(1 for s in stories if s[0] == 'real')} real, "
           f"{sum(1 for s in stories if s[0] == 'fake')} fake); querying the knowledge base...")
-    labelled = asyncio.run(collect(stories, args.qdrant_url))
-    rows = sweep(labelled)
+    titled = asyncio.run(collect(stories, args.qdrant_url))
+    rows = sweep([(label, matches) for label, _title, matches in titled])
     pick = recommend(rows, args.max_false_alarm)
     print_table(rows, pick)
+    stuck = persistent_errors(titled)
+    if stuck:
+        print(f"\n{len(stuck)} stories are wrong at EVERY gate (a close KB entry decides them; the gate cannot fix this):")
+        for e in stuck:
+            d = e["decided_by"]
+            print(f"  [{e['label']}] {e['title'][:70]}\n      -> {e['rag_verdict']} because of [{d['verdict']}] \"{d['title'][:70]}\" "
+                  f"(sim {d['similarity']}, {d['source']}, {d['origin']})\n      {d['url']}")
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps({"rows": rows, "recommendation": pick}, indent=2), encoding="utf-8")
+        args.output.write_text(json.dumps({"rows": rows, "recommendation": pick, "persistent_errors": stuck}, indent=2),
+                               encoding="utf-8")
         print(f"wrote {args.output}")
 
 

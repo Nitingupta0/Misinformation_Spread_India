@@ -55,6 +55,15 @@ Merged `main` into `Nitin` (main kept as the base; its Docker, CI gates, lint co
 - Validation: `pytest tests/` -> 508 passed; `ruff check .` (main's config) clean; bandit, compileall, frontend contract job and Node tests pass.
 
 ---
+## Local verification of the Groq/gate fixes (2026-12-03)
+
+- **Local run (commit 3092159):** the 16 regression tests pass (they no longer depend on the local KB or `.env`). Live server: electoral bonds REAL 0.40, RBI FAKE 0.70, ISRO REAL 0.40; no "no content"/"parse" warnings, but 26 HTTP 429 during demo seeding (a burst of LLM calls) and no log line proving Groq answered, so "Groq decides these verdicts" is unproven.
+- **Sweep (41 labelled stories, LLM off):** at the current gate (0.40) all 16 real stories are called FAKE by the fallback (23/25 fakes caught); gate 0.65: 6/16 real flagged, 22/25 caught, 1 fake without signal; 0.70: 4/16, 18/25, 5 without signal; 0.80+: 2/16 and 5/25 or fewer. The tool's own pick (0.92) is an artifact (no gate meets the 5 % budget) and is not recommended. 2 fakes are called REAL at every gate up to 0.70 and 2 reals are flagged even at 0.92: wrong/related KB entries, not gate problems.
+- **Added:** `rag/groq_throttle.py` (pause after a 429 honouring `Retry-After`, shared by scorer and ingester; optional `GROQ_MAX_RPM`), `scripts/check_groq.py` (one-request proof with the app's exact settings), and the sweep now lists stories wrong at every gate with the deciding KB entry. 13 new tests.
+- **Open:** choose and set `RAG_FALLBACK_MIN_SIM` locally (recommended 0.65, `.env`); inspect the persistent-error entries; decide with Arpan whether to change the repo default.
+
+---
+
 ## Post-import verdict changes: findings and fixes (2026-12-03)
 
 - **Local evidence (real Qdrant + model):** for the four claims checked (electoral bonds, RBI, ISRO, Chennai floods) no imported point appears in the top 8 matches and the RAG verdict is identical with and without them; the top match is a live-feed "misleading" entry at similarity 0.56-0.63 each time. So the import did **not** cause the 2 `test_negation_regression.py` failures; the no-LLM fallback acting on the existing KB did. Not yet confirmed by a no-import baseline run of the tests.

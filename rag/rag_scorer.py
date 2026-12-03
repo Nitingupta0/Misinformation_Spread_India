@@ -39,6 +39,7 @@ from config.settings import (
 from nlp.language_detector import annotate_language
 from rag.embedder import embed_claim
 from rag.groq_options import request_options
+from rag.groq_throttle import parse_retry_after, throttle
 from rag.knowledge_base import KBMatch, KnowledgeBase
 
 logger = logging.getLogger(__name__)
@@ -176,6 +177,11 @@ class RAGScorer:
             logger.debug("GROQ_API_KEY unset; skipping LLM step")
             return None
 
+        paused = throttle.pause_remaining()
+        if paused > 0:
+            logger.debug("Groq paused for %.0fs after a rate limit; using the similarity fallback", paused)
+            return None
+
         context_block = "\n\n".join(
             f"[{m.source}] ({m.verdict}, sim={m.similarity:.2f}): {m.title}\n{m.content[:300]}"
             for m in context
@@ -199,11 +205,20 @@ class RAGScorer:
             "Content-Type": "application/json",
         }
 
+        await throttle.wait_turn()
         try:
             async with aiohttp.ClientSession() as session, session.post(
                 GROQ_API_URL, json=payload, headers=headers,
                 timeout=aiohttp.ClientTimeout(total=20),
             ) as resp:
+                if resp.status == 429:
+                    pause = throttle.note_rate_limited(parse_retry_after(getattr(resp, "headers", None)))
+                    logger.warning(
+                        "Groq rate limited (HTTP 429); pausing LLM calls for %.0fs and using the similarity "
+                        "fallback meanwhile. Set GROQ_MAX_RPM to your plan's requests-per-minute to avoid this.",
+                        pause,
+                    )
+                    return None
                 if resp.status != 200:
                     logger.warning("Groq HTTP %d; falling back to similarity", resp.status)
                     return None

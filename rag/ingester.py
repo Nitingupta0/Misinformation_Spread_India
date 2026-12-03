@@ -29,6 +29,7 @@ import feedparser
 
 from config.settings import GROQ_API_KEY, GROQ_MODEL
 from rag.groq_options import request_options
+from rag.groq_throttle import parse_retry_after, throttle
 
 # Heavy ML/vector-store deps stay out of module scope: this module also holds pure
 # helpers (verdict/topic extraction) that must import without a torch install, so
@@ -155,7 +156,7 @@ def extract_verdict(title: str, summary: str) -> str:
 
 
 async def _ask_groq_verdict(title: str, summary: str) -> str | None:
-    if not GROQ_API_KEY:
+    if not GROQ_API_KEY or throttle.pause_remaining() > 0:
         return None
     prompt = (
         "Classify the fact-check verdict for this Indian news item. "
@@ -172,6 +173,7 @@ async def _ask_groq_verdict(title: str, summary: str) -> str | None:
         "Authorization": f"Bearer {GROQ_API_KEY}",
         "Content-Type": "application/json",
     }
+    await throttle.wait_turn()
     try:
         async with aiohttp.ClientSession() as session, session.post(
             GROQ_API_URL,
@@ -179,6 +181,9 @@ async def _ask_groq_verdict(title: str, summary: str) -> str | None:
             headers=headers,
             timeout=aiohttp.ClientTimeout(total=20),
         ) as response:
+            if response.status == 429:
+                throttle.note_rate_limited(parse_retry_after(getattr(response, "headers", None)))
+                return None
             if response.status != 200:
                 return None
             data = await response.json()

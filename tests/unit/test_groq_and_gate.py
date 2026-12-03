@@ -14,6 +14,7 @@ import pytest
 
 from rag import diagnostics as diag
 from rag import groq_options as go
+from rag.groq_throttle import GroqThrottle, parse_retry_after, throttle
 from rag.knowledge_base import KBMatch
 from rag.rag_scorer import RAGScorer
 
@@ -60,8 +61,8 @@ class TestRequestOptions:
 
 # ------------------------------------------------------------------------ fake aiohttp
 class FakeResponse:
-    def __init__(self, status, body):
-        self.status, self._body = status, body
+    def __init__(self, status, body, headers=None):
+        self.status, self._body, self.headers = status, body, headers or {}
 
     async def json(self):
         return self._body
@@ -76,6 +77,7 @@ class FakeResponse:
 class FakeSession:
     sent: list = []
     reply: tuple = (200, {})
+    headers: dict = {}
 
     def __init__(self, *_a, **_k):
         pass
@@ -88,7 +90,7 @@ class FakeSession:
 
     def post(self, url, json=None, headers=None, timeout=None):
         FakeSession.sent.append(json)
-        return FakeResponse(*FakeSession.reply)
+        return FakeResponse(*FakeSession.reply, headers=FakeSession.headers)
 
 
 def groq_reply(content, finish="stop"):
@@ -98,6 +100,9 @@ def groq_reply(content, finish="stop"):
 @pytest.fixture
 def groq(monkeypatch):
     FakeSession.sent = []
+    FakeSession.headers = {}
+    throttle.reset()
+    monkeypatch.delenv("GROQ_MAX_RPM", raising=False)
     monkeypatch.setattr("rag.rag_scorer.aiohttp.ClientSession", FakeSession)
     monkeypatch.setattr("rag.rag_scorer.GROQ_API_KEY", "test-key")
     monkeypatch.setattr("rag.rag_scorer.GROQ_MODEL", "llama-3.3-70b-versatile")
@@ -246,6 +251,19 @@ class TestSweep:
         pick = sweep.recommend(sweep.sweep(always_wrong, thresholds=(0.5, 0.9)), max_false_alarm=0.0)
         assert not pick["met_budget"] and "No gate" in pick["note"]
 
+    def test_persistent_errors_name_the_kb_entry_the_gate_cannot_fix(self):
+        sweep = _sweep_module()
+        titled = [
+            ("real", "A real story", [match(0.97, "fake")]),            # near-duplicate of a debunk: wrong at every gate
+            ("real", "Fixed by the gate", [match(0.55, "fake")]),
+            ("fake", "A fake story", [match(0.95, "real")]),            # a KB entry stored with the wrong verdict
+            ("fake", "Caught", [match(0.95, "fake")]),
+        ]
+        stuck = sweep.persistent_errors(titled, thresholds=(0.4, 0.7, 0.9))
+        assert [(e["label"], e["title"], e["rag_verdict"]) for e in stuck] == [
+            ("real", "A real story", "FAKE"), ("fake", "A fake story", "REAL")]
+        assert stuck[0]["decided_by"]["similarity"] == 0.97 and stuck[0]["decided_by"]["origin"] == "live feed"
+
     def test_labelled_stories_come_from_the_demo_set_plus_regression_claims(self):
         sweep = _sweep_module()
         stories = sweep.load_labelled_stories()
@@ -253,3 +271,146 @@ class TestSweep:
         assert labels == {"fake", "real"}
         assert any(title == "Supreme Court upholds electoral bonds judgment" for _, title, _ in stories)
         assert sum(1 for label, _, _ in stories if label == "fake") >= 20
+
+
+# ------------------------------------------------------------------------ rate limiting
+class FakeClock:
+    def __init__(self):
+        self.now = 100.0
+
+    def __call__(self):
+        return self.now
+
+
+class TestThrottle:
+    def test_retry_after_parsing(self):
+        assert parse_retry_after({"Retry-After": "7"}) == 7.0
+        assert parse_retry_after({"retry-after": "2.5"}) == 2.5
+        assert parse_retry_after({"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}) is None
+        assert parse_retry_after({}) is None and parse_retry_after(None) is None
+
+    def test_pause_uses_retry_after_clamped_and_expires(self):
+        clock = FakeClock()
+        t = GroqThrottle(clock)
+        assert t.pause_remaining() == 0
+        assert t.note_rate_limited(30) == 30 and t.pause_remaining() == 30
+        clock.now += 31
+        assert t.pause_remaining() == 0
+        assert t.note_rate_limited(None) == 10                      # default when the header is absent
+        t.note_rate_limited(0.01)
+        assert t.pause_remaining() == 10                            # a shorter request never shortens an existing pause
+        t.reset()
+        assert t.note_rate_limited(0.01) == 1.0 and t.note_rate_limited(9999) == 120.0   # clamped to 1..120 s
+
+    def test_rpm_spacing(self):
+        clock, slept = FakeClock(), []
+
+        async def fake_sleep(seconds):
+            slept.append(round(seconds, 3))
+            clock.now += seconds
+
+        t = GroqThrottle(clock)
+        import rag.groq_throttle as mod
+
+        original = mod.asyncio.sleep
+        mod.asyncio.sleep = fake_sleep
+        try:
+            async def burst():
+                for _ in range(3):
+                    await t.wait_turn({"GROQ_MAX_RPM": "30"})      # one call every 2 s
+
+            asyncio.run(burst())
+            assert slept == [2.0, 2.0]                              # first call immediate, then spaced
+            slept.clear()
+            asyncio.run(t.wait_turn({"GROQ_MAX_RPM": "0"}))         # off
+            assert slept == []
+        finally:
+            mod.asyncio.sleep = original
+
+
+class TestRateLimitHandling:
+    def test_429_pauses_the_llm_and_later_calls_skip_the_request(self, groq, caplog):
+        groq.reply = (429, {"error": {"message": "rate limit"}})
+        groq.headers = {"Retry-After": "20"}
+        with caplog.at_level(logging.WARNING, logger="rag.rag_scorer"):
+            assert ask() is None
+        assert "rate limited" in caplog.text and "GROQ_MAX_RPM" in caplog.text
+        assert 0 < throttle.pause_remaining() <= 20
+        before = len(groq.sent)
+        groq.reply = groq_reply('{"verdict": "REAL", "confidence": 0.9}')
+        assert ask() is None and len(groq.sent) == before            # paused: no request is made at all
+
+    def test_after_the_pause_calls_resume(self, groq):
+        throttle.note_rate_limited(5)
+        throttle._paused_until = 0.0                                 # pause elapsed
+        groq.reply = groq_reply('{"verdict": "REAL", "confidence": 0.9}')
+        assert ask() == ("REAL", 0.9)
+
+    def test_one_burst_logs_one_warning_not_dozens(self, groq, caplog):
+        groq.reply = (429, {})
+        with caplog.at_level(logging.WARNING, logger="rag.rag_scorer"):
+            for _ in range(10):
+                ask()
+        assert len([r for r in caplog.records if "rate limited" in r.message]) == 1
+        assert len(groq.sent) == 1                                    # nine calls never reached the network
+
+    def test_ingester_respects_the_shared_pause(self, monkeypatch):
+        from rag import ingester
+
+        FakeSession.sent = []
+        monkeypatch.setattr("rag.ingester.aiohttp.ClientSession", FakeSession)
+        monkeypatch.setattr("rag.ingester.GROQ_API_KEY", "k")
+        throttle.reset()
+        FakeSession.reply, FakeSession.headers = (429, {}), {"Retry-After": "15"}
+        assert asyncio.run(ingester._ask_groq_verdict("t", "s")) is None
+        n = len(FakeSession.sent)
+        assert asyncio.run(ingester._ask_groq_verdict("t", "s")) is None and len(FakeSession.sent) == n
+        throttle.reset()
+
+
+# --------------------------------------------------------------------------- check_groq
+def _check_module():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        spec = importlib.util.spec_from_file_location("check_groq_cli", ROOT / "scripts" / "check_groq.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        sys.path.remove(str(ROOT / "scripts"))
+
+
+class TestCheckGroq:
+    def run(self, reply, headers=None):
+        mod = _check_module()
+        FakeSession.reply, FakeSession.headers, FakeSession.sent = reply, headers or {}, []
+        report = asyncio.run(mod.check(FakeSession(), "secret-key", "openai/gpt-oss-120b", "http://x", {"max_tokens": 1000}))
+        return mod, report
+
+    def test_success(self):
+        mod, report = self.run(groq_reply('{"verdict":"REAL","confidence":0.9}'), {"x-ratelimit-remaining-requests": "29", "Other": "x"})
+        assert report["ok"] and report["verdict"] == "REAL"
+        assert report["rate_limits"] == {"x-ratelimit-remaining-requests": "29"}      # only the rate-limit headers are surfaced
+        assert "secret-key" not in str(report) and mod.explain(report)[0].startswith("OK")
+
+    def test_the_reasoning_model_failure_is_named(self):
+        mod, report = self.run(groq_reply("", finish="length"))
+        assert not report["ok"] and report["stage"] == "empty" and report["finish_reason"] == "length"
+        assert "GROQ_MAX_TOKENS" in "\n".join(mod.explain(report))
+
+    @pytest.mark.parametrize("status,hint", [(404, "model name"), (401, "key"), (429, "GROQ_MAX_RPM")])
+    def test_http_failures_get_a_specific_fix(self, status, hint):
+        mod, report = self.run((status, {"error": "x"}))
+        assert not report["ok"] and report["stage"] == "http"
+        assert hint in "\n".join(mod.explain(report))
+
+    def test_bad_json_and_network_errors(self):
+        mod, report = self.run(groq_reply("no json here"))
+        assert report["stage"] == "parse"
+
+        class Boom:
+            def post(self, *_a, **_k):
+                raise OSError("connection refused")
+
+        net = asyncio.run(mod.check(Boom(), "k", "m", "u", {}))
+        assert net["stage"] == "network" and "connection refused" in net["error"]
