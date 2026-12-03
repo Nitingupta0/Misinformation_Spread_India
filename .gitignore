@@ -58,6 +58,7 @@ models/trained/*
 !models/trained/virality_logistic.joblib
 data/external/
 dist/
+!models/trained/content_classifier.joblib
 
 # Logs and temporary files
 logs/

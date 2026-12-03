@@ -29,12 +29,12 @@
 
 ## 1. Executive Summary & Goal
 
-**NetSentry** is a capstone prototype: a FastAPI claim-checking API and vanilla HTML/JS surfaces alongside a PHEME research pipeline for temporal risk and coordination experiments. At the 2026-10-15 audit, the suite passed 384 tests and the CI-scoped coverage was 64.26% (current suite: **473 passed**, **63%** coverage); those checks establish code-path stability, not factual accuracy or production readiness.
+**NetSentry** is a capstone prototype: a FastAPI claim-checking API and vanilla HTML/JS surfaces alongside a PHEME research pipeline for temporal risk and coordination experiments. At the 2026-10-15 audit, the suite passed 384 tests and the CI-scoped coverage was 64.26% (current tracked suite: **501 passed** including 9 ingestion-demo acceptance tests; the 169 uncommitted e2e tier tests are excluded and 41 are known failing); those checks establish code-path stability, not factual accuracy or production readiness.
 
 Current gaps to keep visible:
 
 - Live `tgnn_score`/`virality_score` remain **heuristic**, not trained-TGN outputs.
-- The English content classifier is trained and works on this machine, but its data/model are Git-ignored and the Docker build excludes the model artifact.
+- The English content classifier is trained; the `content_classifier.joblib` artifact is now tracked (2026-12-03), while its training data remains external. The Docker build still needs the artifact copied explicitly if container parity is required.
 - RAG verdict extraction still uses rules; the Compose demo sets `RAG_ENABLED=true` and the knowledge base is populated (≈22,962 vectors, verified 2026-10-16).
 - Coordination clustering has code, but known-campaign validation and several planned research evaluations are incomplete.
 

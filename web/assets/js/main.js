@@ -195,8 +195,414 @@
     void loadExecutionLog();
     void loadViralityBenchmark();
     initViralityDemo();
+    initIngestDemo();
   }
 
+  // -------------------------------------------------------------------------
+  // Live ingestion timeline demo (deterministic replay over the real pipeline)
+  // -------------------------------------------------------------------------
+  function initIngestDemo() {
+    const scenarioSelect = $("#ingest-scenario");
+    const loadBtn = $("#ingest-load-btn");
+    const stepBtn = $("#ingest-step-btn");
+    const playBtn = $("#ingest-play-btn");
+    const resetBtn = $("#ingest-reset-btn");
+    const status = $("#ingest-status");
+    const timeline = $("#ingest-timeline");
+    const graph = $("#ingest-graph");
+    const featureRows = $("#ingest-feature-rows");
+    const formula = $("#ingest-formula");
+    const matchLine = $("#ingest-match");
+    const pipelineRail = $("#ingest-pipeline");
+    const chart = $("#ingest-chart");
+    const actorsPanel = $("#ingest-actors");
+    const actorBadge = $("#ingest-actor-badge");
+    const itemsPanel = $("#ingest-items");
+    const itemCount = $("#ingest-item-count");
+    const kpi = {
+      steps: $("#kpi-steps"),
+      sources: $("#kpi-sources"),
+      nodes: $("#kpi-nodes"),
+      cascade: $("#kpi-cascade"),
+      cib: $("#kpi-cib"),
+      verdict: $("#kpi-verdict")
+    };
+    if (!scenarioSelect || !loadBtn) return;
+
+    const BASE_FORMULA = [
+      "tgnn = 0.35*rate + 0.40*cascade + 0.25*depth",
+      "virality = 0.45*rate + 0.35*cascade + 0.20*depth"
+    ].join("\n");
+    const STAGE_ORDER = ["INGEST", "LANGUAGE", "EMBED", "CLUSTER", "SCORERS", "FUSION", "OVERRIDES", "VERDICT"];
+
+    let scenarios = null;
+    let stepIndex = 0;
+    let playing = false;
+    let busy = false;
+    let history = [];
+
+    const setStatus = (text) => { if (status) status.textContent = text; };
+
+    const resetPanels = () => {
+      history = [];
+      if (timeline) timeline.innerHTML = '<p class="font-label-mono text-label-mono text-on-surface-variant uppercase">NO_INGESTED_STEPS_YET</p>';
+      if (graph) graph.innerHTML = '<span class="font-label-mono text-label-mono text-on-surface-variant uppercase">GRAPH_WAITING_FOR_FIRST_INGEST</span>';
+      if (featureRows) featureRows.textContent = "WAITING";
+      if (formula) formula.textContent = BASE_FORMULA;
+      if (matchLine) matchLine.textContent = "MINILM MATCH: —";
+      if (pipelineRail) pipelineRail.innerHTML = '<div class="bg-background p-3 font-label-mono text-label-mono text-on-surface-variant uppercase">WAITING_FOR_INGEST</div>';
+      if (chart) chart.innerHTML = '<p class="font-label-mono text-label-mono text-on-surface-variant uppercase">NO_STEPS_YET</p>';
+      if (actorsPanel) actorsPanel.textContent = "NO_CIB_CLUSTER";
+      if (actorBadge) actorBadge.textContent = "NO SIGNAL";
+      if (itemsPanel) itemsPanel.textContent = "WAITING";
+      if (itemCount) itemCount.textContent = "0";
+      if (kpi.steps) kpi.steps.textContent = "0";
+      if (kpi.sources) kpi.sources.textContent = "0";
+      if (kpi.nodes) kpi.nodes.textContent = "0";
+      if (kpi.cascade) kpi.cascade.textContent = "0";
+      if (kpi.cib) kpi.cib.textContent = "OFF";
+      if (kpi.verdict) {
+        kpi.verdict.textContent = "—";
+        kpi.verdict.dataset.verdict = "UNVERIFIED";
+      }
+    };
+
+    async function ensureScenario() {
+      if (!scenarios) {
+        const data = await request("/v1/ingest/scenario");
+        scenarios = data.scenarios || {};
+      }
+      return scenarios[scenarioSelect.value] || [];
+    }
+
+    async function runStep() {
+      // Serialise ingests: a concurrent step can miss the previous step's
+      // freshly-written cluster centroid and create a spurious new cluster.
+      if (busy) return true;
+      busy = true;
+      try {
+        const events = await ensureScenario();
+        if (stepIndex >= events.length) {
+          setStatus("SCENARIO COMPLETE // PRESS RESET TO REPLAY");
+          return false;
+        }
+        const payload = events[stepIndex];
+        const displayStep = stepIndex + 1;
+        setStatus(`INGESTING STEP ${displayStep}/${events.length}…`);
+        const result = await request("/v1/ingest", { method: "POST", body: JSON.stringify(payload) });
+        // Advance only after success, so a failed request retries the same event.
+        stepIndex += 1;
+        renderIngestStep(result);
+        return true;
+      } finally {
+        busy = false;
+      }
+    }
+
+    loadBtn.addEventListener("click", async () => {
+      if (busy || playing) return;
+      try {
+        setStatus("LOADING SCENARIO…");
+        scenarios = null;
+        const data = await request("/v1/ingest/scenario");
+        scenarios = data.scenarios || {};
+        await request("/v1/ingest/reset", { method: "POST" });
+        stepIndex = 0;
+        resetPanels();
+        const total = (scenarios[scenarioSelect.value] || []).length;
+        setStatus(`SCENARIO ${scenarioSelect.value.toUpperCase()} // ${total} STEPS // CLUSTERS NOT RESET (RESTART FOR PRISTINE)`);
+      } catch (error) {
+        setStatus(`ERROR: ${error.message}`);
+      }
+    });
+
+    stepBtn.addEventListener("click", async () => {
+      if (playing) return;
+      try {
+        await runStep();
+      } catch (error) {
+        setStatus(`ERROR: ${error.message}`);
+      }
+    });
+
+    playBtn.addEventListener("click", async () => {
+      if (busy && !playing) return;
+      if (playing) {
+        playing = false;
+        playBtn.textContent = "AUTO-PLAY";
+        return;
+      }
+      playing = true;
+      playBtn.textContent = "STOP";
+      try {
+        while (playing) {
+          const more = await runStep();
+          if (!more) break;
+          await new Promise((resolve) => setTimeout(resolve, 2400));
+        }
+      } catch (error) {
+        setStatus(`ERROR: ${error.message}`);
+      } finally {
+        playing = false;
+        playBtn.textContent = "AUTO-PLAY";
+      }
+    });
+
+    resetBtn.addEventListener("click", async () => {
+      if (busy) {
+        playing = false;
+        setStatus("STOPPING… PRESS RESET AGAIN");
+        return;
+      }
+      try {
+        playing = false;
+        await request("/v1/ingest/reset", { method: "POST" });
+        stepIndex = 0;
+        resetPanels();
+        setStatus("TIMELINE CLEARED // IN-PROCESS CLUSTERS UNCHANGED");
+      } catch (error) {
+        setStatus(`ERROR: ${error.message}`);
+      }
+    });
+
+    function renderIngestStep(result) {
+      const event = result.event || {};
+      const verdict = result.verdict || {};
+      const graphData = result.graph || {};
+      history.push({
+        step: event.step,
+        final_score: event.final_score,
+        tgnn_score: event.tgnn_score,
+        virality_score: event.virality_score
+      });
+      if (timeline) {
+        const empty = timeline.querySelector("p");
+        if (empty) timeline.innerHTML = "";
+        const gates = (event.gates || [])
+          .map((gate) => `<span class="border border-secondary-container text-secondary-container px-1">${escapeHtml(gate)}</span>`)
+          .join(" ");
+        const row = document.createElement("article");
+        row.className = "border-b-[1.5px] border-primary pb-2 flex flex-col gap-1 font-label-mono text-label-mono";
+        row.innerHTML = `
+          <div class="flex justify-between gap-2">
+            <span>STEP ${escapeHtml(event.step)} // ${escapeHtml(event.source_name)} (T${escapeHtml(event.source_tier)})</span>
+            <span data-verdict="${verdictClass(verdict.label)}">${escapeHtml(verdict.label)}</span>
+          </div>
+          <div class="text-on-surface-variant">conf ${Math.round(Number(verdict.confidence || 0) * 100)}% // final ${fmtNum(event.final_score, 3)} // src ${fmtNum(event.source_score, 3)} // cross ${fmtNum(event.cross_source_score, 3)}</div>
+          <div class="text-on-surface-variant">tgnn ${fmtNum(event.tgnn_score, 3)} // virality ${fmtNum(event.virality_score, 3)} // nodes ${escapeHtml(event.node_count)} edges ${escapeHtml(event.edge_count)} // actors ${escapeHtml(event.actor_cluster_size || 0)}</div>
+          <div class="flex flex-wrap gap-1">${gates || '<span class="text-on-surface-variant uppercase">no gate fired</span>'}</div>
+        `;
+        timeline.appendChild(row);
+        timeline.scrollTop = timeline.scrollHeight;
+      }
+      if (matchLine) {
+        const joined = event.matched_existing_cluster ? "JOINED EXISTING CLUSTER" : "NEW CLUSTER";
+        matchLine.textContent = `MINILM MATCH: cosine ${fmtNum(event.match_similarity, 3)} // ${joined} // cluster ${event.cluster_id || "—"}`;
+      }
+      renderPipeline(result.stages || event.stages || []);
+      renderIngestGraph(graphData);
+      renderIngestFeatures(graphData);
+      renderChart(history);
+      updateKpis(result, history.length);
+      renderActors(result.actors);
+      renderItems(result.items);
+      setStatus(`STEP ${event.step} DONE // ${verdict.label} (${Math.round(Number(verdict.confidence || 0) * 100)}%)`);
+    }
+
+    function renderPipeline(stages) {
+      if (!pipelineRail) return;
+      const list = STAGE_ORDER.map((id) => (stages || []).find((stage) => stage.id === id)).filter(Boolean);
+      if (!list.length) {
+        pipelineRail.innerHTML = '<div class="bg-background p-3 font-label-mono text-label-mono text-on-surface-variant uppercase">WAITING_FOR_INGEST</div>';
+        return;
+      }
+      pipelineRail.innerHTML = list.map((stage, index) => `
+        <div class="bg-background p-3 flex flex-col gap-1 border-l-[3px] ${stage.status === "fired" ? "border-secondary-container" : "border-bg-sage"}">
+          <div class="flex justify-between gap-2">
+            <span class="text-primary font-bold">${String(index + 1).padStart(2, "0")} ${escapeHtml(stage.label)}</span>
+            <span class="${stage.status === "fired" ? "text-secondary-container" : "text-primary"} uppercase">${escapeHtml(stage.status)}</span>
+          </div>
+          <div class="text-on-surface-variant break-words">${escapeHtml(stage.detail)}</div>
+        </div>`).join("");
+    }
+
+    function updateKpis(result, stepCount) {
+      const items = result.items || [];
+      const graphData = result.graph || {};
+      const features = graphData.features || {};
+      const actors = result.actors || {};
+      const verdict = result.verdict || {};
+      const uniqueSources = new Set(items.map((item) => item.source_key));
+      if (kpi.steps) kpi.steps.textContent = String(stepCount);
+      if (kpi.sources) kpi.sources.textContent = String(uniqueSources.size || (verdict.sources || []).length);
+      if (kpi.nodes) kpi.nodes.textContent = fmtNum(features.node_count, 0);
+      if (kpi.cascade) kpi.cascade.textContent = fmtNum(features.cascade_size, 0);
+      if (kpi.cib) kpi.cib.textContent = actors.cib_detected ? "ON" : "OFF";
+      if (kpi.verdict) {
+        kpi.verdict.textContent = verdict.label || "—";
+        kpi.verdict.dataset.verdict = verdictClass(verdict.label);
+      }
+    }
+
+    function renderChart(points) {
+      if (!chart) return;
+      if (!points.length) {
+        chart.innerHTML = '<p class="font-label-mono text-label-mono text-on-surface-variant uppercase">NO_STEPS_YET</p>';
+        return;
+      }
+      const width = 340;
+      const height = 140;
+      const pad = 24;
+      const x = (index) => (points.length === 1
+        ? pad + (width - 2 * pad) / 2
+        : pad + index * (width - 2 * pad) / (points.length - 1));
+      const y = (value) => height - pad - Math.max(0, Math.min(1, Number(value) || 0)) * (height - 2 * pad);
+      const series = [
+        { key: "final_score", color: "#1f2937", label: "FINAL" },
+        { key: "tgnn_score", color: "#7c8f6b", label: "HEURISTIC" },
+        { key: "virality_score", color: "#b08d57", label: "VIRALITY" }
+      ];
+      const lines = series.map((entry) => {
+        const pointsAttr = points.map((point, index) => `${x(index)},${y(point[entry.key])}`).join(" ");
+        return `<polyline fill="none" stroke="${entry.color}" stroke-width="2" points="${pointsAttr}" />`;
+      }).join("");
+      const dots = series.map((entry) => points.map((point, index) => (
+        `<circle cx="${x(index)}" cy="${y(point[entry.key])}" r="2.5" fill="${entry.color}" />`
+      )).join("")).join("");
+      const legend = series.map((entry) => (
+        `<span class="flex items-center gap-1"><span style="display:inline-block;width:10px;height:2px;background:${entry.color}"></span>${entry.label}</span>`
+      )).join("");
+      chart.innerHTML = `<svg viewBox="0 0 ${width} ${height}" class="w-full h-auto" role="img" aria-label="Score evolution across ${points.length} steps">
+        <line x1="${pad}" y1="${height - pad}" x2="${width - pad}" y2="${height - pad}" stroke="#9ca3af" stroke-width="1" />
+        <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${height - pad}" stroke="#9ca3af" stroke-width="1" />
+        <text x="4" y="${pad + 4}" font-size="8" fill="#6b7280">1.0</text>
+        <text x="4" y="${height - pad}" font-size="8" fill="#6b7280">0.0</text>
+        ${lines}${dots}
+      </svg>
+      <div class="flex gap-4 pt-1 font-label-mono text-label-mono text-on-surface-variant uppercase">${legend}</div>`;
+    }
+
+    function renderIngestGraph(graphData) {
+      if (!graph) return;
+      const tweets = (graphData.nodes || []).filter((node) => node.type === "tweet");
+      const replyEdges = (graphData.edges || []).filter((edge) => edge.edge_type === "reply");
+      if (!tweets.length) {
+        graph.innerHTML = '<span class="font-label-mono text-label-mono text-on-surface-variant uppercase">NO_GRAPH_FOR_THIS_STEP</span>';
+        return;
+      }
+      const children = new Map();
+      replyEdges.forEach((edge) => {
+        if (!children.has(edge.src)) children.set(edge.src, []);
+        children.get(edge.src).push(edge.dst);
+      });
+      const source = tweets.find((node) => node.kind === "source") || tweets[0];
+      const depth = new Map([[source.node_id, 0]]);
+      const queue = [source.node_id];
+      while (queue.length) {
+        const current = queue.shift();
+        (children.get(current) || []).forEach((child) => {
+          if (!depth.has(child)) {
+            depth.set(child, (depth.get(current) || 0) + 1);
+            queue.push(child);
+          }
+        });
+      }
+      const groups = new Map();
+      tweets.forEach((node) => {
+        const nodeDepth = depth.get(node.node_id) ?? 1;
+        if (!groups.has(nodeDepth)) groups.set(nodeDepth, []);
+        groups.get(nodeDepth).push(node);
+      });
+      const width = 360;
+      const height = 320;
+      const cx = width / 2;
+      const cy = height / 2;
+      const positions = new Map([[source.node_id, { x: cx, y: cy }]]);
+      const rings = [];
+      groups.forEach((nodes, nodeDepth) => {
+        if (nodeDepth === 0) return;
+        const radius = Math.min(38 + nodeDepth * 44, 145);
+        rings.push(`<circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="#9ca3af" stroke-dasharray="2 4" stroke-width="0.8" /><text x="${cx + radius + 3}" y="${cy - 4}" font-size="7" fill="#6b7280">D${nodeDepth}</text>`);
+        nodes.forEach((node, index) => {
+          const angle = (2 * Math.PI * index / nodes.length) - Math.PI / 2 + nodeDepth * 0.35;
+          positions.set(node.node_id, { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) });
+        });
+      });
+      const lines = replyEdges.map((edge) => {
+        const from = positions.get(edge.src);
+        const to = positions.get(edge.dst);
+        if (!from || !to) return "";
+        return `<line x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}" stroke="#6b7280" stroke-width="1" opacity="0.45" />`;
+      }).join("");
+      const dense = tweets.length > 40;
+      const circles = tweets.map((node) => {
+        const point = positions.get(node.node_id);
+        if (!point) return "";
+        const nodeDepth = depth.get(node.node_id) ?? 1;
+        const isSource = node.node_id === source.node_id;
+        const radius = isSource ? 8 : (dense ? 3 : (nodeDepth === 1 ? 5 : 4));
+        const fill = isSource ? "#1f2937" : (nodeDepth === 1 ? "#c7d2c0" : "#d9c8a8");
+        return `<circle cx="${point.x}" cy="${point.y}" r="${radius}" fill="${fill}" stroke="#1f2937" stroke-width="1"><title>${escapeHtml(node.text || node.node_id)} (depth ${nodeDepth})</title></circle>`;
+      }).join("");
+      graph.innerHTML = `<svg viewBox="0 0 ${width} ${height}" class="w-full h-auto" role="img" aria-label="Radial temporal cascade graph with ${tweets.length} tweets">${rings}${lines}${circles}</svg>`;
+    }
+
+    function renderIngestFeatures(graphData) {
+      const features = graphData.features || {};
+      const normalized = graphData.normalized || {};
+      const scores = graphData.scores || {};
+      if (featureRows) {
+        const keys = ["node_count", "user_count", "tweet_count", "edge_authored", "edge_reply", "edge_reply_user", "edge_mention", "cascade_size", "depth", "span_seconds"];
+        featureRows.innerHTML = keys.map((key) => `
+          <div class="flex justify-between gap-2 border-b border-primary/30 py-1">
+            <span>${escapeHtml(key)}</span>
+            <span class="text-primary">${fmtNum(features[key], key === "span_seconds" ? 1 : 0)}</span>
+          </div>`).join("");
+      }
+      if (formula) {
+        formula.textContent = [
+          `rate=${fmtNum(normalized.rate, 3)} cascade=${fmtNum(normalized.cascade, 3)} depth=${fmtNum(normalized.depth, 3)}`,
+          "tgnn = 0.35*rate + 0.40*cascade + 0.25*depth",
+          `     = 0.35*${fmtNum(normalized.rate, 3)} + 0.40*${fmtNum(normalized.cascade, 3)} + 0.25*${fmtNum(normalized.depth, 3)} = ${fmtNum(scores.tgnn_score, 3)}`,
+          "virality = 0.45*rate + 0.35*cascade + 0.20*depth",
+          `         = 0.45*${fmtNum(normalized.rate, 3)} + 0.35*${fmtNum(normalized.cascade, 3)} + 0.20*${fmtNum(normalized.depth, 3)} = ${fmtNum(scores.virality_score, 3)}`
+        ].join("\n");
+      }
+    }
+
+    function renderActors(actors) {
+      const top = actors && actors.top;
+      if (actorBadge) actorBadge.textContent = actors && actors.cib_detected ? "CIB DETECTED" : "NO SIGNAL";
+      if (!actorsPanel) return;
+      if (!top) {
+        actorsPanel.textContent = "NO_CIB_CLUSTER";
+        return;
+      }
+      const members = (top.members || []).slice(0, 8)
+        .map((member) => `<span class="border border-primary px-1">${escapeHtml(member)}</span>`)
+        .join(" ");
+      actorsPanel.innerHTML = `<div class="flex flex-col gap-2">
+        <div class="flex justify-between"><span>${escapeHtml(top.cluster_id)}</span><span>${escapeHtml(top.size)} MEMBERS</span></div>
+        <div>avg_similarity ${fmtNum(top.avg_similarity, 3)} // suspicion ${fmtNum(top.suspicion_score, 3)} // edges ${escapeHtml(top.edge_count)}</div>
+        <div class="flex flex-wrap gap-1">${members}</div>
+      </div>`;
+    }
+
+    function renderItems(items) {
+      const rows = (items || []).slice().sort((left, right) => String(left.published_at).localeCompare(String(right.published_at)));
+      if (itemCount) itemCount.textContent = String(rows.length);
+      if (!itemsPanel) return;
+      if (!rows.length) {
+        itemsPanel.textContent = "WAITING";
+        return;
+      }
+      itemsPanel.innerHTML = rows.map((item) => `
+        <div class="grid grid-cols-[1fr_auto] gap-2 border-b border-primary/30 py-1">
+          <span class="text-primary">${escapeHtml(item.source_name)} <span class="text-on-surface-variant">T${escapeHtml(item.source_tier)}</span></span>
+          <span>${escapeHtml(String(item.label || "—").toUpperCase())} · c${fmtNum(item.source_credibility, 2)} · x${escapeHtml(item.spread_count)}</span>
+        </div>`).join("");
+    }
+  }
   async function loadViralityBenchmark() {
     const container = $("#virality-benchmark-rows");
     if (!container) return;

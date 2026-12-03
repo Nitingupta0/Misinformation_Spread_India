@@ -6,11 +6,11 @@ A unified early-warning system for misinformation cascades, combining temporal g
 
 The codebase is fully unified. The legacy research pipeline (`src/netsentry`) has been merged into the production platform and deleted. All code now lives in the project root.
 
-- **Test suite:** 492 passed, 0 failed (11 non-failing external-service/deprecation warnings only) after the 2026-11-30 consistency-fix round, which added 11 real-embedding regression tests to the 481-test post-truncation baseline.
+- **Test suite:** 501 passed, 0 failed locally — the 492-test core tracked suite plus 9 ingestion-demo acceptance tests (2026-12-03) — with 11 non-failing external-service/deprecation warnings. The tracked baseline follows the 2026-11-30 consistency-fix round, which added 11 real-embedding regression tests to the 481-test post-truncation baseline. The 169 uncommitted `tests/e2e/test_tier1..4` tests are excluded from this figure and CI (128 pass / 41 fail against current code; see `docs/progress.md`).
 - **Verdict reliability:** a query-time contradiction guard blocks a negated trusted story from inheriting its seed verdict. The 2026-11-30 reliability pass found and fixed a real defect: the 200-char `title` slice manufactured a standalone "no" negation cue from the word "nominal", forcing a true ISRO story to FAKE. With the correct oracle (the exact user submission), post-fix only 2/136 seeded wording variants (1.47%) flip; see `docs/consistency-baseline.md`, `docs/grade-recovery-plan.md`, `docs/grade-risk-matrix.md`, and `.court/grade-recovery-case.md`. A follow-up consistency-fix round hardened matching (NFKC/casefold/punctuation normalisation, lexical-coverage fallback, negation-clusters de-contamination, polarity-aware debunk guard, coverage-guarded label propagation, trusted-cluster preference, and an UNVERIFIED no-evidence gate). A clean-seeded 9-base × 7-variant live `/v1/check` matrix then scored **63/63 (100%)**, up from 39/63 (61.9%) before the fixes. The Phase 6 trained-layer candidate FAILED its adoption gate and was NOT wired into the product.
-- **Runtime & CI:** API server, canonical vanilla frontend assets, and research modules validate locally; the Docker daemon is reachable and the Compose configuration validates. GitHub Actions runs six gated jobs on every push — ruff lint, `compileall` syntax, bandit security, a frontend DOM/asset/a11y contract job, the full suite on Python 3.11 and 3.12 behind a 60% coverage gate, and a Docker build + Compose validation (`.github/workflows/ci.yml`)
+- **Runtime & CI:** API server, canonical vanilla frontend assets, and research modules validate locally; the Docker daemon is reachable and the Compose configuration validates. GitHub Actions runs six gated jobs on every push to `main`/`arpan` and PRs to `main` — ruff lint, `compileall` syntax, bandit security, a frontend DOM/asset/a11y contract job, the full suite on Python 3.11 and 3.12 behind a 60% coverage gate, and a Docker build + Compose validation (`.github/workflows/ci.yml`)
 - **API fields:** `tgnn_score`, `virality_score`, `cib_detected` are populated in live responses
-- **Deep analysis:** see `docs/report_deepseek.md` for a full component-by-component review and recommended next steps
+- **Deep analysis:** see `docs/report_deepseek.md` for a full component-by-component review, and `docs/ground-reality-2026-12-03.md` for the evidence-backed scope audit (what is done vs left)
 
 ## What This System Does
 
@@ -22,6 +22,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 
 ### Production Platform
 - FastAPI backend with `/v1/check` (live claim verification), `/v1/stories/top`, `/v1/stats`, `/v1/stats/analytics` (live aggregates over scored stories), `/v1/coordination/*` (account-event ingestion and coordination clusters), and a `/v1/virality` research surface (spread forecasting with a committed LOEO benchmark endpoint)
+- Demo live-ingestion surface (`POST /v1/ingest`, `/v1/ingest/timeline`, `/v1/ingest/graph`, `/v1/ingest/state`, `/v1/ingest/scenario`, `/v1/ingest/replay`) behind the `/evaluator` drip-feed presenter: master-key gated, feeds the same `process_item` pipeline, exposes an 8-stage execution trace and coordination clusters, and labels its deterministic graph heuristic honestly
 - Vanilla HTML/JS frontend (`/` landing page, `/evaluator` debug view, `/monitoring` dashboard, `/soon` placeholder for unwired buttons) served directly by the API
 - Multilingual claim ingestion and content scoring (English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, code-mixed)
 - RAG-backed retrieval using 22,978 fact-check vectors (verified 2026-10-17) from Indian fact-checkers
@@ -35,7 +36,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 ├── README.MD              ← this file
 ├── GUIDE.md               ← architecture & design guide
 ├── Dockerfile             ← API container image
-├── docker-compose.yml     ← api + qdrant + postgres + redis stack
+├── docker-compose.yml     ← app + ingester + qdrant + postgres + redis stack
 ├── pyproject.toml
 ├── requirements.txt
 ├── run.py                 ← main entry point (FastAPI + optional pipeline)
@@ -60,7 +61,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 ├── rag/                   ← RAG scorer, knowledge base, ingester, general_ingester, backfill
 ├── scripts/               ← CLI entry points (cache, training, coordination) + qa/ probes
 ├── sources/               ← data source monitors (Twitter, Telegram, RSS)
-├── tests/                 ← full pytest suite (492 tests)
+├── tests/                 ← full pytest suite (501 tests incl. ingestion demo)
 │   ├── blackbox/          ← API boundary tests
 │   ├── integration/       ← orchestration + batch tests
 │   ├── ml/                ← ML module tests
@@ -97,7 +98,7 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-`requirements.txt` already pulls in the CPU build of `torch` (`>=2.3`) and `torch-geometric` (`>=2.5.0`), which is all the temporal-GNN research path needs — no separate PyG install step. CI pins the CPU wheel explicitly (`--index-url https://download.pytorch.org/whl/cpu torch==2.5.1`); switch to a CUDA build only if you intend to train on a GPU. `torch-scatter`/`torch-sparse` are not used anywhere in the project.
+`requirements.txt` floats `torch>=2.3` and `torch-geometric>=2.5.0`; the Dockerfile and CI pin the CPU wheel explicitly (`torch==2.5.1` from the CPU index). On Linux, a bare `pip install -r requirements.txt` can pull the CUDA build. These are all the temporal-GNN research path needs — no separate PyG install step. CI pins the CPU wheel explicitly (`--index-url https://download.pytorch.org/whl/cpu torch==2.5.1`); switch to a CUDA build only if you intend to train on a GPU. `torch-scatter`/`torch-sparse` are not used anywhere in the project.
 
 ## Data
 
@@ -120,11 +121,15 @@ Default cache output: `data/processed/pheme_cache.pkl`
 
 ## Common Commands
 
-Run the test suite:
+Run the tracked test suite (excludes the uncommitted e2e tier suites):
 
 ```powershell
-python -m pytest tests/ -q
+python -m pytest tests/ --ignore=tests/e2e -q
+python -m pytest tests/e2e/test_ingestion_demo.py -q
 ```
+
+`pytest tests/ -q` additionally collects the 169 uncommitted `tests/e2e/test_tier1..4` tests,
+which currently have 41 known failures against the shipped code and are not part of CI.
 
 Start the API server with demo data:
 
@@ -135,8 +140,44 @@ python run.py --seed-demo
 The vanilla frontend is served at `http://localhost:8000/`.
 - `/` - Landing page
 - `/monitoring` - System dashboard
-- `/evaluator` - Debug view
+- `/evaluator` - Debug view (includes the live-ingestion timeline demo)
 OpenAPI docs are available at `/docs`.
+
+### Live-ingestion demo (evaluator)
+
+The `/evaluator` page has a **Drip-Feed Ingestion** presenter that replays a
+shipped scenario one item at a time. Each step shows a KPI strip, an 8-stage
+pipeline trace (item → language → MiniLM match → cluster → 4 scorers → fusion →
+overrides/gates → verdict), the verdict timeline, a score-evolution chart, the
+radial cascade graph by depth, graph features, coordination/CIB clusters, the
+cluster-items table, and the live score arithmetic:
+
+```text
+tgnn     = 0.35*rate + 0.40*cascade + 0.25*depth
+virality = 0.45*rate + 0.35*cascade + 0.20*depth
+```
+
+These are the shipped deterministic graph heuristics, **not** the research TGN.
+The same scenario can be driven over HTTP (master key required):
+
+```powershell
+$h = @{"X-API-Key" = "demo-key-2026"}
+Invoke-RestMethod -Uri http://localhost:8000/v1/ingest/scenario -Headers $h
+Invoke-RestMethod -Uri http://localhost:8000/v1/ingest/replay -Headers $h -Method Post `
+  -ContentType "application/json" -Body '{"name":"rumor_arc"}'
+Invoke-RestMethod -Uri http://localhost:8000/v1/ingest/timeline -Headers $h
+Invoke-RestMethod -Uri http://localhost:8000/v1/ingest/graph -Headers $h
+```
+
+Scenarios: `rumor_arc` (7 steps: tier-3 claim → four amplification steps →
+two tier-0 debunks) and `bill_arc` (20 steps: social amplification → regional
+outlet → a single trusted report withheld by the source gate → a second trusted
+outlet resolves it → four more outlets → three fact-checker confirmations →
+two negations flipped by the contradiction guard → five-step recovery). Cluster state is in-process, so the demo
+survives restarts by **deterministic replay** of the same scenario; restart the
+server before replaying if you want the graph to regrow from zero.
+`GET /v1/ingest/sources` lists valid `source_key` values, and
+`GET /v1/ingest/state` returns the current cluster's items, actors and graph.
 
 Run baseline training:
 
@@ -206,6 +247,7 @@ Labels reflect *where text was published*, not independently verified truth. The
 Documented design decisions and current gaps (full analysis in `docs/report_deepseek.md`):
 
 - **Live temporal scores are heuristic** — the `tgnn_score`/`virality_score` fields come from deterministic graph features (`ml/temporal/inference.py`), not the trained TGN. The research TGN/baseline training paths exist but are not wired into live scoring. The dashboard therefore labels this signal "Temporal Risk" (B-1b honesty decision) rather than "TGNN Score".
+- **Ingestion demo is a replay surface** — `/v1/ingest` is a master-key-gated evaluator tool, not a public ingestion API. Cluster state lives in process memory; a restart is recovered by deterministic replay of a shipped scenario, not by rehydrating clusters from Postgres. Simulated amplifiers (`spread_count`) exist to make the graph and coordination layers visible.
 - **Content classifier** — English-trained logistic regression on `paraphrase-multilingual-MiniLM-L12-v2` embeddings (`GonzaloA/fake_news`, ~40K rows) wired into `ContentScorer` between the Tier-0 fallback and the caps/exclamation heuristic. Non-English support comes from the multilingual embedder's cross-lingual transfer; the caps/exclamation heuristic remains only as a last resort when the artifact is absent.
 - **RAG verdicts** are extracted with keyword heuristics at ingest time; a more accurate extractor is a planned improvement.
 - **Data-source blind spots** — WhatsApp has no public API, Twitter/X API is paid, and Telegram is blocked in India (monitors are built but not live).

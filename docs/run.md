@@ -76,8 +76,10 @@ When you execute `python run.py --seed-demo`, the following happens:
 3. **Demo Seeding**: The `--seed-demo` flag injects 50 predefined stories (English, Hindi, Tamil, Bengali, Telugu, Marathi, Gujarati, Punjabi) into the data store and passes them through the `process_item` pipeline.
 4. **Endpoints**:
    - `/v1/health`: Unauthenticated health check.
-   - `/v1/check`: Live claim verification endpoint.
-   - `/v1/stories/top`: Retrieves the most recent scored stories.
+   - `/v1/check`: Live claim verification endpoint (key required).
+   - `/v1/stories/top`: Retrieves the most recent scored stories (key required).
+   - `/v1/stats`, `/v1/virality`, `/v1/virality/benchmark`: platform stats and virality research (key required).
+   - `/v1/ingest/*`: master-keyed demo live-ingestion surface (`/v1/ingest`, `/timeline`, `/graph`, `/state`, `/scenario`, `/replay`, `/reset`, `/sources`).
 
 ### The Frontend (`web/`)
 1. **Pure Client Architecture**: The static pages contain no business logic and call the same `/v1/*` endpoints as any external client.

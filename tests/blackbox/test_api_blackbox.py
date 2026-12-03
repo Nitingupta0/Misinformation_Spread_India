@@ -1,6 +1,6 @@
 """
 Extended blackbox tests — API boundary behavior without internal knowledge.
-Tests auth enforcement, error format, rate limiting, and CORS.
+Tests auth enforcement, error format, and CORS.
 """
 
 from fastapi.testclient import TestClient
@@ -16,8 +16,8 @@ class TestAuthEnforcement:
         response = client.post("/v1/check", json={"text": "test claim"})
         assert response.status_code in (401, 403)
 
-    def test_stories_recent_requires_auth(self):
-        response = client.get("/v1/stories/recent")
+    def test_stories_top_requires_auth(self):
+        response = client.get("/v1/stories/top")
         assert response.status_code in (401, 403)
 
     def test_stats_requires_auth(self):
