@@ -42,6 +42,32 @@ Needs a running Qdrant (`docker compose up qdrant`) and the MiniLM model (~120 M
 * **Source tiers.** Organisations already in the source registry (BOOM, Factly, Vishvas News, Newschecker, FactCrescendo) keep their registry credibility/tier. Other IFCN fact-checkers in FakeCovid get tier 1, credibility 0.8; mainstream outlets' fact-check sections in the Hindi dataset get tier 2, credibility 0.6.
 * **More matches also means more chances for wrong matches.** After a large import, re-run the consistency and negation checks on a machine with the model (`tests/test_consistency_regression.py`, `tests/test_negation_regression.py`, `scripts/eval_consistency.py`) before relying on it. This importer was verified with fakes and dry runs; it has **not** been run against a live Qdrant with the real model in the build environment.
 
+## If verdicts change after an import
+
+More knowledge-base points means more chances that a claim has *some* related match. Whether that changes a verdict depends on how the scorer treats related-but-different matches, which you can see directly:
+
+```bash
+python scripts/explain_match.py "Supreme Court upholds electoral bonds judgment"
+```
+
+It is **read-only** and prints the nearest KB entries (similarity, verdict, whether each is live-ingested or imported), the scoring band, and the RAG verdict **with** and **without** imported points, so you can see which entry caused a change without deleting anything.
+
+**Why verdicts can move (how the scorer works).** Similarity 0.40-0.92 is the "ambiguous band". There the scorer asks the Groq LLM to arbitrate. If Groq is not configured or fails (for example a 404 for an unknown model name), it falls back to `0.5 + (verdict_score - 0.5) x similarity`. For any similarity above 0.25 that expression lands outside the "unverified" range, so **in the whole ambiguous band the fallback just copies the top match's verdict**. Fact-check corpora are almost entirely debunks, so a credible claim that is merely *related* to a debunk (similarity >= 0.40) is pulled toward FAKE/UNVERIFIED. This is a property of the scorer, not of the imported data; a larger KB just exposes it more often. Two things reduce it: keep the LLM arbitration working, and (a scoring change that should be agreed with the team) require a higher similarity before the no-LLM fallback may act.
+
+**Check the Groq setup.** A 404 from Groq means the model name is not available to your key. List the valid ids and set `GROQ_MODEL` in `.env` accordingly:
+
+```bash
+curl -s https://api.groq.com/openai/v1/models -H "Authorization: Bearer $GROQ_API_KEY"
+```
+
+**Undo the import (reversible).** Only points written by this importer carry the `dataset` field, so they can be removed without touching live-ingested points, and re-imported any time:
+
+```bash
+python scripts/ingest_datasets.py --remove-imported --dry-run     # count what would be removed
+python scripts/ingest_datasets.py --remove-imported               # remove it
+python scripts/ingest_datasets.py                                 # put it back
+```
+
 ## Licences and attribution
 
 * FakeCovid: Shahi, G. K. and Nandini, D. *FakeCovid — A Multilingual Cross-domain Fact Check News Dataset for COVID-19.* ICWSM Workshop on Cyber Social Threats, 2020. CC0-1.0.

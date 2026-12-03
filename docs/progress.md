@@ -55,6 +55,15 @@ Merged `main` into `Nitin` (main kept as the base; its Docker, CI gates, lint co
 - Validation: `pytest tests/` -> 508 passed; `ruff check .` (main's config) clean; bandit, compileall, frontend contract job and Node tests pass.
 
 ---
+## Post-import verdict changes: diagnosis tooling (2026-12-03)
+
+- **Reported (local run, real Qdrant + model):** import wrote all 4,936 points (68,488 -> 73,424). `tests/test_negation_regression.py` then failed 2 of its tests (`test_negated_true_story_is_fake_not_inherited_real`, `test_truncated_word_does_not_create_false_negation`): the credible seed story ("Supreme Court upholds electoral bonds judgment", The Hindu) came back UNVERIFIED instead of REAL, before any negation logic runs. The same run showed Groq answering 404.
+- **Mechanism (from the code, not yet confirmed on the live KB):** in the ambiguous band (similarity 0.40-0.92) without a working LLM the scorer's fallback `0.5 + (v - 0.5) x sim` exceeds the 0.6 FAKE threshold for any sim > 0.25, so it copies the top match's verdict; a KB that is almost all debunks pulls a credible-but-related claim toward FAKE. Not caused by the importer alone: the live KB already had 68k points and Groq was failing.
+- **Tools:** `scripts/explain_match.py` (read-only: nearest entries, band, verdict with vs without imported points), `scripts/ingest_datasets.py --remove-imported [--dry-run]` (deletes only points tagged `dataset`; reversible by re-import), `rag/diagnostics.py` (mirror of the scorer, test-checked against `RAGScorer`), `KBMatch.dataset`. Windows-safe cleanup of the temporary clones in `fetch_datasets.py`. 9 + 48 tests.
+- **Open:** run `explain_match.py` on the failing seed text to identify the pulling entry; fix the Groq model name; decide (with Arpan) whether the no-LLM fallback should require a higher similarity.
+
+---
+
 ## Data expansion: bulk fact-check import (2026-12-03)
 
 - **New:** `rag/dataset_import.py`, `scripts/ingest_datasets.py`, `fakecovid` in `scripts/fetch_datasets.py`, optional `dataset` provenance field on `FactCheckItem`/Qdrant payload, `docs/data-expansion.md`, `make data`. Imports **4,936 fact-checks** (FakeCovid, CC0: 1,482 India items; Hindi dataset, MIT: 3,503 distinct fact-check articles); 4,073 are in Indian languages, incl. 120 Telugu, 66 Malayalam, 52 Marathi, 51 Tamil, 44 Bengali. Reuses the production ingester path, idempotent ids.

@@ -39,6 +39,11 @@ from config.sources import SOURCE_REGISTRY
 from nlp.language_detector import detect_language, get_coverage
 from rag.ingester import FactCheckItem, extract_topic_tags
 
+# Values written to the payload's ``dataset`` field: how imported points are told apart (and removed).
+FAKECOVID_TAG = "fakecovid (CC0-1.0)"
+HINDI_TAG = "hindi-fake-news (MIT)"
+IMPORT_DATASETS = (FAKECOVID_TAG, HINDI_TAG)
+
 CONTENT_LIMIT = 1500
 TITLE_LIMIT = 300
 
@@ -230,7 +235,7 @@ def load_fakecovid(path: Path | str, *, scope: str = "india", stats: Optional[Im
                 tier=tier,
                 date=_iso_date(row.get("published_date") or ""),
                 topic_tags=extract_topic_tags(f"{claim} {headline}"),
-                dataset="fakecovid (CC0-1.0)",
+                dataset=FAKECOVID_TAG,
             )
 
 
@@ -281,7 +286,7 @@ def hindi_row_to_item(row: dict, stats: Optional[ImportStats] = None) -> Optiona
         tier=tier,
         date=_iso_date(str(row.get("dates") or "")[:19]),
         topic_tags=extract_topic_tags(f"{title} {summary[:200]}"),
-        dataset="hindi-fake-news (MIT)",
+        dataset=HINDI_TAG,
     )
 
 
@@ -353,6 +358,6 @@ async def upsert_in_batches(client, model, items: list[FactCheckItem], *, batch_
 
 
 __all__ = [
-    "ImportStats", "dedupe", "hindi_row_to_item", "load_fakecovid", "load_hindi", "map_verdict",
+    "FAKECOVID_TAG", "HINDI_TAG", "IMPORT_DATASETS", "ImportStats", "dedupe", "hindi_row_to_item", "load_fakecovid", "load_hindi", "map_verdict",
     "resolve_language", "source_profile", "summarize", "upsert_in_batches",
 ]

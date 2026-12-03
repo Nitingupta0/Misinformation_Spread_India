@@ -1,0 +1,69 @@
+"""
+Read-only explanation of how the knowledge base would score a claim.
+
+Mirrors the band logic in ``rag.rag_scorer.RAGScorer.score`` so a surprising verdict can be traced to
+the exact KB entries that caused it, and so the effect of bulk-imported data can be judged *without
+deleting anything* (``without_imported`` re-runs the same decision with imported points ignored).
+A test asserts this mirror agrees with the real scorer, so the two cannot drift apart silently.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from config.settings import RAG_HIGH_SIM, RAG_LOW_SIM
+from rag.knowledge_base import KBMatch
+from rag.rag_scorer import _verdict_to_fake_score
+
+
+@dataclass(frozen=True)
+class Decision:
+    band: str                      # "none" | "high" | "ambiguous" | "no-match"
+    verdict: str | None            # FAKE | REAL | UNVERIFIED | None (no RAG signal)
+    fake_score: float | None
+    top: KBMatch | None
+    note: str
+
+
+def decide(matches: list[KBMatch], *, llm_available: bool) -> Decision:
+    """What the RAG scorer concludes from ``matches`` (best match decides the band)."""
+    if not matches:
+        return Decision("no-match", None, None, None, "no KB matches: the heuristic takes over")
+    top = max(matches, key=lambda m: m.similarity)
+    if top.similarity < RAG_LOW_SIM:
+        return Decision("none", None, None, top, f"best similarity {top.similarity:.2f} < {RAG_LOW_SIM}: no RAG signal")
+
+    if top.similarity > RAG_HIGH_SIM:
+        score = _verdict_to_fake_score(top.verdict)
+        verdict = "FAKE" if score > 0.6 else ("REAL" if score < 0.4 else "UNVERIFIED")
+        return Decision("high", verdict, score, top, f"near-exact match (> {RAG_HIGH_SIM}): the matched verdict is used directly")
+
+    if llm_available:
+        return Decision("ambiguous", None, None, top,
+                        "ambiguous band: the LLM arbitrates between the top 3 matches (its answer is not reproduced here)")
+
+    score = _verdict_to_fake_score(top.verdict)
+    blended = 0.5 + (score - 0.5) * top.similarity
+    verdict = "FAKE" if blended > 0.6 else ("REAL" if blended < 0.4 else "UNVERIFIED")
+    return Decision(
+        "ambiguous", verdict, blended, top,
+        f"ambiguous band with no LLM: blends the top match's verdict ('{top.verdict}') toward uncertainty by similarity "
+        f"({blended:.2f})",
+    )
+
+
+def without_imported(matches: list[KBMatch]) -> list[KBMatch]:
+    """The same matches minus bulk-imported points (live-ingested items have no ``dataset``)."""
+    return [m for m in matches if not m.dataset]
+
+
+def explain(matches: list[KBMatch], *, llm_available: bool) -> dict:
+    """Decision with all points vs. with imported points ignored, plus whether they differ."""
+    with_all = decide(matches, llm_available=llm_available)
+    without = decide(without_imported(matches), llm_available=llm_available)
+    return {
+        "with_all_points": with_all,
+        "ignoring_imported": without,
+        "imported_changes_verdict": with_all.verdict != without.verdict,
+        "imported_in_matches": sum(1 for m in matches if m.dataset),
+    }

@@ -32,6 +32,7 @@ class KBMatch:
     language: str
     rag_language_coverage: str
     similarity: float       # cosine similarity to the query
+    dataset: str = ""       # provenance of bulk-imported points ("" for live-ingested items)
 
 
 class KnowledgeBase:
@@ -85,6 +86,7 @@ class KnowledgeBase:
                 language=payload.get("language", "en"),
                 rag_language_coverage=payload.get("rag_language_coverage", "none"),
                 similarity=float(hit.score),
+                dataset=payload.get("dataset", ""),
             ))
         return matches
 
