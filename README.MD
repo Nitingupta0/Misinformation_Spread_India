@@ -164,6 +164,10 @@ The monitoring page's **System Overview** tab shows live aggregates from `GET /v
 
 <img src="docs/assets/analytics.png" alt="Live analytics on the monitoring page" width="760">
 
+## Data Expansion
+
+`python scripts/fetch_datasets.py fakecovid hindi` then `python scripts/ingest_datasets.py` imports **4,936 published fact-checks** (4,073 in Indian languages: Hindi, Telugu, Malayalam, Marathi, Tamil, Bengali, Gujarati, Punjabi, Urdu) from two openly licensed corpora (CC0, MIT) into the Qdrant knowledge base, with provenance on every point. `--dry-run` shows exactly what would be stored without needing Qdrant or the model. What is imported, what is deliberately left out, and the caveats (COVID-era data; re-check consistency after a large import) are in [`docs/data-expansion.md`](docs/data-expansion.md).
+
 ## Verify Your Local Setup
 
 ```bash
@@ -192,7 +196,7 @@ Public fake-news corpora are usually built by scraping fact-check sites for "fak
 
 | Dataset | Random split (macro-F1) | Unseen sources (macro-F1) | AUROC (unseen) |
 |---|---|---|---|
-| Hindi (12.6 k headlines, 10 sites) | 0.964 | **0.887** | 0.970 |
+| Hindi (8.7 k distinct headlines, 10 sites) | 0.955 | **0.857** | 0.940 |
 | English IFND (56.7 k headlines, 29 sites) | 0.960 | **0.933** | 0.965 |
 
 Labels reflect *where text was published*, not independently verified truth. The production embedding classifier's committed 0.940 macro-F1 uses a random split; it has **not** yet been measured under held-out sources. Details, caveats and reproduction (`make benchmark`): [`docs/benchmark.md`](docs/benchmark.md).

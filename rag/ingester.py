@@ -115,6 +115,7 @@ class FactCheckItem:
     date: str               # ISO 8601
     topic_tags: list[str] = field(default_factory=list)
     ingested_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    dataset: str = ""       # provenance for bulk-imported items, e.g. "fakecovid (CC0-1.0)"; "" for live feeds
 
 
 _FAKE_SIGNAL_PATTERNS = (
@@ -318,25 +319,31 @@ async def upsert_items(
         logger.error("Embedding failed: %s", exc)
         return 0
 
+    def _payload(it: FactCheckItem) -> dict:
+        payload = {
+            "title": it.title,
+            "content": it.content,
+            "source": it.source_key,
+            "source_name": it.source_name,
+            "verdict": it.verdict,
+            "url": it.url,
+            "date": it.date,
+            "language": it.language,
+            "rag_language_coverage": it.rag_language_coverage,
+            "topic_tags": it.topic_tags,
+            "credibility": it.credibility,
+            "tier": it.tier,
+            "ingested_at": it.ingested_at,
+        }
+        if it.dataset:
+            payload["dataset"] = it.dataset
+        return payload
+
     points = [
         PointStruct(
             id=int(it.id, 16) % (2**63),   # Qdrant needs uint64
             vector=vec,
-            payload={
-                "title": it.title,
-                "content": it.content,
-                "source": it.source_key,
-                "source_name": it.source_name,
-                "verdict": it.verdict,
-                "url": it.url,
-                "date": it.date,
-                "language": it.language,
-                "rag_language_coverage": it.rag_language_coverage,
-                "topic_tags": it.topic_tags,
-                "credibility": it.credibility,
-                "tier": it.tier,
-                "ingested_at": it.ingested_at,
-            },
+            payload=_payload(it),
         )
         for it, vec in zip(items, vectors, strict=False)
     ]

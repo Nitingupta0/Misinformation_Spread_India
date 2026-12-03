@@ -55,6 +55,15 @@ Merged `main` into `Nitin` (main kept as the base; its Docker, CI gates, lint co
 - Validation: `pytest tests/` -> 508 passed; `ruff check .` (main's config) clean; bandit, compileall, frontend contract job and Node tests pass.
 
 ---
+## Data expansion: bulk fact-check import (2026-12-03)
+
+- **New:** `rag/dataset_import.py`, `scripts/ingest_datasets.py`, `fakecovid` in `scripts/fetch_datasets.py`, optional `dataset` provenance field on `FactCheckItem`/Qdrant payload, `docs/data-expansion.md`, `make data`. Imports **4,936 fact-checks** (FakeCovid, CC0: 1,482 India items; Hindi dataset, MIT: 3,503 distinct fact-check articles); 4,073 are in Indian languages, incl. 120 Telugu, 66 Malayalam, 52 Marathi, 51 Tamil, 44 Bengali. Reuses the production ingester path, idempotent ids.
+- **Deliberately not imported:** ordinary news (`authentic.xlsx`, IFND "TRUE") as verdict "real" (would let negated claims inherit labels); IFND "Fake" (licence unstated, ~20 % synthetic `augment` source).
+- **Correction:** the Hindi dataset repeats articles (15 Vishvas News pages x ~200), so the earlier benchmark was optimistic. Loader now de-duplicates by URL; Hindi random 0.964 -> 0.955, unseen sources 0.887 -> 0.857, worst held-out fold 59 % -> 40 %. `docs/benchmark.md`, README and walkthrough updated; IFND unchanged.
+- **Not verified here:** an actual import into Qdrant with the real MiniLM model (model download blocked in the build sandbox). Verified with fakes (48 tests) and dry runs on the real files.
+
+---
+
 ## Merge of `arpan` (PR #20) into `main` via `Nitin` (2026-12-03)
 
 Resolved the three conflicts on the `Nitin` branch (Arpan's commit `1edf4e7` is kept with its original author): `api/routes/stats.py` (union of imports; the new `/v1/stats/analytics` route now sits behind the same API-key + rate-limit gate Arpan added to `/v1/stats`; its tests now send a key and gained a 401 test), `docs/demo-script.md` (Arpan's evaluation script keeps the name; the presentation flow moved to `docs/viva-walkthrough.md`), and this file (both sets of entries kept). Validation here: 585 tests pass; the 15 real-embedding tests in `tests/test_consistency_regression.py` and `tests/test_negation_regression.py` could not run in the sandbox (model download blocked) and must be run where the MiniLM model is available.
