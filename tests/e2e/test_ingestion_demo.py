@@ -1,5 +1,9 @@
 """Acceptance tests for the live-ingestion demo surface (Phase B–D).
 
+The flow/progression assertions run against the deterministic SHA-256 embedder
+from ``tests/e2e/conftest.py``; real-MiniLM merge behaviour is covered by the
+manual live smoke in ``docs/ingestion-demo-plan.md``.
+
 These pin the contract that makes the evaluator demo honest and reproducible:
 
 * the ingest endpoint is master-key gated and rejects unknown sources / bad input
@@ -94,16 +98,40 @@ async def test_rumor_arc_grows_graph_then_debunks(e2e_client, auth_headers):
     # A lone tier-3 claim has no evidence: the shipped no-evidence gate applies.
     assert results[0]["verdict"]["label"] == "UNVERIFIED"
 
-    # The three amplification steps grow the real temporal graph.
+    # The amplification steps grow the real temporal graph.
     cascades = [r["graph"]["features"]["cascade_size"] for r in results[:3]]
     assert cascades == sorted(cascades)
     assert cascades[-1] > cascades[0]
     assert results[2]["graph"]["features"]["depth"] >= results[0]["graph"]["features"]["depth"]
     assert results[2]["verdict"]["tgnn_score"] is not None
 
-    # The tier-0 fact-check debunk forces the FAKE floor.
+    # Per-stage trace is present and ordered.
+    stage_ids = [stage["id"] for stage in results[0]["stages"]]
+    assert stage_ids == [
+        "INGEST", "LANGUAGE", "EMBED", "CLUSTER",
+        "SCORERS", "FUSION", "OVERRIDES", "VERDICT",
+    ]
+    assert results[0]["stages"][0]["detail"].startswith("Unverified Twitter")
+    assert "cosine" in results[0]["stages"][2]["detail"]
+    assert "0.35*" in results[0]["stages"][5]["detail"]
+
+    # Coordination appears once simulated amplifiers arrive.
+    assert results[1]["actors"]["cib_detected"] is True
+    assert results[1]["actors"]["top"]["size"] >= 2
+    assert results[1]["event"]["actor_cluster_size"] >= 2
+
+    # Cluster state endpoint exposes the item/source table for a chosen cluster.
+    rumor_cluster = results[2]["verdict"]["cluster_id"]
+    state = e2e_client.get(
+        f"/v1/ingest/state?cluster_id={rumor_cluster}", headers=auth_headers
+    ).json()
+    assert state["items"]
+    assert state["actors"]["cib_detected"] is True
+    assert state["graph"]["nodes"]
+
+    # The tier-0 fact-check debunk forces the FAKE floor (score 0.85).
     assert results[-1]["verdict"]["label"] == "FAKE"
-    assert results[-1]["verdict"]["confidence"] >= 0.6
+    assert results[-1]["verdict"]["score_breakdown"]["final_score"] >= 0.85
 
     timeline = e2e_client.get("/v1/ingest/timeline", headers=auth_headers).json()
     assert timeline["count"] == len(scenario)
@@ -112,9 +140,6 @@ async def test_rumor_arc_grows_graph_then_debunks(e2e_client, auth_headers):
 
     graph = e2e_client.get("/v1/ingest/graph", headers=auth_headers).json()
     assert graph["nodes"] and graph["edges"]
-    assert graph["scores"]["tgnn_score"] == pytest.approx(
-        graph["scores"]["tgnn_score"]
-    )
     assert "0.35*rate" in graph["formula"]["tgnn_score"]
 
 
@@ -144,24 +169,26 @@ async def test_bill_arc_negation_flips_to_fake(e2e_client, auth_headers):
         "scenarios"
     ]["bill_arc"]
 
-    first = _post(e2e_client, auth_headers, scenario[0])
-    assert first.status_code == 200
-    assert first.json()["verdict"]["label"] == "UNVERIFIED"
+    results = []
+    for event in scenario:
+        resp = _post(e2e_client, auth_headers, event)
+        assert resp.status_code == 200, resp.text
+        results.append(resp.json())
 
-    second = _post(e2e_client, auth_headers, scenario[1])
-    assert second.status_code == 200
-    second_verdict = second.json()["verdict"]
-    assert second_verdict["label"] == "REAL"
-    assert any(source["tier"] <= 1 for source in second_verdict["sources"])
-    # Two different editorial outlets covering one story are corroboration,
-    # not coordination: per-source hosts keep the CIB flag off.
-    assert second_verdict["cib_detected"] is False
+    # Single untrusted claim, then corroboration from three trusted outlets.
+    assert results[0]["verdict"]["label"] == "UNVERIFIED"
+    assert [r["verdict"]["label"] for r in results[1:4]] == ["REAL", "REAL", "REAL"]
+    for result in results[1:4]:
+        assert any(source["tier"] <= 1 for source in result["verdict"]["sources"])
+        # Different outlets covering one story are corroboration, not
+        # coordination: per-source hosts keep the CIB flag off.
+        assert result["verdict"]["cib_detected"] is False
 
-    negated = _post(e2e_client, auth_headers, scenario[2])
-    assert negated.status_code == 200
-    negated_verdict = negated.json()["verdict"]
-    assert negated_verdict["label"] == "FAKE"
-    assert "opposite of a verified true story" in negated_verdict["explanation"]
+    # The negation is contradicted by the trusted cluster and flips to FAKE.
+    negated = results[-1]
+    assert negated["verdict"]["label"] == "FAKE"
+    assert "opposite of a verified true story" in negated["verdict"]["explanation"]
+    assert "CONTRADICTION_GUARD" in negated["event"]["gates"]
 
 
 async def test_replay_endpoint_reproduces_timeline(e2e_client, auth_headers):
@@ -171,10 +198,9 @@ async def test_replay_endpoint_reproduces_timeline(e2e_client, auth_headers):
     assert resp.status_code == 200
     body = resp.json()
     assert body["scenario"] == "bill_arc"
-    assert len(body["steps"]) == 3
+    assert len(body["steps"]) == 5
     labels = [step["verdict"]["label"] for step in body["steps"]]
-    assert labels[0] == "UNVERIFIED"
-    assert labels[-1] == "FAKE"
+    assert labels == ["UNVERIFIED", "REAL", "REAL", "REAL", "FAKE"]
 
     timeline = e2e_client.get("/v1/ingest/timeline", headers=auth_headers).json()
-    assert timeline["count"] == 3
+    assert timeline["count"] == 5

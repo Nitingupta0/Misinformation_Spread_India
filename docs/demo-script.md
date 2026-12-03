@@ -50,21 +50,27 @@ reorder show the two residual cutoff cases; state them honestly.
 ## 3b. Live-ingestion drip feed (the core USP)
 Open `http://localhost:8000/evaluator` and scroll to **Drip-Feed Ingestion**.
 
-1. Pick `RUMOR_ARC // AMPLIFICATION → DEBUNK` and press **LOAD**, then **AUTO-PLAY**.
-   - Step 1: a tier-3 claim alone → **UNVERIFIED** (no-evidence gate).
-   - Step 2–3: WhatsApp / Facebook amplification → graph grows (nodes 2 → 20 → 52,
-     cascade 1 → 10 → 26), `tgnn` 0.352 → 0.432 → 0.464, `CIB_DETECTED` turns on.
-   - Step 4: AltNews (tier 0) debunk → **FAKE 0.70** (fake floor).
-2. Pick `BILL_ARC // UNVERIFIED → CORROBORATED → NEGATION`, LOAD, AUTO-PLAY.
-   - Step 1 → UNVERIFIED; Step 2: The Hindu joins the same cluster → **REAL 0.388**
-     (MiniLM cosine 0.925, cross-source corroboration, CIB stays off);
-     Step 3: negated claim → **FAKE 0.70** via the contradiction guard.
-3. Point at the right pane: the live arithmetic
+1. Pick `RUMOR_ARC // 7 STAGES` and press **LOAD**, then **AUTO-PLAY**.
+   - Steps 1–5: a tier-3 claim then WhatsApp / Facebook / Twitter / Facebook amplification
+     → **UNVERIFIED** throughout, graph grows NODES 2 → 16 → 38 → 79 → 136,
+     CASCADE 1 → 8 → 19 → 40 → 69, `tgnn` 0.352 → 0.428 → 0.451 → 0.492 → 0.550,
+     CIB OFF → ON, actor cluster grows to 28.
+   - Steps 6–7: AltNews and Newschecker (tier 0) → **FAKE 0.70**, cascade 70/71,
+     `TIER0_FLOOR` + `TIER0_VERDICT` gate chips.
+2. Pick `BILL_ARC // 5 STAGES`, LOAD, AUTO-PLAY.
+   - Step 1 → UNVERIFIED; Steps 2–4: The Hindu → PTI → PIB Fact Check join the same
+     cluster → **REAL** each time (MiniLM cosine 0.925, cross-source corroboration,
+     CIB stays off); Step 5: negated claim → **FAKE 0.70** via `CONTRADICTION_GUARD`.
+3. Walk the left rail: 8 pipeline stages light up per step (INGEST → LANGUAGE →
+   MINILM EMBED MATCH → CLUSTER STATE → 4 SCORERS → WEIGHTED FUSION →
+   OVERRIDES/GATES → VERDICT), with the gate chips and the score-evolution chart.
+4. Right pane: the live arithmetic
    `tgnn = 0.35*rate + 0.40*cascade + 0.25*depth` and
-   `virality = 0.45*rate + 0.35*cascade + 0.20*depth` comes from real graph features.
-   Say plainly: **this is the shipped deterministic heuristic, not the trained TGN**;
-   the only neural model at ingest is the frozen MiniLM encoder used for clustering.
-4. Restart the server and press LOAD + AUTO-PLAY again: identical progression
+   `virality = 0.45*rate + 0.35*cascade + 0.20*depth` comes from the real radial
+   cascade graph and feature table. Say plainly: **this is the shipped deterministic
+   heuristic, not the trained TGN**; the only neural model at ingest is the frozen
+   MiniLM encoder used for clustering.
+5. Restart the server and press LOAD + AUTO-PLAY again: identical progression
    (deterministic replay; clusters are in-process, not persisted).
 
 ## 4. Test evidence

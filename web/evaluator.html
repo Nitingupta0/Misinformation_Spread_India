@@ -269,8 +269,35 @@
                 <span class="font-label-mono text-label-mono text-primary">// LIVE_INGESTION_TIMELINE</span>
                 <span class="font-label-mono text-label-mono text-primary">DEMO // DETERMINISTIC_REPLAY</span>
             </div>
-            <div class="grid grid-cols-1 lg:grid-cols-2">
-                <!-- Left: controls + verdict timeline -->
+            <!-- KPI strip -->
+            <div class="grid grid-cols-2 md:grid-cols-6 border-b-[1.5px] border-primary">
+                <div class="p-4 border-r-[1.5px] border-primary">
+                    <div class="font-label-mono text-label-mono text-on-surface-variant uppercase">STEPS</div>
+                    <div id="kpi-steps" class="font-headline-lg-mobile text-headline-lg-mobile text-primary">0</div>
+                </div>
+                <div class="p-4 border-r-[1.5px] border-primary">
+                    <div class="font-label-mono text-label-mono text-on-surface-variant uppercase">SOURCES</div>
+                    <div id="kpi-sources" class="font-headline-lg-mobile text-headline-lg-mobile text-primary">0</div>
+                </div>
+                <div class="p-4 border-r-[1.5px] border-primary">
+                    <div class="font-label-mono text-label-mono text-on-surface-variant uppercase">GRAPH NODES</div>
+                    <div id="kpi-nodes" class="font-headline-lg-mobile text-headline-lg-mobile text-primary">0</div>
+                </div>
+                <div class="p-4 border-r-[1.5px] border-primary">
+                    <div class="font-label-mono text-label-mono text-on-surface-variant uppercase">CASCADE</div>
+                    <div id="kpi-cascade" class="font-headline-lg-mobile text-headline-lg-mobile text-primary">0</div>
+                </div>
+                <div class="p-4 border-r-[1.5px] border-primary">
+                    <div class="font-label-mono text-label-mono text-on-surface-variant uppercase">CIB</div>
+                    <div id="kpi-cib" class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface-variant">OFF</div>
+                </div>
+                <div class="p-4">
+                    <div class="font-label-mono text-label-mono text-on-surface-variant uppercase">VERDICT</div>
+                    <div id="kpi-verdict" data-verdict="UNVERIFIED" class="font-headline-lg-mobile text-headline-lg-mobile">—</div>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-[1.05fr_1fr]">
+                <!-- Left: controls + pipeline rail + timeline + chart -->
                 <div class="border-b-[1.5px] lg:border-b-0 lg:border-r-[1.5px] border-primary p-padding-section flex flex-col gap-6">
                     <div>
                         <h2 class="font-nav-link text-nav-link text-primary uppercase mb-2">Drip-Feed Ingestion</h2>
@@ -286,8 +313,8 @@
                             for="ingest-scenario">Scenario</label>
                         <select id="ingest-scenario"
                             class="w-full bg-background border-[1.5px] border-primary rounded-none px-4 py-3 font-label-mono text-label-mono text-primary focus:border-secondary-container appearance-none">
-                            <option value="rumor_arc">RUMOR_ARC // AMPLIFICATION → DEBUNK</option>
-                            <option value="bill_arc">BILL_ARC // UNVERIFIED → CORROBORATED → NEGATION</option>
+                            <option value="rumor_arc">RUMOR_ARC // 7 STAGES: AMPLIFICATION → TWO DEBUNKS</option>
+                            <option value="bill_arc">BILL_ARC // 5 STAGES: UNVERIFIED → 3-SOURCE CORROBORATION → NEGATION</option>
                         </select>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
@@ -302,20 +329,58 @@
                     </div>
                     <div id="ingest-status" role="status" aria-live="polite"
                         class="font-label-mono text-label-mono text-primary min-h-[1.5rem]"></div>
-                    <div id="ingest-timeline"
-                        class="flex flex-col gap-2 max-h-[420px] overflow-y-auto border-t-[1.5px] border-primary pt-4">
-                        <p class="font-label-mono text-label-mono text-on-surface-variant uppercase">NO_INGESTED_STEPS_YET</p>
+                    <!-- Pipeline execution trace -->
+                    <div class="border-[1.5px] border-primary bg-background">
+                        <div class="flex justify-between items-center px-3 py-2 border-b-[1.5px] border-primary bg-surface-container">
+                            <span class="font-label-mono text-label-mono text-primary uppercase">PIPELINE EXECUTION TRACE</span>
+                            <span class="font-label-mono text-label-mono text-on-surface-variant">8 STAGES</span>
+                        </div>
+                        <div id="ingest-pipeline" class="grid grid-cols-2 gap-px bg-primary">
+                            <div class="bg-background p-3 font-label-mono text-label-mono text-on-surface-variant uppercase">WAITING_FOR_INGEST</div>
+                        </div>
+                    </div>
+                    <!-- Verdict timeline -->
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="font-label-mono text-label-mono text-primary uppercase">VERDICT TIMELINE</span>
+                            <span class="font-label-mono text-label-mono text-on-surface-variant">PER STEP</span>
+                        </div>
+                        <div id="ingest-timeline"
+                            class="flex flex-col gap-2 max-h-[360px] overflow-y-auto border-t-[1.5px] border-primary pt-3">
+                            <p class="font-label-mono text-label-mono text-on-surface-variant uppercase">NO_INGESTED_STEPS_YET</p>
+                        </div>
+                    </div>
+                    <!-- Score evolution -->
+                    <div class="border-[1.5px] border-primary bg-background">
+                        <div class="flex justify-between items-center px-3 py-2 border-b-[1.5px] border-primary bg-surface-container">
+                            <span class="font-label-mono text-label-mono text-primary uppercase">SCORE EVOLUTION</span>
+                            <span class="font-label-mono text-label-mono text-on-surface-variant">FINAL / HEURISTIC / VIRALITY</span>
+                        </div>
+                        <div id="ingest-chart" class="p-2">
+                            <p class="font-label-mono text-label-mono text-on-surface-variant uppercase">NO_STEPS_YET</p>
+                        </div>
                     </div>
                 </div>
-                <!-- Right: neural match + graph + features/formula -->
+                <!-- Right: match + graph + features/formula + actors + items -->
                 <div class="p-padding-section flex flex-col gap-5 bg-surface-container-low">
                     <div id="ingest-match"
                         class="font-label-mono text-label-mono text-primary border-[1.5px] border-primary bg-background px-4 py-3">
                         MINILM MATCH: —
                     </div>
-                    <div id="ingest-graph"
-                        class="border-[1.5px] border-primary bg-background min-h-[240px] flex items-center justify-center">
-                        <span class="font-label-mono text-label-mono text-on-surface-variant uppercase">GRAPH_WAITING_FOR_FIRST_INGEST</span>
+                    <div class="border-[1.5px] border-primary bg-background">
+                        <div class="flex justify-between items-center px-3 py-2 border-b-[1.5px] border-primary bg-surface-container">
+                            <span class="font-label-mono text-label-mono text-primary uppercase">TEMPORAL CASCADE GRAPH</span>
+                            <span class="font-label-mono text-label-mono text-on-surface-variant">RADIAL BY DEPTH</span>
+                        </div>
+                        <div id="ingest-graph" class="min-h-[280px] flex items-center justify-center p-2">
+                            <span class="font-label-mono text-label-mono text-on-surface-variant uppercase">GRAPH_WAITING_FOR_FIRST_INGEST</span>
+                        </div>
+                        <div class="flex flex-wrap gap-4 px-3 py-2 border-t-[1.5px] border-primary font-label-mono text-label-mono text-on-surface-variant uppercase">
+                            <span class="flex items-center gap-2"><span class="inline-block w-3 h-3 rounded-full bg-primary"></span>SOURCE TWEET</span>
+                            <span class="flex items-center gap-2"><span class="inline-block w-3 h-3 rounded-full bg-bg-sage"></span>REACTION</span>
+                            <span class="flex items-center gap-2"><span class="inline-block w-3 h-3 rounded-full bg-secondary-container"></span>DEPTH 2+</span>
+                            <span class="flex items-center gap-2"><span class="inline-block w-3 h-[1.5px] bg-on-surface-variant"></span>REPLY EDGE</span>
+                        </div>
                     </div>
                     <div id="ingest-features" class="w-full border-[1.5px] border-primary bg-background">
                         <div class="grid grid-cols-2 border-b-[1.5px] border-primary bg-surface-container px-3 py-2">
@@ -330,6 +395,26 @@
                         class="font-label-mono text-label-mono text-primary bg-primary text-surface-bright p-4 border-[1.5px] border-primary whitespace-pre-wrap">
                         tgnn = 0.35*rate + 0.40*cascade + 0.25*depth
                         virality = 0.45*rate + 0.35*cascade + 0.20*depth
+                    </div>
+                    <!-- Coordination panel -->
+                    <div class="border-[1.5px] border-primary bg-background">
+                        <div class="flex justify-between items-center px-3 py-2 border-b-[1.5px] border-primary bg-surface-container">
+                            <span class="font-label-mono text-label-mono text-primary uppercase">COORDINATION / CIB</span>
+                            <span id="ingest-actor-badge" class="font-label-mono text-label-mono text-on-surface-variant uppercase">NO SIGNAL</span>
+                        </div>
+                        <div id="ingest-actors" class="p-3 font-label-mono text-label-mono text-on-surface-variant">
+                            NO_CIB_CLUSTER
+                        </div>
+                    </div>
+                    <!-- Cluster items -->
+                    <div class="border-[1.5px] border-primary bg-background">
+                        <div class="flex justify-between items-center px-3 py-2 border-b-[1.5px] border-primary bg-surface-container">
+                            <span class="font-label-mono text-label-mono text-primary uppercase">CLUSTER ITEMS</span>
+                            <span id="ingest-item-count" class="font-label-mono text-label-mono text-on-surface-variant">0</span>
+                        </div>
+                        <div id="ingest-items" class="max-h-[220px] overflow-y-auto p-3 font-label-mono text-label-mono text-on-surface-variant">
+                            WAITING
+                        </div>
                     </div>
                 </div>
             </div>

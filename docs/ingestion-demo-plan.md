@@ -21,12 +21,14 @@ stated on screen.
 1. Master-key-gated `POST /v1/ingest` accepts a news item with caller-chosen
    `source_name`/`source_tier`/`source_credibility`/`label` and feeds it through the same
    `pipeline.process_item` path `/v1/check` uses.
-2. A graph snapshot endpoint exposes the current cluster's temporal graph (nodes/edges), feature
-   vector, and the exact shipped score arithmetic.
-3. `/evaluator` shows a two-pane presenter: verdict timeline (left) + growing graph with live
-   features/formula (right), paced by auto-play; the MiniLM cosine match value is displayed per step.
+2. Graph/state endpoints expose the current cluster's temporal graph (nodes/edges), feature
+   vector, exact shipped score arithmetic, item table and coordination clusters.
+3. `/evaluator` shows a full presenter: KPI strip, 8-stage pipeline trace (INGEST → LANGUAGE →
+   MINILM EMBED MATCH → CLUSTER STATE → 4 SCORERS → WEIGHTED FUSION → OVERRIDES/GATES → VERDICT),
+   verdict timeline with gate chips, score-evolution chart, radial cascade graph by depth, live
+   features/formula, coordination/CIB panel and cluster-items table, paced by auto-play.
 4. A shipped scenario, replayed through the API, reproduces the full progression after a restart
-   (deterministic replay), including a coordination/CIB step and a tier-0 debunk.
+   (deterministic replay), including a coordination/CIB growth step and tier-0 debunks.
 5. One acceptance test pins the progression; the ≥95% sign-off gate (§7) passes; docs updated;
    protected files untouched; full suite green.
 
@@ -159,17 +161,23 @@ baseline and the 16 regression tests must stay green.
       process (Bearer auth, `is_demo` provenance, URL/lang validation, debunk-negation edge);
       not caused by this change and left untouched.
 - [x] New `tests/e2e/test_ingestion_demo.py` (**8 passed**): 401 without key; validation 422;
-      rumor arc (graph grows; tier-0 debunk → FAKE 0.70 / score 0.85); bill arc
-      (UNVERIFIED → REAL → negation FAKE); `GET /v1/ingest/graph` nodes/edges/features;
-      shipped-heuristic equality; timeline snapshots; replay endpoint.
+      rumor arc (graph + actors grow; tier-0 debunk → FAKE with final_score ≥ 0.85); bill arc
+      (UNVERIFIED → REAL×3 → negation FAKE with `CONTRADICTION_GUARD`); 8-stage trace;
+      `GET /v1/ingest/graph` nodes/edges/features; shipped-heuristic equality; state endpoint;
+      timeline snapshots; replay endpoint.
 - [x] Frontend: `node --check web/assets/js/main.js` OK + `tests/test_frontend_static.py` **36 passed**.
-- [x] `ruff check .` clean, bandit (medium+, same skips) **0 findings**, compileall clean.
+- [x] `ruff` clean, bandit (medium+, same skips) **0 findings**, compileall clean.
 - [x] Full suite: tracked `pytest tests/ --ignore=tests/e2e -q` → **492 passed / 11 warnings in
       636.85s**; plus 8 ingestion tests = **500 passed** locally.
 - [x] Live smoke: clean `run.py --seed-demo`; both arcs over HTTP with `X-API-Key: demo-key-2026`.
-      `rumor_arc` UNVERIFIED×3 (cascade 1→10→26, tgnn 0.352→0.432→0.464, CIB off→on) → FAKE 0.70;
-      `bill_arc` UNVERIFIED → REAL 0.388 (cosine 0.925, same cluster, CIB off) → FAKE 0.70.
-      **Killed and restarted the server, replayed both — identical labels and scores.**
+      `rumor_arc` (7 steps): UNVERIFIED×5 with cascade 1→8→19→40→69, tgnn 0.352→0.550, CIB off→on,
+      actors up to 28; then AltNews + Newschecker tier-0 → **FAKE 0.70** (cascade 70/71,
+      TIER0_FLOOR/TIER0_VERDICT). `bill_arc` (5 steps): UNVERIFIED → **REAL** after The Hindu, PTI,
+      PIB (cosine 0.925, same cluster, CIB off) → negation **FAKE 0.70** (CONTRADICTION_GUARD).
+      **Killed and restarted the server, replayed both — identical labels and numbers.**
+- [x] Independent review (`orch-reviewer`): **PASS**; nits fixed (tautological assertion, fusion
+      weights imported from settings, advisory match label, best-effort graph snapshot, step index on
+      failure, HEURISTIC chart label, floor assertion, clean-replay hint).
 - [ ] Court retrial (`/court --quick`) on this tightened case; implement only what it approves.
 - [x] Docs updated: `README.MD` (endpoint + demo section), `docs/progress.md` (round entry),
       `docs/demo-script.md` (presenter script incl. the honesty lines), and this plan synced to v2.

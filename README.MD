@@ -22,7 +22,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 
 ### Production Platform
 - FastAPI backend with `/v1/check` (live claim verification), `/v1/stories/top`, `/v1/stats`, and a `/v1/virality` research surface (spread forecasting with a committed LOEO benchmark endpoint)
-- Demo live-ingestion surface (`POST /v1/ingest`, `/v1/ingest/timeline`, `/v1/ingest/graph`, `/v1/ingest/scenario`, `/v1/ingest/replay`) behind the `/evaluator` drip-feed timeline: master-key gated, feeds the same `process_item` pipeline, and labels its deterministic graph heuristic honestly
+- Demo live-ingestion surface (`POST /v1/ingest`, `/v1/ingest/timeline`, `/v1/ingest/graph`, `/v1/ingest/state`, `/v1/ingest/scenario`, `/v1/ingest/replay`) behind the `/evaluator` drip-feed presenter: master-key gated, feeds the same `process_item` pipeline, exposes an 8-stage execution trace and coordination clusters, and labels its deterministic graph heuristic honestly
 - Vanilla HTML/JS frontend (`/` landing page, `/evaluator` debug view, `/monitoring` dashboard, `/soon` placeholder for unwired buttons) served directly by the API
 - Multilingual claim ingestion and content scoring (English, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, code-mixed)
 - RAG-backed retrieval using 22,978 fact-check vectors (verified 2026-10-17) from Indian fact-checkers
@@ -138,9 +138,12 @@ OpenAPI docs are available at `/docs`.
 
 ### Live-ingestion demo (evaluator)
 
-The `/evaluator` page has a **Drip-Feed Ingestion** panel that replays a shipped
-scenario one item at a time. Each step shows the MiniLM cluster match, the
-growing temporal graph, the graph features, and the live score arithmetic:
+The `/evaluator` page has a **Drip-Feed Ingestion** presenter that replays a
+shipped scenario one item at a time. Each step shows a KPI strip, an 8-stage
+pipeline trace (item → language → MiniLM match → cluster → 4 scorers → fusion →
+overrides/gates → verdict), the verdict timeline, a score-evolution chart, the
+radial cascade graph by depth, graph features, coordination/CIB clusters, the
+cluster-items table, and the live score arithmetic:
 
 ```text
 tgnn     = 0.35*rate + 0.40*cascade + 0.25*depth
@@ -159,10 +162,13 @@ Invoke-RestMethod -Uri http://localhost:8000/v1/ingest/timeline -Headers $h
 Invoke-RestMethod -Uri http://localhost:8000/v1/ingest/graph -Headers $h
 ```
 
-Scenarios: `rumor_arc` (tier-3 claim → amplification → tier-0 debunk) and
-`bill_arc` (UNVERIFIED → trusted corroboration → negation guard). Cluster state
-is in-process, so the demo survives restarts by **deterministic replay** of the
-same scenario. `GET /v1/ingest/sources` lists valid `source_key` values.
+Scenarios: `rumor_arc` (7 steps: tier-3 claim → four amplification steps →
+two tier-0 debunks) and `bill_arc` (5 steps: UNVERIFIED → three trusted
+corroborations → negation guard). Cluster state is in-process, so the demo
+survives restarts by **deterministic replay** of the same scenario; restart the
+server before replaying if you want the graph to regrow from zero.
+`GET /v1/ingest/sources` lists valid `source_key` values, and
+`GET /v1/ingest/state` returns the current cluster's items, actors and graph.
 
 Run baseline training:
 

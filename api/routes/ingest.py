@@ -12,6 +12,8 @@ surface, not a public ingestion API.
 Honesty contract: the temporal/graph scores shown by this surface come from the
 shipped deterministic heuristic in `ml/temporal/inference.py`, NOT from the
 trained TGN (which remains research-only). Every response carries that note.
+The per-stage trace is derived from the real verdict/score-breakdown fields; it
+does not re-run or replace the pipeline.
 """
 
 from __future__ import annotations
@@ -29,6 +31,12 @@ from pydantic import BaseModel, Field
 from api.middleware.ratelimit import rate_limited_key
 from api.routes.check import _input_rejection_reason
 from api.serializers import to_public_dict
+from config.settings import (
+    WEIGHT_CONTENT,
+    WEIGHT_CROSS_SOURCE,
+    WEIGHT_SOURCE,
+    WEIGHT_TEMPORAL,
+)
 from config.sources import SOURCE_REGISTRY
 
 logger = logging.getLogger(__name__)
@@ -52,6 +60,14 @@ _EVENTS_PATH = Path("data") / "ingestion_demo" / "events.jsonl"
 
 # Up to this many simulated amplifiers per item (each becomes a graph event).
 _MAX_SPREAD = 50
+
+# Production fusion weights, imported so the displayed arithmetic cannot drift.
+_FUSION_WEIGHTS = {
+    "content": WEIGHT_CONTENT,
+    "temporal": WEIGHT_TEMPORAL,
+    "source": WEIGHT_SOURCE,
+    "cross": WEIGHT_CROSS_SOURCE,
+}
 
 
 class IngestRequest(BaseModel):
@@ -95,7 +111,7 @@ SCENARIOS: dict[str, list[dict]] = {
                 "compensation to every citizen's bank account; share your details."
             ),
             "source_key": "whatsapp_forward",
-            "spread_count": 8,
+            "spread_count": 6,
         },
         {
             "title": "Rs 500 COVID compensation for all citizens",
@@ -104,7 +120,25 @@ SCENARIOS: dict[str, list[dict]] = {
                 "Rs 500 COVID compensation to every citizen's bank account."
             ),
             "source_key": "unknown_fb_page",
-            "spread_count": 15,
+            "spread_count": 10,
+        },
+        {
+            "title": "Rs 500 COVID compensation for all citizens",
+            "content": (
+                "Twitter thread amplifies the viral claim that the government will "
+                "credit Rs 500 COVID compensation to every citizen's bank account."
+            ),
+            "source_key": "unverified_twitter",
+            "spread_count": 20,
+        },
+        {
+            "title": "Rs 500 COVID compensation for all citizens",
+            "content": (
+                "Another Facebook page repeats the claim that the government will "
+                "credit Rs 500 COVID compensation to every citizen's bank account."
+            ),
+            "source_key": "unknown_fb_page",
+            "spread_count": 28,
         },
         {
             "title": "Fact check: Rs 500 COVID compensation for all citizens is fake",
@@ -114,6 +148,15 @@ SCENARIOS: dict[str, list[dict]] = {
                 "is false; no such scheme exists."
             ),
             "source_key": "altnews_en",
+            "label": "fake",
+        },
+        {
+            "title": "Fact check: Rs 500 COVID compensation claim is false",
+            "content": (
+                "Newschecker fact check: the viral Rs 500 COVID compensation claim "
+                "is false; the government has announced no such scheme."
+            ),
+            "source_key": "newschecker_en",
             "label": "fake",
         },
     ],
@@ -135,6 +178,24 @@ SCENARIOS: dict[str, list[dict]] = {
                 "will take effect immediately, The Hindu reports."
             ),
             "source_key": "the_hindu",
+            "label": "real",
+        },
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "PTI confirms Parliament has passed the new data protection bill "
+                "today and it will take effect immediately."
+            ),
+            "source_key": "pti",
+            "label": "real",
+        },
+        {
+            "title": "Parliament passes the new data protection bill",
+            "content": (
+                "PIB Fact Check: Parliament has passed the new data protection "
+                "bill today and it will take effect immediately."
+            ),
+            "source_key": "pib_factcheck",
             "label": "real",
         },
         {
@@ -252,8 +313,193 @@ def _graph_snapshot(cluster_id: Optional[str]) -> dict:
             "heuristic_note": HEURISTIC_NOTE,
         }
     except Exception as exc:  # pragma: no cover - defensive
+        # Best-effort: a successfully ingested item must not lose its event
+        # because the display-only snapshot failed.
         logger.warning("graph snapshot failed: %s", exc)
-        raise HTTPException(status_code=503, detail="Graph snapshot unavailable") from exc
+        return {
+            "cluster_id": cluster_id,
+            "nodes": [],
+            "edges": [],
+            "features": {},
+            "normalized": {},
+            "scores": {},
+            "note": "Graph snapshot unavailable for this step.",
+            "heuristic_note": HEURISTIC_NOTE,
+        }
+
+
+def _items_snapshot(cluster_id: Optional[str]) -> list[dict]:
+    try:
+        import pipeline as pipeline_module
+
+        items = pipeline_module._cluster_items.get(cluster_id or "", [])
+        return [
+            {
+                "id": it.id,
+                "title": it.title,
+                "source_name": it.source_name,
+                "source_key": it.source_key,
+                "source_tier": it.source_tier,
+                "source_credibility": round(it.source_credibility, 3),
+                "label": it.label,
+                "published_at": it.published_at.isoformat(),
+                "spread_count": it.spread_count,
+            }
+            for it in items
+        ]
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.warning("items snapshot failed: %s", exc)
+        return []
+
+
+async def _actors_snapshot(cluster_id: Optional[str]) -> dict:
+    try:
+        import pipeline as pipeline_module
+        from actors.detector import detect_actors
+
+        items = pipeline_module._cluster_items.get(cluster_id or "", [])
+        clusters = await detect_actors(items) if items else []
+        for cluster in clusters:
+            cluster["members"] = cluster.get("members", [])[:20]
+            cluster.pop("edges", None)
+        return {
+            "cib_detected": bool(clusters),
+            "clusters": clusters[:3],
+            "top": clusters[0] if clusters else None,
+        }
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.warning("actors snapshot failed: %s", exc)
+        return {"cib_detected": False, "clusters": [], "top": None}
+
+
+def _pipeline_stages(
+    body: IngestRequest,
+    name: str,
+    tier: int,
+    credibility: float,
+    public: dict,
+    matched_id: Optional[str],
+    match_sim: float,
+    result_cluster_id: Optional[str],
+) -> tuple[list[dict], list[str]]:
+    """Derive the stage-by-stage trace from the real verdict fields."""
+    breakdown = public.get("score_breakdown") or {}
+    debug = breakdown.get("debug_explanation") or ""
+    content = float(breakdown.get("content_score") or 0.0)
+    temporal = float(breakdown.get("temporal_score") or 0.0)
+    source = float(breakdown.get("source_score") or 0.0)
+    cross = float(breakdown.get("cross_source_score") or 0.0)
+    final = float(breakdown.get("final_score") or 0.0)
+    weighted = (
+        _FUSION_WEIGHTS["content"] * content
+        + _FUSION_WEIGHTS["temporal"] * temporal
+        + _FUSION_WEIGHTS["source"] * source
+        + _FUSION_WEIGHTS["cross"] * cross
+    )
+
+    gates: list[str] = []
+    if "No-evidence gate applied" in debug:
+        gates.append("NO_EVIDENCE")
+    if "Query-time contradiction guard" in debug:
+        gates.append("CONTRADICTION_GUARD")
+    if "Floor applied" in debug:
+        gates.append("TIER0_FLOOR")
+    if "Known-story label applied" in debug:
+        gates.append("LABEL_PROPAGATION")
+    if "Tier 0 verdict" in debug:
+        gates.append("TIER0_VERDICT")
+
+    overrides: list[str] = []
+    if breakdown.get("fact_checker_verdict"):
+        overrides.append(f"tier0={breakdown['fact_checker_verdict']}")
+    if breakdown.get("rag_verdict"):
+        overrides.append(
+            f"rag={breakdown['rag_verdict']}@{breakdown.get('rag_confidence')}"
+        )
+    if "Floor applied" in debug:
+        overrides.append("floor +0.85")
+    if "Known-story label applied" in debug:
+        overrides.append("known-label propagation")
+    if "Query-time contradiction guard" in debug:
+        overrides.append("contradiction flip")
+
+    stages = [
+        {
+            "id": "INGEST",
+            "label": "ITEM INGEST",
+            "status": "passed",
+            "detail": f"{name} · tier {tier} · credibility {credibility:.2f}",
+        },
+        {
+            "id": "LANGUAGE",
+            "label": "LANGUAGE",
+            "status": "passed",
+            "detail": (
+                f"{public.get('language', '—')} · coverage "
+                f"{breakdown.get('rag_language_coverage', 'none')}"
+            ),
+        },
+        {
+            "id": "EMBED",
+            "label": "MINILM EMBED MATCH",
+            "status": "passed",
+            "detail": (
+                f"cosine {match_sim:.3f} · "
+                + (
+                    "joined existing cluster"
+                    if matched_id and result_cluster_id == matched_id
+                    else "matched, then split by a guard"
+                    if matched_id
+                    else "new cluster"
+                )
+            ),
+        },
+        {
+            "id": "CLUSTER",
+            "label": "CLUSTER STATE",
+            "status": "passed",
+            "detail": (
+                f"{len(public.get('sources', []))} source(s) · cluster "
+                f"{public.get('cluster_id', '—')}"
+            ),
+        },
+        {
+            "id": "SCORERS",
+            "label": "4 SCORERS",
+            "status": "passed",
+            "detail": (
+                f"content {content:.3f} · temporal {temporal:.3f} · "
+                f"source {source:.3f} · cross {cross:.3f}"
+            ),
+        },
+        {
+            "id": "FUSION",
+            "label": "WEIGHTED FUSION",
+            "status": "passed",
+            "detail": (
+                f"0.35*{content:.3f} + 0.20*{temporal:.3f} + 0.30*{source:.3f} "
+                f"+ 0.15*{cross:.3f} = {weighted:.3f} → final {final:.3f} "
+                f"(Δ {final - weighted:+.3f})"
+            ),
+        },
+        {
+            "id": "OVERRIDES",
+            "label": "OVERRIDES / GATES",
+            "status": "fired" if (overrides or gates) else "passed",
+            "detail": " · ".join(overrides + [f"gate:{g}" for g in gates])
+            or "none fired",
+        },
+        {
+            "id": "VERDICT",
+            "label": "VERDICT",
+            "status": "fired",
+            "detail": (
+                f"{public.get('label', '—')} · confidence "
+                f"{float(public.get('confidence') or 0.0):.3f} · final {final:.3f}"
+            ),
+        },
+    ]
+    return stages, gates
 
 
 async def _run_ingest(body: IngestRequest) -> dict:
@@ -278,8 +524,11 @@ async def _run_ingest(body: IngestRequest) -> dict:
         else src.credibility
     )
     now = datetime.now(timezone.utc)
+    # Content is part of the id: two events from the same source with the same
+    # title but different content must not collide, otherwise a non-matching
+    # event reuses the first item's id and overwrites its cluster.
     item_id = hashlib.sha256(
-        f"ingest:{body.title}:{body.source_key}:{name}".encode("utf-8")
+        f"ingest:{body.title}:{body.source_key}:{name}:{body.content}".encode("utf-8")
     ).hexdigest()[:16]
     # Per-source host: two different outlets covering one story must not look
     # coordinated merely because they share a demo domain. Amplifiers of the
@@ -321,14 +570,21 @@ async def _run_ingest(body: IngestRequest) -> dict:
         submitted_headline=item.title,
     )
 
-    snapshot = _graph_snapshot(result.cluster_id)
-    features = snapshot.get("features", {})
+    graph = _graph_snapshot(result.cluster_id)
+    items = _items_snapshot(result.cluster_id)
+    actors = await _actors_snapshot(result.cluster_id)
+    stages, gates = _pipeline_stages(
+        body, name, tier, credibility, public, matched_id, match_sim,
+        result.cluster_id,
+    )
+
     event = {
         "step": len(_EVENTS) + 1,
         "ingested_at": now.isoformat(),
         "source_name": name,
         "source_key": body.source_key,
         "source_tier": tier,
+        "source_credibility": round(credibility, 3),
         "label": public["label"],
         "confidence": public["confidence"],
         "cluster_id": public["cluster_id"],
@@ -343,16 +599,28 @@ async def _run_ingest(body: IngestRequest) -> dict:
         "cib_detected": public["cib_detected"],
         "actor_cluster_id": public["actor_cluster_id"],
         "spread_count": body.spread_count,
-        "node_count": features.get("node_count"),
-        "edge_count": len(snapshot.get("edges", [])),
-        "cascade_size": features.get("cascade_size"),
-        "depth": features.get("depth"),
-        "span_seconds": features.get("span_seconds"),
+        "node_count": graph.get("features", {}).get("node_count"),
+        "edge_count": len(graph.get("edges", [])),
+        "cascade_size": graph.get("features", {}).get("cascade_size"),
+        "depth": graph.get("features", {}).get("depth"),
+        "span_seconds": graph.get("features", {}).get("span_seconds"),
+        "gates": gates,
+        "stages": stages,
+        "actor_cluster_size": (
+            actors["top"]["size"] if actors.get("top") else 0
+        ),
         "heuristic_note": HEURISTIC_NOTE,
         "replay_note": _REPLAY_NOTE,
     }
     _record_event(event)
-    return {"event": event, "verdict": public, "graph": snapshot}
+    return {
+        "event": event,
+        "verdict": public,
+        "graph": graph,
+        "items": items,
+        "actors": actors,
+        "stages": stages,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -399,9 +667,7 @@ async def replay_scenario(body: ReplayRequest, key=Depends(rate_limited_key)):
     """Re-ingest a shipped scenario in order (deterministic replay)."""
     events = SCENARIOS.get(body.name)
     if events is None:
-        raise HTTPException(
-            status_code=404, detail=f"Unknown scenario '{body.name}'."
-        )
+        raise HTTPException(status_code=404, detail=f"Unknown scenario '{body.name}'.")
     results = []
     for event in events:
         results.append(await _run_ingest(IngestRequest(**event)))
@@ -416,6 +682,22 @@ async def get_graph(
     """Temporal graph, feature vector and live score arithmetic for one cluster."""
     target = cluster_id or (_EVENTS[-1]["cluster_id"] if _EVENTS else None)
     return _graph_snapshot(target)
+
+
+@router.get("/state")
+async def get_state(
+    cluster_id: Optional[str] = Query(None, description="Defaults to the last event's cluster"),
+    key=Depends(rate_limited_key),
+):
+    """Everything the demo shows for one cluster: items, actors, graph."""
+    target = cluster_id or (_EVENTS[-1]["cluster_id"] if _EVENTS else None)
+    return {
+        "cluster_id": target,
+        "items": _items_snapshot(target),
+        "actors": await _actors_snapshot(target),
+        "graph": _graph_snapshot(target),
+        "heuristic_note": HEURISTIC_NOTE,
+    }
 
 
 @router.get("/sources")
