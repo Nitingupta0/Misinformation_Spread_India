@@ -86,3 +86,20 @@ graphify-out/cache/
 .continue/
 .freebuff/
 .planning/
+
+# Personal job-search outreach tracking (not project source)
+OUTREACH_TRACKER.md
+outreach-tracker*.md
+
+# Local backups, recovery dumps, and tool state (per-machine, not project source)
+_backup/
+_recovered/
+.graymatter/
+.court/
+.opencode/
+.codegraph/
+
+# Local planning scratch notes (kept out of the shared repo)
+mig_plan.md
+next1.md
+next_2.md

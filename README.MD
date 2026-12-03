@@ -6,7 +6,8 @@ A unified early-warning system for misinformation cascades, combining temporal g
 
 The codebase is fully unified. The legacy research pipeline (`src/netsentry`) has been merged into the production platform and deleted. All code now lives in the project root.
 
-- **Test suite:** 473 passed, 0 failed (non-failing external-service and deprecation warnings only)
+- **Test suite:** 492 passed, 0 failed (11 non-failing external-service/deprecation warnings only) after the 2026-11-30 consistency-fix round, which added 11 real-embedding regression tests to the 481-test post-truncation baseline.
+- **Verdict reliability:** a query-time contradiction guard blocks a negated trusted story from inheriting its seed verdict. The 2026-11-30 reliability pass found and fixed a real defect: the 200-char `title` slice manufactured a standalone "no" negation cue from the word "nominal", forcing a true ISRO story to FAKE. With the correct oracle (the exact user submission), post-fix only 2/136 seeded wording variants (1.47%) flip; see `docs/consistency-baseline.md`, `docs/grade-recovery-plan.md`, `docs/grade-risk-matrix.md`, and `.court/grade-recovery-case.md`. A follow-up consistency-fix round hardened matching (NFKC/casefold/punctuation normalisation, lexical-coverage fallback, negation-clusters de-contamination, polarity-aware debunk guard, coverage-guarded label propagation, trusted-cluster preference, and an UNVERIFIED no-evidence gate). A clean-seeded 9-base × 7-variant live `/v1/check` matrix then scored **63/63 (100%)**, up from 39/63 (61.9%) before the fixes. The Phase 6 trained-layer candidate FAILED its adoption gate and was NOT wired into the product.
 - **Runtime & CI:** API server, canonical vanilla frontend assets, and research modules validate locally; the Docker daemon is reachable and the Compose configuration validates. GitHub Actions runs six gated jobs on every push — ruff lint, `compileall` syntax, bandit security, a frontend DOM/asset/a11y contract job, the full suite on Python 3.11 and 3.12 behind a 60% coverage gate, and a Docker build + Compose validation (`.github/workflows/ci.yml`)
 - **API fields:** `tgnn_score`, `virality_score`, `cib_detected` are populated in live responses
 - **Deep analysis:** see `docs/report_deepseek.md` for a full component-by-component review and recommended next steps
@@ -58,7 +59,7 @@ The codebase is fully unified. The legacy research pipeline (`src/netsentry`) ha
 ├── rag/                   ← RAG scorer, knowledge base, ingester, general_ingester, backfill
 ├── scripts/               ← CLI entry points (cache, training, coordination) + qa/ probes
 ├── sources/               ← data source monitors (Twitter, Telegram, RSS)
-├── tests/                 ← full pytest suite (473 tests)
+├── tests/                 ← full pytest suite (492 tests)
 │   ├── blackbox/          ← API boundary tests
 │   ├── integration/       ← orchestration + batch tests
 │   ├── ml/                ← ML module tests
@@ -163,6 +164,7 @@ Documented design decisions and current gaps (full analysis in `docs/report_deep
 - **RAG verdicts** are extracted with keyword heuristics at ingest time; a more accurate extractor is a planned improvement.
 - **Data-source blind spots** — WhatsApp has no public API, Twitter/X API is paid, and Telegram is blocked in India (monitors are built but not live).
 - **Weak-language honesty** - verdicts in Tamil, Telugu, Bengali, Marathi, Gujarati, and Punjabi carry reduced confidence and a public `coverage_warning`; they are never presented as falsely confident.
+- **Wording sensitivity (measured 2026-11-30)** — most apparent "flips" against a seeded story are source-tier asymmetry: an untrusted user copy legitimately differs from the trusted editorial seed. Against the exact-user-submission oracle, post-fix only 2/136 seeded wording variants (1.47%) flip (both within ~0.002 of the 0.60 cutoff). One genuine defect was found and fixed: `pipeline.py` passed a 200-char truncated title into the contradiction guard, turning "nominal" into a standalone "no" negation cue. The fix passes full `item.content` and is pinned by a new regression test. See `docs/consistency-baseline.md` and `docs/grade-recovery-plan.md`; no further change is claimed.
 
 ## Agent Workflow
 

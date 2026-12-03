@@ -20,9 +20,9 @@ class TestAuthEnforcement:
         response = client.get("/v1/stories/recent")
         assert response.status_code in (401, 403)
 
-    def test_stats_does_not_require_auth(self):
+    def test_stats_requires_auth(self):
         response = client.get("/v1/stats")
-        assert response.status_code == 200
+        assert response.status_code in (401, 403)
 
     def test_health_does_not_require_auth(self):
         response = client.get("/v1/health")

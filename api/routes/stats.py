@@ -1,15 +1,17 @@
 """
 Public platform stats — powers the dashboard's System Overview tab.
 GET /v1/stats: KB size, source registry composition, fusion weights.
-Read-only, no internals beyond what's already public via docs/architecture.
+Read-only; gated by the same X-API-Key + rate-limit dependency as the other
+/v1 endpoints, since it discloses thresholds and configuration details.
 """
 
 from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from api.middleware.ratelimit import rate_limited_key
 from config.settings import (
     FAKE_THRESHOLD,
     REAL_THRESHOLD,
@@ -34,7 +36,7 @@ FACT_CHECKER_ORGS = [_ORG_DISPLAY_NAMES.get(k, k) for k in FACT_CHECKER_ORGS]
 
 
 @router.get("")
-async def stats():
+async def stats(key=Depends(rate_limited_key)):
     kb_count = await _kb.count()
     return {
         "kb_fact_check_count": kb_count,
