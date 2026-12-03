@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from typing import Optional
 
-from config.settings import RAG_HIGH_SIM, RAG_STALE_AFTER_DAYS, RAG_STALE_MIN_SIM
+from config.settings import RAG_CITE_MIN_SIM, RAG_HIGH_SIM, RAG_STALE_AFTER_DAYS, RAG_STALE_MIN_SIM
 from rag.knowledge_base import KBMatch
 
 
@@ -37,19 +37,23 @@ def to_iso(value: str | None, default: str = "") -> str:
     return parsed.astimezone(timezone.utc).isoformat() if parsed else default
 
 
+def is_import_stamp(date: str | None, ingested_at: str | None) -> bool:
+    """True when ``date`` is within two days of ``ingested_at``: for a bulk import that is the importer's own
+    timestamp, not a publication date."""
+    published, ingested = _parse(date), _parse(ingested_at)
+    return published is not None and ingested is not None and abs((ingested - published).total_seconds()) < 86400 * 2
+
+
 def trusted_date(match: KBMatch) -> str:
     """The match's publication date, or ``""`` when it cannot be trusted.
 
     Bulk imports used to stamp the import day on items whose source had no date, which makes a years-old
     fact-check look brand new. For imported points, a date on the same day they were ingested is therefore
     treated as unknown (nothing historical is published the day it is imported)."""
-    published = _parse(match.date)
-    if published is None:
+    if _parse(match.date) is None:
         return ""
-    if match.dataset:
-        ingested = _parse(match.ingested_at)
-        if ingested is not None and abs((ingested - published).total_seconds()) < 86400 * 2:
-            return ""
+    if match.dataset and is_import_stamp(match.date, match.ingested_at):
+        return ""
     return match.date
 
 
@@ -79,6 +83,19 @@ def is_unfit(match: KBMatch, now: datetime | None = None, *, stale_after_days: i
 def usable_matches(matches: list[KBMatch], now: datetime | None = None) -> list[KBMatch]:
     """``matches`` without the unfit ones (order preserved)."""
     return [m for m in matches if not is_unfit(m, now)]
+
+
+def should_cite(match: KBMatch, verdict: str, *, used_llm: bool) -> bool:
+    """Whether ``match`` may be shown to the user as evidence for ``verdict``.
+
+    Near-exact matches always; an LLM ruling of FAKE/REAL (it judged the claim against the match); otherwise
+    only when the similarity is at least ``RAG_CITE_MIN_SIM``. An UNVERIFIED verdict by the LLM means the
+    match did not settle the claim, so it is cited only if it is still clearly on topic."""
+    if match.similarity > RAG_HIGH_SIM:
+        return True
+    if used_llm and verdict in ("FAKE", "REAL"):
+        return True
+    return match.similarity >= RAG_CITE_MIN_SIM
 
 
 def relevance(similarity: float) -> str:

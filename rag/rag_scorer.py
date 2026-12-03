@@ -41,7 +41,7 @@ from config.settings import (
 )
 from nlp.language_detector import annotate_language
 from rag.embedder import embed_claim
-from rag.evidence import trusted_date, usable_matches
+from rag.evidence import should_cite, trusted_date, usable_matches
 from rag.groq_options import request_options
 from rag.groq_throttle import parse_retry_after, throttle
 from rag.knowledge_base import KBMatch, KnowledgeBase
@@ -67,6 +67,14 @@ class RAGVerdict:
 
 
 SEARCH_TOP_K = 5   # candidates the scorer sees; rag.diagnostics mirrors this so explanations match reality
+
+
+def _citation(top: KBMatch, verdict: str, used_llm: bool) -> dict:
+    """matched_* fields for the RAGVerdict: empty when the match is too weak to be shown as evidence."""
+    if not should_cite(top, verdict, used_llm=used_llm):
+        return {}
+    return {"matched_source": top.source, "matched_url": top.url, "matched_title": top.title,
+            "matched_date": trusted_date(top) or None}
 
 
 def _verdict_to_fake_score(verdict: str) -> float:
@@ -138,11 +146,8 @@ class RAGScorer:
                 fake_score=fake_score,
                 max_similarity=max_sim,
                 rag_language_coverage=coverage,
-                matched_source=top.source,
-                matched_url=top.url,
-                matched_title=top.title,
-                matched_date=trusted_date(top) or None,
                 used_llm=False,
+                **_citation(top, verdict, False),
             )
 
         # Band 2: ambiguous similarity → try Groq with top-3 context
@@ -157,11 +162,8 @@ class RAGScorer:
                 fake_score=fake_score,
                 max_similarity=max_sim,
                 rag_language_coverage=coverage,
-                matched_source=top.source,
-                matched_url=top.url,
-                matched_title=top.title,
-                matched_date=trusted_date(top) or None,
                 used_llm=True,
+                **_citation(top, verdict.upper(), True),
             )
 
         # Groq unavailable → fall back to similarity-weighted verdict, but only for close matches.
@@ -180,11 +182,8 @@ class RAGScorer:
             fake_score=blended,
             max_similarity=max_sim,
             rag_language_coverage=coverage,
-            matched_source=top.source,
-            matched_url=top.url,
-            matched_title=top.title,
-            matched_date=trusted_date(top) or None,
             used_llm=False,
+            **_citation(top, verdict, False),
         )
 
     # ------------------------------------------------------------------

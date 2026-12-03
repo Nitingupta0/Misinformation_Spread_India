@@ -155,7 +155,7 @@ class TestScorer:
 
     def test_a_fresher_relevant_match_is_used_when_an_old_one_is_dropped(self, monkeypatch):
         recent_new = recent(30)
-        result = _score(monkeypatch, [match(0.62, date=OLD, title="old"), match(0.55, date=recent_new, title="new")])
+        result = _score(monkeypatch, [match(0.62, date=OLD, title="old"), match(0.66, date=recent_new, title="new")])
         assert result is not None and result.matched_title == "new"
         assert result.matched_date == recent_new
 
@@ -306,3 +306,57 @@ class TestDiagnosticsUseTheScorersCandidates:
         result = diag.explain(stale + [far], llm_available=False)
         assert result["with_all_points"].verdict is None          # all five candidates are old and related
         assert "old" in result["with_all_points"].note
+
+
+# ------------------------------------------------------------------ what may be shown as evidence
+class TestCitation:
+    def test_should_cite_rules(self):
+        from config.settings import RAG_CITE_MIN_SIM
+
+        assert evidence.should_cite(match(RAG_HIGH_SIM + 0.01), "FAKE", used_llm=False)
+        assert evidence.should_cite(match(0.5), "FAKE", used_llm=True)               # the LLM ruled from it
+        assert evidence.should_cite(match(0.5), "REAL", used_llm=True)
+        assert not evidence.should_cite(match(0.5), "UNVERIFIED", used_llm=True)      # it did not settle the claim
+        assert not evidence.should_cite(match(RAG_CITE_MIN_SIM - 0.01), "FAKE", used_llm=False)
+        assert evidence.should_cite(match(RAG_CITE_MIN_SIM), "FAKE", used_llm=False)
+        assert evidence.should_cite(match(RAG_CITE_MIN_SIM + 0.05), "UNVERIFIED", used_llm=True)
+
+    def test_a_weak_unrelated_match_is_not_cited_but_the_verdict_is_unchanged(self, monkeypatch):
+        """The cricket result next to a Ganesh Visarjan video: similarity 0.49, 209 days old, LLM says UNVERIFIED."""
+        async def llm(self, *_a, **_k):
+            return ("UNVERIFIED", 0.2)
+
+        monkeypatch.setattr(RAGScorer, "_ask_groq", llm)
+        result = _score(monkeypatch, [match(0.49, date=recent(209), title="Ganesh Visarjan video")], groq_key="k")
+        assert result is not None and result.verdict == "UNVERIFIED" and result.used_llm
+        assert (result.matched_url, result.matched_title, result.matched_source, result.matched_date) == (None,) * 4
+        assert result.max_similarity == 0.49                      # the score itself is untouched
+
+    def test_an_llm_ruling_keeps_its_evidence_even_at_moderate_similarity(self, monkeypatch):
+        async def llm(self, *_a, **_k):
+            return ("FAKE", 0.8)
+
+        monkeypatch.setattr(RAGScorer, "_ask_groq", llm)
+        result = _score(monkeypatch, [match(0.55, date=recent(30), title="same claim")], groq_key="k")
+        assert result.verdict == "FAKE" and result.matched_title == "same claim"
+
+    def test_without_an_llm_a_weakly_similar_verdict_is_not_shown_as_proof(self, monkeypatch):
+        weak = _score(monkeypatch, [match(0.5, date=recent(30))])
+        strong = _score(monkeypatch, [match(0.7, date=recent(30))])
+        assert weak.verdict == "FAKE" and weak.matched_url is None        # verdict as before, but no link to wave around
+        assert strong.verdict == "FAKE" and strong.matched_url == "https://x.test/a"
+
+    def test_no_citation_means_no_evidence_block_in_the_api(self):
+        from core.deduplicator import StoryCluster
+        from tests.conftest import make_item
+
+        item = make_item(title="Some new claim")
+        scorer = ContentScorer()
+
+        async def uncited(_title, _content=""):
+            return RAGVerdict(verdict="UNVERIFIED", confidence=0.2, fake_score=0.5, max_similarity=0.49,
+                              rag_language_coverage="strong")
+
+        scorer._rag = type("R", (), {"score": staticmethod(uncited)})()
+        _scores, info = asyncio.run(scorer.score_with_evidence(StoryCluster(cluster_id=item.id, items=[item])))
+        assert info is None
