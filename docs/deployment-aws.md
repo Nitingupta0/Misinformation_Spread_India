@@ -33,13 +33,26 @@ only on the demo hosts listed in `web/assets/js/main.js`.
 
 ## Deploy
 
+Manual:
+
 ```bash
 cd /opt/netsentry
 ./deploy/deploy.sh arpan
 ```
 
-Or push to `main` / `arpan`: `.github/workflows/deploy-aws.yml` runs the same
-script over SSH using `LIGHTSAIL_HOST`, `LIGHTSAIL_USER`, `LIGHTSAIL_SSH_KEY`.
+Automatic (pull-based CD): a systemd timer checks `origin/arpan` every 5 minutes.
+When the commit changes, it runs the same deploy script. Install once:
+
+```bash
+sudo cp deploy/systemd/netsentry-autodeploy.service /etc/systemd/system/
+sudo cp deploy/systemd/netsentry-autodeploy.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now netsentry-autodeploy.timer
+```
+
+The existing GitHub Actions `CI` workflow still runs the test/lint pipeline on
+push. After `arpan` merges to `main`, change `arpan` to `main` in
+`deploy/systemd/netsentry-autodeploy.service` and the timer's `Description`.
 
 ## Knowledge base
 
@@ -59,9 +72,25 @@ with the app stopped.
 
 ## DNS / TLS
 
-- Namecheap → Advanced DNS: A record `netsentry` → Lightsail static IP.
-- Leave the apex `@` records (GitHub Pages) untouched.
-- Caddy obtains and renews the certificate after DNS resolves and 80/443 are open.
+Exact Namecheap steps:
+
+1. Sign in at `https://www.namecheap.com/myaccount/login/`.
+2. **Domain List** → `noblechicken.me` → **Manage**.
+3. Open **Advanced DNS**.
+4. **Add New Record**:
+   - Type: **A Record**
+   - Host: **`netsentry`**
+   - Value: **`3.7.86.103`**
+   - TTL: **Automatic** (or 5 min)
+5. **Save All Changes**. Do not change the apex `@` records; they point at GitHub Pages.
+6. Wait for propagation, then verify:
+
+```bash
+nslookup netsentry.noblechicken.me 8.8.8.8
+```
+
+Caddy obtains and renews the certificate automatically once DNS resolves and
+80/443 are open. No load balancer is needed.
 
 ## Verification
 
