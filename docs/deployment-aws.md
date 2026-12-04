@@ -104,3 +104,5 @@ curl -s -o /dev/null -w '%{http_code}\n' https://netsentry.noblechicken.me/
 
 Lightsail Small $12/month, 60 GB SSD, 1.5 TB transfer, one IPv4. Optional snapshot
 is ~$3/month. No load balancer, NAT, RDS or ECR.
+
+_Last verified: public HTTPS, API health, and automatic deploy timer._
