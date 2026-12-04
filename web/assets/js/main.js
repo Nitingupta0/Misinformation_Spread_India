@@ -1,7 +1,12 @@
 (() => {
   "use strict";
 
-  const DEMO_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+  const DEMO_HOSTS = new Set([
+    "localhost",
+    "127.0.0.1",
+    "::1",
+    "netsentry.noblechicken.me",
+  ]);
   const DEFAULT_DEMO_KEY = "demo-key-2026";
 
   const $ = (selector, root = document) => root.querySelector(selector);

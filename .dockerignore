@@ -9,6 +9,9 @@ htmlcov
 .env.*
 !.env.example
 data/pheme
+data/datasets
+data/heldout
+data/*.tar.bz2
 data/processed/*.pkl
 data/backfill_checkpoint.json
 # Ship the trained heads so a container run is model-backed, not heuristic-only.

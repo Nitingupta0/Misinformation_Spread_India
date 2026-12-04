@@ -1,0 +1,56 @@
+name: netsentry-prod
+
+# Production overrides for the single Lightsail host.
+# Used as:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d app postgres redis qdrant
+services:
+  app:
+    ports: !override
+      - "127.0.0.1:8001:8000"
+    restart: unless-stopped
+    mem_limit: 1200m
+    environment:
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://netsentry.noblechicken.me}
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  postgres:
+    restart: unless-stopped
+    mem_limit: 384m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    restart: unless-stopped
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  qdrant:
+    restart: unless-stopped
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Never run the second torch process automatically on the 2 GB host.
+  # Use: docker compose ... run --rm --no-deps app python -m rag.ingester
+  ingester:
+    profiles: ["ingest"]
+    restart: "no"
+
+volumes:
+  hf_cache:
