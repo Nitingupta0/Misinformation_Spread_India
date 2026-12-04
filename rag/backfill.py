@@ -51,6 +51,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 CHECKPOINT_PATH = Path("data/backfill_checkpoint.json")
+LOG_PATH = Path("logs/backfill.log")
 EMBED_BATCH_SIZE = 64
 
 HEADERS = {
@@ -476,12 +477,13 @@ def main():
         CHECKPOINT_PATH.unlink()
         print("Checkpoint cleared.")
 
+    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
         handlers=[
             logging.StreamHandler(sys.stdout),
-            logging.FileHandler("logs/backfill.log", encoding="utf-8"),
+            logging.FileHandler(LOG_PATH, encoding="utf-8"),
         ],
     )
 
