@@ -1,0 +1,10 @@
+[Unit]
+Description=NetSentry automatic deploy from origin/arpan
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/opt/netsentry
+ExecStart=/opt/netsentry/deploy/autodeploy.sh arpan

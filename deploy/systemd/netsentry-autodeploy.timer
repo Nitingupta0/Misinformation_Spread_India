@@ -1,0 +1,11 @@
+[Unit]
+Description=Check origin/arpan for NetSentry changes every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=netsentry-autodeploy.service
+Persistent=true
+
+[Install]
+WantedBy=timers.target
