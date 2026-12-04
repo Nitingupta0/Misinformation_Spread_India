@@ -5,8 +5,7 @@ const status = msg => { $("status").textContent = msg; };
 
 async function ensurePermission(apiBase) {
   const origin = new URL(apiBase).origin + "/*";
-  if (await chrome.permissions.contains({ origins: [origin] })) return true;
-  // This call must happen inside a click handler; Chrome requires the gesture.
+  // Call directly from the click handler so Chrome sees the user gesture.
   return chrome.permissions.request({ origins: [origin] });
 }
 
