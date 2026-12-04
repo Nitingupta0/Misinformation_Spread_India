@@ -7,4 +7,4 @@ Wants=network-online.target
 Type=oneshot
 User=ubuntu
 WorkingDirectory=/opt/netsentry
-ExecStart=/opt/netsentry/deploy/autodeploy.sh arpan
+ExecStart=/bin/bash /opt/netsentry/deploy/autodeploy.sh arpan
